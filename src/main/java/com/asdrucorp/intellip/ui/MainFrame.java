@@ -644,7 +644,10 @@ public final class MainFrame extends JFrame implements MainView {
         if (shown && !wasShown) {
             split.setDividerLocation(sidebarWidth);
         }
-        sidebar.revalidate();
+        // Revalidate the split, not the sidebar: Swing ignores revalidate() on a component that is hidden,
+        // so after hiding the sidebar the editor would keep its old width until something else laid it out.
+        split.revalidate();
+        split.repaint();
     }
 
     /**
