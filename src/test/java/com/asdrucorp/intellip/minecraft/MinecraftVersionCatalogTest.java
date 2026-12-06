@@ -65,7 +65,8 @@ class MinecraftVersionCatalogTest {
                 new IntelliPProperties.Explorer(List.of(), true),
                 new IntelliPProperties.Console(false, "", 5000, false, Duration.ofMinutes(30)),
                 new IntelliPProperties.Misode(false, "", "", ""),
-                new IntelliPProperties.Blockbench(false, ""));
+                new IntelliPProperties.Blockbench(false, ""),
+                new IntelliPProperties.Updates(false, "", Duration.ofHours(24), ""));
         return new MinecraftVersionCatalog(new VersionManifestClient(), properties);
     }
 

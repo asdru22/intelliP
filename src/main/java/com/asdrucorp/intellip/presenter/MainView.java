@@ -72,6 +72,9 @@ public interface MainView {
     /** The Settings tab's Project page. */
     ProjectSettingsView projectSettings();
 
+    /** The updater's Help menu items, offer dialog and progress. */
+    UpdateView updates();
+
     /** The project search window (created on first use). */
     SearchView search();
 

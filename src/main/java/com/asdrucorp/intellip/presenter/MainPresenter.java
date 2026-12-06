@@ -49,6 +49,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final DataPackIndexer dataPackIndexer;
     private final SymbolIndexer symbolIndexer;
     private final VanillaPresenter vanillaPresenter;
+    private final UpdatePresenter updatePresenter;
     /** The Minecraft cache: files below it (vanilla files read out of the jars) open read-only. */
     private final Path minecraftCache;
     private final RecentFolders recentFolders;
@@ -70,7 +71,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          MinecraftWorlds worlds,
                          SettingsPresenter settingsPresenter, ProjectSettingsPresenter projectSettingsPresenter,
                          SearchPresenter searchPresenter, DataPackIndexer dataPackIndexer,
-                         SymbolIndexer symbolIndexer, VanillaPresenter vanillaPresenter, RecentFolders recentFolders,
+                         SymbolIndexer symbolIndexer, VanillaPresenter vanillaPresenter,
+                         UpdatePresenter updatePresenter, RecentFolders recentFolders,
                          LanguageSupportProvider languages, UiExecutor ui,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
         this.editorPresenter = editorPresenter;
@@ -89,6 +91,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.dataPackIndexer = dataPackIndexer;
         this.symbolIndexer = symbolIndexer;
         this.vanillaPresenter = vanillaPresenter;
+        this.updatePresenter = updatePresenter;
         this.minecraftCache = properties.minecraft().resolvedCacheDir().toAbsolutePath().normalize();
         this.recentFolders = recentFolders;
         this.languages = languages;
@@ -403,6 +406,11 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         if (projectTreePresenter.root().isEmpty()) {
             projectSettingsPresenter.projectOpened(null);
         }
+        updatePresenter.attach(view.updates(), () -> {
+            editorPresenter.saveAll();
+            onExitRequested();
+        });
+        updatePresenter.startupCheck();
     }
 
     /** Remembers the editor's tabs as the open folder's, so the next startup or opening of the folder reopens them. */

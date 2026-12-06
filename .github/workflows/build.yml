@@ -71,6 +71,16 @@ jobs:
           $v = $base.Split('.')
           ./package.ps1 -SkipBuild -AppVersion "$($v[0]).$($v[1]).${{ github.run_number }}"   # JAR already built
 
+      # The IDE's updater refuses an installer without a published checksum: write <installer>.sha256 next to it
+      # (sha256sum format: "<hex>  <file name>").
+      - name: Write installer checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -Filter 'intelliP-*.exe' | ForEach-Object {
+            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            [IO.File]::WriteAllText("$($_.FullName).sha256", "$hash  $($_.Name)`n")
+          }
+
       - name: Upload Installer (workflow artifact)
         uses: actions/upload-artifact@v5
         with:

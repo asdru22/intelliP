@@ -12,7 +12,8 @@ import java.util.List;
 @ConfigurationProperties("intellip")
 public record IntelliPProperties(@DefaultValue Minecraft minecraft, @DefaultValue Ui ui, @DefaultValue Projects projects,
                                  @DefaultValue Explorer explorer, @DefaultValue Console console,
-                                 @DefaultValue Misode misode, @DefaultValue Blockbench blockbench) {
+                                 @DefaultValue Misode misode, @DefaultValue Blockbench blockbench,
+                                 @DefaultValue Updates updates) {
 
     /**
      * @param version         {@code latest-release}, {@code latest-snapshot} or an explicit id such as {@code 1.21.10}
@@ -139,5 +140,25 @@ public record IntelliPProperties(@DefaultValue Minecraft minecraft, @DefaultValu
      */
     public record Blockbench(@DefaultValue("true") boolean enabled,
                              @DefaultValue("https://web.blockbench.net") String url) {
+    }
+
+    /**
+     * The updater: looks for a newer installer among the repository's GitHub releases.
+     *
+     * @param enabled       offer updates at all (Help → Check for Updates… then only says so)
+     * @param repository    the GitHub repository whose releases carry the installer, {@code owner/name}
+     * @param checkInterval the startup check runs at most this often
+     * @param directory     where installers are downloaded; blank means {@code ~/.intellip/updates}
+     */
+    public record Updates(@DefaultValue("true") boolean enabled,
+                          @DefaultValue("asdru22/intelliP") String repository,
+                          @DefaultValue("24h") Duration checkInterval,
+                          @DefaultValue("") String directory) {
+
+        public Path resolvedDirectory() {
+            return directory.isBlank()
+                    ? Path.of(System.getProperty("user.home"), ".intellip", "updates")
+                    : Path.of(directory);
+        }
     }
 }

@@ -12,6 +12,7 @@ import com.asdrucorp.intellip.presenter.ProjectTreeView;
 import com.asdrucorp.intellip.presenter.SearchView;
 import com.asdrucorp.intellip.presenter.SettingsView;
 import com.asdrucorp.intellip.presenter.Theme;
+import com.asdrucorp.intellip.presenter.UpdateView;
 import com.asdrucorp.intellip.presenter.TranslationView;
 import com.asdrucorp.intellip.presenter.SoundsView;
 import com.asdrucorp.intellip.presenter.VanillaView;
@@ -150,6 +151,7 @@ public final class MainFrame extends JFrame implements MainView {
     private final Map<KeyAction, JMenuItem> keyedItems = new EnumMap<>(KeyAction.class);
     private JButton gear;
 
+    private final UpdateDialogs updates = new UpdateDialogs(this, this::setBackgroundStatus);
     private SearchDialog searchDialog;
     private Listener listener;
     private Theme theme;
@@ -343,6 +345,11 @@ public final class MainFrame extends JFrame implements MainView {
         bar.add(code);
         bar.add(gitMenu);
         bar.add(window);
+        JMenu help = new JMenu("Help");
+        help.setMnemonic('H');
+        help.add(updates.checkItem());
+        help.add(updates.startupItem());
+        bar.add(help);
         // Glue makes the embedded menu bar fill the title bar: what follows sits at the right, next to the window buttons.
         bar.add(Box.createGlue());
         gear = new JButton(SettingsIcons.gear());
@@ -415,6 +422,11 @@ public final class MainFrame extends JFrame implements MainView {
     @Override
     public void setListener(Listener listener) {
         this.listener = listener;
+    }
+
+    @Override
+    public UpdateView updates() {
+        return updates;
     }
 
     @Override
