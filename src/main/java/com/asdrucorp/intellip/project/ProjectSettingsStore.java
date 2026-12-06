@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.project;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -13,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Reads and writes {@link ProjectSettings} as {@code <project>/.intellip/project.json}
@@ -23,6 +26,7 @@ public final class ProjectSettingsStore {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectSettingsStore.class);
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final String ITEM_MODIFIERS = "itemModifiers";
 
     private ProjectSettingsStore() {
     }
@@ -56,6 +60,39 @@ public final class ProjectSettingsStore {
             json.remove("testWorld");
         } else {
             json.addProperty("testWorld", settings.testWorld().toAbsolutePath().normalize().toString());
+        }
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The loot functions Tools → New Item… applies by default, as written in the loot table's {@code functions}
+     * ({@code "itemModifiers": ["brt:item/add_tooltip_lore", {"function": "minecraft:reference", …}]}), empty when none
+     * were saved.
+     */
+    public static List<JsonElement> itemModifiers(Path root) {
+        JsonElement value = read(file(root)).get(ITEM_MODIFIERS);
+        List<JsonElement> functions = new ArrayList<>();
+        if (value != null && value.isJsonArray()) {
+            for (JsonElement function : value.getAsJsonArray()) {
+                if (function.isJsonObject() || function.isJsonPrimitive() && function.getAsJsonPrimitive().isString()) {
+                    functions.add(function);
+                }
+            }
+        }
+        return functions;
+    }
+
+    /** Saves the default loot functions of New Item…, keeping every other setting. */
+    public static void saveItemModifiers(Path root, List<JsonElement> functions) throws IOException {
+        Path file = file(root);
+        JsonObject json = read(file);
+        if (functions.isEmpty()) {
+            json.remove(ITEM_MODIFIERS);
+        } else {
+            JsonArray array = new JsonArray();
+            functions.forEach(function -> array.add(function.deepCopy()));
+            json.add(ITEM_MODIFIERS, array);
         }
         Files.createDirectories(file.getParent());
         Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);

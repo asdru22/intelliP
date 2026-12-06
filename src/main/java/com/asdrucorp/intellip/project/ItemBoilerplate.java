@@ -4,8 +4,15 @@ import com.asdrucorp.intellip.language.DataPackLayout;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.google.gson.JsonObject;
 
+import java.io.IOException;
+import java.io.StringReader;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -21,8 +28,16 @@ import java.util.regex.Pattern;
  * @param path      the item's path, e.g. {@code minigun} or {@code weapons/minigun}
  * @param baseItem  the vanilla item it is made of, e.g. {@code minecraft:poisonous_potato}
  * @param name      its default ({@code en_us}) name, e.g. "Minigun"
+ * @param modifiers loot functions the entry applies last, as written: an item modifier's id
+ *                  ({@code "brt:item/add_tooltip_lore"}, 26.x) or any function object
+ *                  ({@code {"function": "minecraft:reference", "name": "brt:add_tooltip_lore"}}, before)
  */
-public record ItemBoilerplate(String namespace, String path, String baseItem, String name) {
+public record ItemBoilerplate(String namespace, String path, String baseItem, String name,
+                              List<JsonElement> modifiers) {
+
+    public ItemBoilerplate {
+        modifiers = List.copyOf(modifiers);
+    }
 
     /** Where loot tables of items go below the namespace's loot table folder. */
     public static final String LOOT_TABLE_FOLDER = "items/";
@@ -77,9 +92,57 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
     }
 
     /** The item with id {@code namespace:path} ({@link #idProblem} must have found nothing). */
-    public static ItemBoilerplate of(String id, String baseItem, String name) {
+    public static ItemBoilerplate of(String id, String baseItem, String name, List<JsonElement> modifiers) {
         int colon = id.indexOf(':');
-        return new ItemBoilerplate(id.substring(0, colon), id.substring(colon + 1), normalize(baseItem), name);
+        return new ItemBoilerplate(id.substring(0, colon), id.substring(colon + 1), normalize(baseItem), name,
+                modifiers);
+    }
+
+    /** What a modifiers field holds: the loot functions it lists, or why it is not JSON (then null). */
+    public record Modifiers(List<JsonElement> functions, String problem) {
+    }
+
+    /**
+     * The loot functions written in one field: JSON values separated by commas, as they go into {@code functions}
+     * ({@code "brt:item/lore", {"function": "minecraft:reference", "name": "brt:lore"}}); blank = none. An enclosing
+     * {@code [ ]} is optional. Each value is an id in quotes or an object.
+     */
+    public static Modifiers parseModifiers(String text) {
+        String trimmed = text.strip();
+        if (trimmed.isEmpty()) {
+            return new Modifiers(List.of(), null);
+        }
+        if (!trimmed.startsWith("[")) {
+            trimmed = "[" + trimmed + "]";
+        }
+        try {
+            JsonReader reader = new JsonReader(new StringReader(trimmed));
+            reader.setStrictness(Strictness.STRICT);
+            JsonElement parsed = JsonParser.parseReader(reader);
+            if (reader.peek() != JsonToken.END_DOCUMENT) {
+                return new Modifiers(null, "Item modifiers: unexpected text after the last value");
+            }
+            List<JsonElement> functions = new ArrayList<>();
+            for (JsonElement function : parsed.getAsJsonArray()) {
+                if (!function.isJsonObject()
+                        && !(function.isJsonPrimitive() && function.getAsJsonPrimitive().isString())) {
+                    return new Modifiers(null, "Item modifiers: each one is an id in quotes or a { } object");
+                }
+                functions.add(function);
+            }
+            return new Modifiers(functions, null);
+        } catch (IOException | RuntimeException e) {
+            return new Modifiers(null, "Item modifiers are not JSON: write \"ns:id\" in quotes or { } objects");
+        }
+    }
+
+    /** The loot functions as the modifiers field shows them: one value after another (objects spread out), commas between. */
+    public static String modifiersText(List<JsonElement> functions) {
+        List<String> parts = new ArrayList<>();
+        for (JsonElement function : functions) {
+            parts.add(GSON.toJson(function));
+        }
+        return String.join(",\n", parts);
     }
 
     /** {@code stick} → {@code minecraft:stick}; ids with a namespace stay as they are. */
@@ -148,6 +211,8 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         functions.add(customData);
         functions.add(setComponents);
         functions.add(setName);
+        // An entry's functions are holders: an item modifier's id stands for the file (LootItemFunctions.CODEC).
+        modifiers.forEach(function -> functions.add(function.deepCopy()));
 
         JsonObject entry = new JsonObject();
         entry.addProperty("type", "minecraft:item");

@@ -10,6 +10,9 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -37,6 +40,9 @@ public final class NewItemDialog extends JDialog implements NewItemView {
     private final JTextField id = new JTextField(32);
     private final SuggestField baseItem = new SuggestField(32);
     private final JTextField translation = new JTextField(32);
+    private final JTextArea modifiers = new JTextArea(6, 48);
+    private final JButton addModifier = new JButton("Add Item Modifier");
+    private List<String> knownModifiers = List.of();
     private final JTextArea files = new JTextArea(6, 48);
     private final JLabel validation = new JLabel(" ");
     private final JButton create = new JButton("Create");
@@ -62,6 +68,15 @@ public final class NewItemDialog extends JDialog implements NewItemView {
         id.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "e.g. my_pack:ruby_sword");
         baseItem.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Ctrl+Space lists the game's items");
         translation.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "en_us name, e.g. Ruby Sword");
+        modifiers.setFont(EditorTheme.editorFont());
+        modifiers.setTabSize(2);
+        modifiers.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT,
+                "none; e.g. \"my_pack:item/add_lore\" or {\"function\": \"minecraft:reference\", \"name\": …}");
+        modifiers.setToolTipText("Loot functions the entry applies last, as JSON values separated by commas. "
+                + "Remembered as the project's default.");
+        addModifier.setToolTipText("Adds one of the project's item modifiers, written as this version reads it");
+        addModifier.setEnabled(false);
+        addModifier.addActionListener(_ -> showModifierMenu());
         files.setEditable(false);
         files.setFocusable(false);
         files.setFont(EditorTheme.editorFont());
@@ -72,11 +87,27 @@ public final class NewItemDialog extends JDialog implements NewItemView {
         row(form, 0, "Item id:", id);
         row(form, 1, "Base item:", baseItem);
         row(form, 2, "Name (en_us):", translation);
+        JLabel modifiersLabel = new JLabel("Item modifiers:");
+        modifiersLabel.setLabelFor(modifiers);
+        GridBagConstraints labelAt = constraints(0, 3, 1, new Insets(8, 0, 4, 12));
+        labelAt.anchor = GridBagConstraints.FIRST_LINE_START;
+        form.add(modifiersLabel, labelAt);
+        JPanel modifiersPanel = new JPanel(new BorderLayout(0, 4));
+        modifiersPanel.setOpaque(false);
+        modifiersPanel.add(new JScrollPane(modifiers), BorderLayout.CENTER);
+        JPanel addRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        addRow.setOpaque(false);
+        addRow.add(addModifier);
+        modifiersPanel.add(addRow, BorderLayout.SOUTH);
+        GridBagConstraints fieldAt = constraints(1, 3, 1, new Insets(4, 0, 4, 0));
+        fieldAt.weightx = 1;
+        fieldAt.fill = GridBagConstraints.HORIZONTAL;
+        form.add(modifiersPanel, fieldAt);
         JLabel filesLabel = new JLabel("Creates:");
         filesLabel.setForeground(UIManager.getColor("Label.disabledForeground"));
-        GridBagConstraints c = constraints(0, 3, 2, new Insets(14, 0, 4, 0));
+        GridBagConstraints c = constraints(0, 4, 2, new Insets(14, 0, 4, 0));
         form.add(filesLabel, c);
-        c = constraints(0, 4, 2, new Insets(0, 0, 4, 0));
+        c = constraints(0, 5, 2, new Insets(0, 0, 4, 0));
         c.weighty = 1;
         c.fill = GridBagConstraints.BOTH;
         form.add(files, c);
@@ -97,7 +128,7 @@ public final class NewItemDialog extends JDialog implements NewItemView {
         content.add(footer, BorderLayout.SOUTH);
         setContentPane(content);
 
-        for (JTextField field : List.of(id, baseItem, translation)) {
+        for (javax.swing.text.JTextComponent field : List.of(id, baseItem, translation, modifiers)) {
             field.getDocument().addDocumentListener(new DocumentListener() {
                 @Override
                 public void insertUpdate(DocumentEvent e) {
@@ -141,7 +172,7 @@ public final class NewItemDialog extends JDialog implements NewItemView {
 
     private void fireChanged() {
         if (!adjusting && listener != null) {
-            listener.onFormChanged(new Form(id.getText(), baseItem.getText(), translation.getText()));
+            listener.onFormChanged(new Form(id.getText(), baseItem.getText(), translation.getText(), modifiers.getText()));
         }
     }
 
@@ -159,6 +190,9 @@ public final class NewItemDialog extends JDialog implements NewItemView {
                 baseItem.setTextQuietly(form.baseItem());
             }
             setIfChanged(translation, form.translation());
+            if (!modifiers.getText().equals(form.modifiers())) {
+                modifiers.setText(form.modifiers());
+            }
         } finally {
             adjusting = false;
         }
@@ -173,6 +207,22 @@ public final class NewItemDialog extends JDialog implements NewItemView {
     @Override
     public void setBaseItems(List<String> items) {
         baseItem.setWords(items);
+    }
+
+    @Override
+    public void setModifiers(List<String> ids) {
+        knownModifiers = List.copyOf(ids);
+        addModifier.setEnabled(!ids.isEmpty());
+    }
+
+    private void showModifierMenu() {
+        JPopupMenu menu = new JPopupMenu();
+        for (String modifier : knownModifiers) {
+            JMenuItem item = new JMenuItem(modifier);
+            item.addActionListener(_ -> listener.onModifierChosen(modifier));
+            menu.add(item);
+        }
+        menu.show(addModifier, 0, addModifier.getHeight());
     }
 
     @Override

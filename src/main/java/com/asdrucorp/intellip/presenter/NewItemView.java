@@ -14,13 +14,18 @@ public interface NewItemView {
      * @param id          the item's id, {@code namespace:path}
      * @param baseItem    the vanilla item it is made of
      * @param translation its default ({@code en_us}) name
+     * @param modifiers   loot functions the entry applies last, JSON values separated by commas
+     *                    ({@code "ns:item/x"} in 26.x, {@code {"function": "minecraft:reference", "name": …}} before)
      */
-    record Form(String id, String baseItem, String translation) {
+    record Form(String id, String baseItem, String translation, String modifiers) {
     }
 
     interface Listener {
         /** Any field changed. */
         void onFormChanged(Form form);
+
+        /** An item modifier was picked from the list of known ones: add it to the modifiers. */
+        void onModifierChosen(String id);
 
         void onCreateRequested();
 
@@ -33,6 +38,9 @@ public interface NewItemView {
 
     /** The base items offered while typing (the game's items). */
     void setBaseItems(List<String> items);
+
+    /** The item modifiers offered for adding (the project's and the game's), as ids. */
+    void setModifiers(List<String> modifiers);
 
     /** The files that will be created or changed, relative to the project, one per line. */
     void setFiles(List<String> files);

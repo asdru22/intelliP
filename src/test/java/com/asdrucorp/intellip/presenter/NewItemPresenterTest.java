@@ -7,6 +7,8 @@ import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonPrimitive;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -73,8 +75,19 @@ class NewItemPresenterTest {
             closed = true;
         }
 
+        List<String> modifiers = List.of();
+
+        @Override
+        public void setModifiers(List<String> modifiers) {
+            this.modifiers = modifiers;
+        }
+
         void type(String id, String base, String name) {
-            Form typed = new Form(id, base, name);
+            type(id, base, name, form.modifiers());
+        }
+
+        void type(String id, String base, String name, String modifiers) {
+            Form typed = new Form(id, base, name, modifiers);
             form = typed;
             listener.onFormChanged(typed);
         }
@@ -85,6 +98,8 @@ class NewItemPresenterTest {
     final FakeView view = new FakeView();
     final Map<Path, String> openTabs = new HashMap<>();
     ItemBoilerplate created;
+    List<JsonElement> defaults = List.of(new JsonPrimitive("brt:item/lore"));
+    boolean referenceFunction;
     NewItemPresenter presenter;
     Path data;
     Path assets;
@@ -104,6 +119,8 @@ class NewItemPresenterTest {
     @BeforeEach
     void setUp() throws IOException {
         data = Files.createDirectories(root.resolve("datapack/data/brt"));
+        Files.createDirectories(data.resolve("item_modifier/item"));
+        Files.writeString(data.resolve("item_modifier/item/lore.json"), "{}");
         data = data.getParent();
         assets = Files.createDirectories(root.resolve("resourcepack/assets/brt")).getParent();
         presenter = new NewItemPresenter(PNG);
@@ -148,6 +165,9 @@ class NewItemPresenterTest {
 
                     @Override
                     public List<String> registryEntries(String registry) {
+                        if (registry.equals("minecraft:loot_function_type")) {
+                            return referenceFunction ? List.of("minecraft:reference") : List.of("minecraft:set_name");
+                        }
                         return registry.equals("minecraft:item")
                                 ? List.of("minecraft:stick", "minecraft:poisonous_potato") : List.of();
                     }
@@ -166,6 +186,16 @@ class NewItemPresenterTest {
                 }
                 openTabs.put(file, text);
                 return true;
+            }
+
+            @Override
+            public List<JsonElement> defaultModifiers() {
+                return defaults;
+            }
+
+            @Override
+            public void saveDefaultModifiers(List<JsonElement> ids) {
+                defaults = ids;
             }
 
             @Override
@@ -191,6 +221,33 @@ class NewItemPresenterTest {
         view.type("brt:ruby_sword", "stick", "Sword of Rubies");
         view.type("brt:ruby_blade", "stick", "Sword of Rubies");
         assertThat(view.form.translation()).isEqualTo("Sword of Rubies");
+    }
+
+    @Test
+    void appliesTheProjectsDefaultModifiersAndRemembersNewOnes() throws IOException {
+        assertThat(view.form.modifiers()).isEqualTo("\"brt:item/lore\"");
+        assertThat(view.modifiers).contains("brt:item/lore");
+        view.type("brt:minigun", "stick", "Minigun", "brt:item/lore");
+        assertThat(view.problem).contains("not JSON");
+        view.type("brt:minigun", "stick", "Minigun",
+                "\"brt:item/lore\",\n{\"function\": \"minecraft:reference\", \"name\": \"brt:glow\"}");
+        view.listener.onCreateRequested();
+        assertThat(Files.readString(data.resolve("brt/loot_table/items/minigun.json")))
+                .contains("\"brt:item/lore\"", "\"name\": \"brt:glow\"");
+        assertThat(defaults).hasSize(2);
+        assertThat(defaults.get(1).getAsJsonObject().get("name").getAsString()).isEqualTo("brt:glow");
+    }
+
+    @Test
+    void addsAPickedModifierAsTheVersionReadsIt() {
+        view.type("brt:minigun", "stick", "Minigun", "");
+        view.listener.onModifierChosen("brt:item/lore");
+        assertThat(view.form.modifiers()).isEqualTo("\"brt:item/lore\"");
+        referenceFunction = true;
+        view.listener.onModifierChosen("brt:item/glow");
+        assertThat(ItemBoilerplate.parseModifiers(view.form.modifiers()).functions().get(1).getAsJsonObject()
+                .get("function").getAsString()).isEqualTo("minecraft:reference");
+        assertThat(view.problem).isNull();
     }
 
     @Test

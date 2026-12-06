@@ -12,10 +12,12 @@ import com.asdrucorp.intellip.minecraft.MinecraftDataStatusEvent;
 import com.asdrucorp.intellip.project.CreatedProject;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
 import com.asdrucorp.intellip.project.MinecraftWorlds;
+import com.asdrucorp.intellip.project.ProjectSettingsStore;
 import com.asdrucorp.intellip.project.RecentFolders;
 import com.asdrucorp.intellip.settings.Keymap;
 import com.asdrucorp.intellip.settings.SidebarWidths;
 import com.asdrucorp.intellip.structure.AssetSource;
+import com.google.gson.JsonElement;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
@@ -530,6 +532,19 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             @Override
             public boolean replaceText(Path file, String text) {
                 return editorPresenter.replaceText(file, text);
+            }
+
+            @Override
+            public List<JsonElement> defaultModifiers() {
+                return projectTreePresenter.root().map(ProjectSettingsStore::itemModifiers).orElse(List.of());
+            }
+
+            @Override
+            public void saveDefaultModifiers(List<JsonElement> functions) throws IOException {
+                Optional<Path> root = projectTreePresenter.root();
+                if (root.isPresent()) {
+                    ProjectSettingsStore.saveItemModifiers(root.get(), functions);
+                }
             }
 
             @Override

@@ -6,6 +6,9 @@ import com.asdrucorp.intellip.pixelart.PixelArtFiles;
 import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -55,6 +58,12 @@ public class NewItemPresenter implements NewItemView.Listener {
         /** Replaces the text of {@code file}'s tab as the smallest edit and saves it; false if no tab has it open. */
         boolean replaceText(Path file, String text);
 
+        /** The loot functions the project applies to new items by default (saved in its settings). */
+        List<JsonElement> defaultModifiers();
+
+        /** Saves the loot functions new items get by default. */
+        void saveDefaultModifiers(List<JsonElement> functions) throws IOException;
+
         /** The item's files were written. */
         void created(ItemBoilerplate item, ItemBoilerplate.Files files);
     }
@@ -85,7 +94,9 @@ public class NewItemPresenter implements NewItemView.Listener {
         List<String> registry = host.language().registryEntries("minecraft:item");
         items = new HashSet<>(registry);
         view.setBaseItems(registry);
-        form = new NewItemView.Form(defaultNamespace().map(ns -> ns + ":").orElse(""), DEFAULT_BASE_ITEM, "");
+        view.setModifiers(knownModifiers());
+        form = new NewItemView.Form(defaultNamespace().map(ns -> ns + ":").orElse(""), DEFAULT_BASE_ITEM, "",
+                ItemBoilerplate.modifiersText(host.defaultModifiers()));
         suggestedName = "";
         view.setForm(form);
         refresh();
@@ -98,11 +109,34 @@ public class NewItemPresenter implements NewItemView.Listener {
         if (name.equals(suggestedName)) {
             suggestedName = suggestName(changed.id());
             if (!suggestedName.equals(name)) {
-                changed = new NewItemView.Form(changed.id(), changed.baseItem(), suggestedName);
+                changed = new NewItemView.Form(changed.id(), changed.baseItem(), suggestedName, changed.modifiers());
                 view.setForm(changed);
             }
         }
         form = changed;
+        refresh();
+    }
+
+    /**
+     * Appends the item modifier {@code id} to the modifiers, written as this version reads it: its id in 26.x (entry
+     * functions are holders), a {@code minecraft:reference} function where that type is still registered.
+     */
+    @Override
+    public void onModifierChosen(String id) {
+        JsonElement function;
+        if (host.language().registryEntries("minecraft:loot_function_type").contains("minecraft:reference")) {
+            JsonObject reference = new JsonObject();
+            reference.addProperty("function", "minecraft:reference");
+            reference.addProperty("name", id);
+            function = reference;
+        } else {
+            function = new JsonPrimitive(id);
+        }
+        String text = form.modifiers().strip();
+        String added = ItemBoilerplate.modifiersText(List.of(function));
+        String modifiers = text.isEmpty() ? added : text + ",\n" + added;
+        form = new NewItemView.Form(form.id(), form.baseItem(), form.translation(), modifiers);
+        view.setForm(form);
         refresh();
     }
 
@@ -118,6 +152,13 @@ public class NewItemPresenter implements NewItemView.Listener {
         if (problem != null) {
             view.setValidationMessage(problem);
             return;
+        }
+        if (!plan.item().modifiers().equals(host.defaultModifiers())) {
+            try {
+                host.saveDefaultModifiers(plan.item().modifiers());
+            } catch (IOException e) {
+                log.warn("Cannot save the default item modifiers", e);
+            }
         }
         view.close();
         host.created(plan.item(), plan.files());
@@ -151,7 +192,12 @@ public class NewItemPresenter implements NewItemView.Listener {
         if (form.translation().isBlank()) {
             return new Plan(null, null, "Enter the item's name");
         }
-        ItemBoilerplate item = ItemBoilerplate.of(form.id().trim(), base, form.translation().trim());
+        ItemBoilerplate.Modifiers modifiers = ItemBoilerplate.parseModifiers(form.modifiers());
+        if (modifiers.problem() != null) {
+            return new Plan(null, null, modifiers.problem());
+        }
+        ItemBoilerplate item = ItemBoilerplate.of(form.id().trim(), base, form.translation().trim(),
+                modifiers.functions());
         ItemBoilerplate.Files files = item.files(data.get(), assetsFor(item.namespace()),
                 host.language().dataPackLayout());
         for (Path file : files.created()) {
@@ -235,6 +281,37 @@ public class NewItemPresenter implements NewItemView.Listener {
         return packs.stream().map(pack -> pack.resolve("assets"))
                 .filter(assets -> Files.isDirectory(assets.resolve(namespace))).findFirst()
                 .or(() -> packs.stream().findFirst().map(pack -> pack.resolve("assets"))).orElse(null);
+    }
+
+    /**
+     * The item modifiers of the project's data pack (every {@code .json} below a namespace's item modifier folder) and
+     * of the game, as ids.
+     */
+    private List<String> knownModifiers() {
+        Set<String> ids = new java.util.TreeSet<>();
+        String folder = host.language().dataPackLayout().kind("minecraft:item_modifier").folder();
+        Optional<Path> data = host.dataFolder();
+        if (folder != null && data.isPresent() && Files.isDirectory(data.get())) {
+            try (Stream<Path> namespaces = Files.list(data.get())) {
+                for (Path namespace : namespaces.filter(Files::isDirectory).toList()) {
+                    Path root = namespace.resolve(folder);
+                    if (!Files.isDirectory(root)) {
+                        continue;
+                    }
+                    try (Stream<Path> files = Files.walk(root)) {
+                        files.filter(file -> file.getFileName().toString().endsWith(".json")).forEach(file -> {
+                            String path = root.relativize(file).toString().replace('\\', '/');
+                            ids.add(namespace.getFileName() + ":" + path.substring(0, path.length() - ".json".length()));
+                        });
+                    }
+                }
+            } catch (IOException e) {
+                log.debug("Cannot list the item modifiers of {}", data.get(), e);
+            }
+        }
+        List<String> result = new ArrayList<>(ids);
+        result.addAll(host.language().registryEntries("minecraft:item_modifier"));
+        return result;
     }
 
     /** The first namespace of the data pack other than {@code minecraft}, to start the id with. */

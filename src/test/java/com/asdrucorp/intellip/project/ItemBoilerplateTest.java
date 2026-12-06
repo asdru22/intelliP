@@ -6,12 +6,13 @@ import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ItemBoilerplateTest {
 
-    private final ItemBoilerplate item = ItemBoilerplate.of("brt:minigun", "poisonous_potato", "Minigun");
+    private final ItemBoilerplate item = ItemBoilerplate.of("brt:minigun", "poisonous_potato", "Minigun", List.of());
 
     @Test
     void checksIds() {
@@ -29,7 +30,7 @@ class ItemBoilerplateTest {
         assertThat(item.baseItem()).isEqualTo("minecraft:poisonous_potato");
         assertThat(item.translationKey()).isEqualTo("item.brt.minigun");
         assertThat(item.lootTableId()).isEqualTo("brt:items/minigun");
-        assertThat(ItemBoilerplate.of("brt:guns/minigun", "stick", "M").translationKey()).isEqualTo("item.brt.guns.minigun");
+        assertThat(ItemBoilerplate.of("brt:guns/minigun", "stick", "M", List.of()).translationKey()).isEqualTo("item.brt.guns.minigun");
     }
 
     @Test
@@ -46,6 +47,28 @@ class ItemBoilerplateTest {
         JsonObject setName = functions.get(2).getAsJsonObject();
         assertThat(setName.getAsJsonObject("name").get("translate").getAsString()).isEqualTo("item.brt.minigun");
         assertThat(setName.get("target").getAsString()).isEqualTo("item_name");
+    }
+
+    @Test
+    void modifiersComeLastAsIds() {
+        String written = "\"brt:item/lore\",\n{\"function\": \"minecraft:reference\", \"name\": \"brt:lore\"}";
+        ItemBoilerplate.Modifiers parsed = ItemBoilerplate.parseModifiers(written);
+        assertThat(parsed.problem()).isNull();
+        assertThat(parsed.functions()).hasSize(2);
+        assertThat(ItemBoilerplate.parseModifiers("[" + written + "]").functions()).isEqualTo(parsed.functions());
+        assertThat(ItemBoilerplate.parseModifiers("  ").functions()).isEmpty();
+        assertThat(ItemBoilerplate.parseModifiers("brt:item/lore").problem()).isNotNull();
+        assertThat(ItemBoilerplate.parseModifiers("\"a\" \"b\"").problem()).isNotNull();
+        assertThat(ItemBoilerplate.parseModifiers("1").problem()).isNotNull();
+        assertThat(ItemBoilerplate.parseModifiers(ItemBoilerplate.modifiersText(parsed.functions())).functions())
+                .isEqualTo(parsed.functions());
+
+        var functions = JsonParser.parseString(ItemBoilerplate.of("brt:minigun", "stick", "M", parsed.functions())
+                .lootTable()).getAsJsonObject().getAsJsonArray("pools").get(0).getAsJsonObject()
+                .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
+        assertThat(functions).hasSize(5);
+        assertThat(functions.get(3).getAsString()).isEqualTo("brt:item/lore");
+        assertThat(functions.get(4).getAsJsonObject().get("name").getAsString()).isEqualTo("brt:lore");
     }
 
     @Test
