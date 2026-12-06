@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
 import com.asdrucorp.intellip.language.BlockStates;
+import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.DataPackContents;
@@ -8,6 +9,7 @@ import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
+import com.asdrucorp.intellip.language.FoldRegion;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.SemanticToken;
@@ -1139,6 +1141,18 @@ public final class JsonLanguageSupport implements LanguageSupport {
             }
         }
         return false;
+    }
+
+    // ---- outline ----
+
+    @Override
+    public List<FoldRegion> folds(String text) {
+        return JsonOutline.folds(parse(text), text);
+    }
+
+    @Override
+    public List<Breadcrumb> breadcrumbs(String text, int offset) {
+        return JsonOutline.breadcrumbs(parse(text), offset);
     }
 
     // ---- links ----

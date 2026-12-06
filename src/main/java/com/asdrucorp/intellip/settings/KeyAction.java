@@ -36,6 +36,10 @@ public enum KeyAction {
     FIND_NEXT(Scope.EDITOR, "Find Next", "F3"),
     FIND_PREVIOUS(Scope.EDITOR, "Find Previous", "shift F3"),
     EXTRACT_FUNCTION(Scope.EDITOR, "Extract Function…", "ctrl alt M"),
+    COLLAPSE_FOLD(Scope.EDITOR, "Collapse", "ctrl MINUS", "ctrl SUBTRACT"),
+    EXPAND_FOLD(Scope.EDITOR, "Expand", "ctrl EQUALS", "ctrl ADD"),
+    COLLAPSE_ALL_FOLDS(Scope.EDITOR, "Collapse All", "ctrl shift MINUS", "ctrl shift SUBTRACT"),
+    EXPAND_ALL_FOLDS(Scope.EDITOR, "Expand All", "ctrl shift EQUALS", "ctrl shift ADD"),
 
     TREE_RENAME(Scope.PROJECT_TREE, "Rename…", "F2"),
     TREE_DELETE(Scope.PROJECT_TREE, "Delete", "DELETE"),

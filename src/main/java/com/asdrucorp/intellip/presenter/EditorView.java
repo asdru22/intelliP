@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.git.LineChange;
+import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.LanguageSupport;
@@ -87,6 +88,13 @@ public interface EditorView extends TabView {
 
     /** Replaces the problems shown as squiggles and error-strip marks. */
     void showDiagnostics(List<Diagnostic> diagnostics);
+
+    /**
+     * Replaces the path from the top of the document to the caret shown under the editor ({@code pools[0] › entries[2]});
+     * empty hides the bar. Clicking a step moves the caret there.
+     */
+    default void showBreadcrumbs(List<Breadcrumb> path) {
+    }
 
     /** Replaces the lines marked in the gutter as changed since the last commit; empty for none. */
     void showLineChanges(List<LineChange> changes);

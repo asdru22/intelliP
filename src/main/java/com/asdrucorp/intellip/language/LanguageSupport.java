@@ -46,6 +46,22 @@ public interface LanguageSupport {
         return Optional.empty();
     }
 
+    /**
+     * The blocks of {@code text} the editor can fold away (JSON objects and arrays over several lines), outer ones
+     * before the blocks inside them. Empty for languages without blocks.
+     */
+    default List<FoldRegion> folds(String text) {
+        return List.of();
+    }
+
+    /**
+     * Where {@code offset} lies in the document's structure, from the top down ({@code pools[0] › entries[2]}), for the
+     * breadcrumb bar. Empty for languages without structure.
+     */
+    default List<Breadcrumb> breadcrumbs(String text, int offset) {
+        return List.of();
+    }
+
     /** A word the user may expand with Tab: where it is in the document and what was written. */
     record Word(int start, int end, String text) {
     }

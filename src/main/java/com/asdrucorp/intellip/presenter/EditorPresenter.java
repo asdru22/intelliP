@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.git.LineChange;
 import com.asdrucorp.intellip.git.LineDiff;
+import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
@@ -164,6 +165,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
             line = newLine;
             column = newColumn;
             showTabHint(this);
+            updateBreadcrumbs(this);
             if (this == active) {
                 caretObserver.caretMoved(newLine, newColumn);
             }
@@ -339,14 +341,9 @@ public class EditorPresenter implements EditorTabsView.Listener {
     /** Tells the editor what Tab would do at the caret, so it can show it. */
     private void showTabHint(Document document) {
         String text = document.text;
-        int offset = 0;
-        for (int i = 1; i < document.line && offset >= 0; i++) {
-            int newline = text.indexOf('\n', offset);
-            offset = newline < 0 ? -1 : newline + 1;
-        }
+        int caret = offsetOf(text, document.line, document.column);
         EditorView.Hint hint = null;
-        if (offset >= 0 && offset + document.column - 1 <= text.length()) {
-            int caret = offset + document.column - 1;
+        if (caret >= 0) {
             hint = tabExpansion(document, text, caret).map(tab -> new EditorView.Hint(tab.word().start(),
                     tab.word().end(), (tab.create() != null ? "Tab: create function " : "Tab: insert ") + tab.replacement(),
                     tab.create() != null)).orElse(null);
@@ -354,9 +351,30 @@ public class EditorPresenter implements EditorTabsView.Listener {
         document.view.showHint(hint);
     }
 
+    /**
+     * Works out, off the UI thread, where the caret of {@code document} is in its structure and shows it under the
+     * editor. Quick caret moves only work out the last one.
+     */
+    private void updateBreadcrumbs(Document document) {
+        LanguageSupport language = document.language;
+        if (document.view == null || language == null) {
+            return;
+        }
+        String text = document.text;
+        int line = document.line;
+        int column = document.column;
+        breadcrumbs.submit(() -> {
+            int caret = offsetOf(text, line, column);
+            List<Breadcrumb> path = caret < 0 ? List.of() : language.breadcrumbs(text, caret);
+            ui.execute(() -> document.view.showBreadcrumbs(path));
+        });
+    }
+
     private final LanguageSupportProvider languages;
     private final UiExecutor ui;
     private final Debouncer analysis;
+    /** Works out the breadcrumbs at the caret. */
+    private final Debouncer breadcrumbs;
     /** Opens and saves images; null when images cannot be edited (tests). */
     private final PixelArtFiles pixelArt;
     /** Plays sounds; null when sounds cannot be played (tests). */
@@ -405,7 +423,8 @@ public class EditorPresenter implements EditorTabsView.Listener {
     @Autowired
     public EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, PixelArtFiles pixelArt,
                            SoundOutput soundOutput) {
-        this(languages, ui, Debouncer.delayed(Duration.ofMillis(250), "editor-analysis"), pixelArt, soundOutput,
+        this(languages, ui, Debouncer.delayed(Duration.ofMillis(250), "editor-analysis"),
+                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), pixelArt, soundOutput,
                 task -> Thread.ofVirtual().name("sound-decoding").start(task));
     }
 
@@ -419,9 +438,15 @@ public class EditorPresenter implements EditorTabsView.Listener {
 
     EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, PixelArtFiles pixelArt,
                     SoundOutput soundOutput, Executor soundDecoding) {
+        this(languages, ui, analysis, analysis, pixelArt, soundOutput, soundDecoding);
+    }
+
+    private EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
+                            PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
         this.languages = languages;
         this.ui = ui;
         this.analysis = analysis;
+        this.breadcrumbs = breadcrumbs;
         this.pixelArt = pixelArt;
         this.soundOutput = soundOutput;
         this.soundDecoding = soundDecoding;
@@ -1051,6 +1076,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         Path file = document.file;
         document.language = project.forFile(file == null ? null : file.toString());
         document.view.setLanguageSupport(document.language);
+        updateBreadcrumbs(document);
     }
 
     private void updateLanguages() {

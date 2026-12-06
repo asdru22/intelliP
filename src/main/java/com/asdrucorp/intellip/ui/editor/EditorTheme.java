@@ -105,6 +105,11 @@ public final class EditorTheme {
             gutter.setLineNumberFont(font);
             gutter.setBorderColor(p.gutterBackground());
             gutter.setCurrentLineNumberColor(p.foreground());
+            gutter.setFoldIndicatorForeground(p.lineNumbers());
+            gutter.setFoldIndicatorArmedForeground(p.foreground());
+            gutter.setFoldIndicatorBackground(p.gutterBackground());
+            gutter.setFoldBackground(p.gutterBackground());
+            gutter.setArmedFoldBackground(p.gutterBackground());
         }
 
         SyntaxScheme scheme = new SyntaxScheme(font);

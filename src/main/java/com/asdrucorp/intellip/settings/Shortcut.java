@@ -19,7 +19,8 @@ public record Shortcut(boolean ctrl, boolean alt, boolean shift, boolean meta, S
             Map.entry("CLOSE_BRACKET", "]"), Map.entry("MINUS", "-"), Map.entry("EQUALS", "="),
             Map.entry("PLUS", "+"), Map.entry("COMMA", ","), Map.entry("PERIOD", "."), Map.entry("SEMICOLON", ";"),
             Map.entry("QUOTE", "'"), Map.entry("BACK_QUOTE", "`"), Map.entry("BACK_SPACE", "Backspace"),
-            Map.entry("ESCAPE", "Esc"), Map.entry("ENTER", "Enter"));
+            Map.entry("ESCAPE", "Esc"), Map.entry("ENTER", "Enter"),
+            Map.entry("ADD", "NumPad +"), Map.entry("SUBTRACT", "NumPad -"));
 
     public Shortcut {
         if (key == null || key.isBlank() || !key.chars().allMatch(c -> c == '_' || Character.isLetterOrDigit(c))) {

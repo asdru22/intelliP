@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.ui.editor;
 
 import com.asdrucorp.intellip.git.LineChange;
+import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.LanguageSupport;
@@ -14,6 +15,11 @@ import org.fife.ui.rsyntaxtextarea.ErrorStrip;
 import org.fife.ui.rsyntaxtextarea.LinkGeneratorResult;
 import org.fife.ui.rsyntaxtextarea.RSyntaxDocument;
 import org.fife.ui.rsyntaxtextarea.RSyntaxTextArea;
+import org.fife.ui.rsyntaxtextarea.RSyntaxUtilities;
+import org.fife.ui.rsyntaxtextarea.folding.Fold;
+import org.fife.ui.rsyntaxtextarea.folding.FoldManager;
+import org.fife.ui.rtextarea.ExpandedFoldRenderStrategy;
+import org.fife.ui.rtextarea.FoldIndicatorStyle;
 import org.fife.ui.rtextarea.RTextScrollPane;
 
 import javax.swing.AbstractAction;
@@ -65,6 +71,7 @@ public final class EditorPanel extends JPanel implements EditorView {
     private final AutoCompletion autoCompletion;
     private final FindBar findBar = new FindBar(area);
     private final LineChangeBar changeBar = new LineChangeBar(area);
+    private final BreadcrumbBar breadcrumbs = new BreadcrumbBar(this::goToCrumb);
     private LanguageSupport languageSupport;
     private Theme theme;
     private Object hintTag;
@@ -90,8 +97,8 @@ public final class EditorPanel extends JPanel implements EditorView {
 
     public EditorPanel() {
         super(new BorderLayout());
+        LanguageFoldParser.install(area);
         ((RSyntaxDocument) area.getDocument()).setSyntaxStyle(tokenMaker);
-        area.setCodeFoldingEnabled(false);
         area.setAntiAliasingEnabled(true);
         area.setHighlightCurrentLine(true);
         area.setBracketMatchingEnabled(true);
@@ -119,6 +126,8 @@ public final class EditorPanel extends JPanel implements EditorView {
 
         scrollPane = new RTextScrollPane(area, true);
         scrollPane.setBorder(BorderFactory.createEmptyBorder());
+        scrollPane.getGutter().setFoldIndicatorStyle(FoldIndicatorStyle.MODERN);
+        scrollPane.getGutter().setExpandedFoldRenderStrategy(ExpandedFoldRenderStrategy.ON_HOVER);
         // The change marks go between the line numbers and the text. The scroll pane keeps a row header that is not
         // its gutter as it is (it only swaps the gutter in or out when the gutter's own parts are switched).
         JPanel rowHeader = new JPanel(new BorderLayout());
@@ -128,7 +137,9 @@ public final class EditorPanel extends JPanel implements EditorView {
         add(scrollPane, BorderLayout.CENTER);
         add(new ErrorStrip(area), BorderLayout.EAST);
         add(findBar, BorderLayout.NORTH);
+        add(breadcrumbs, BorderLayout.SOUTH);
         installFindKeys();
+        installFoldKeys();
 
         area.getDocument().addDocumentListener(new DocumentListener() {
             @Override
@@ -168,6 +179,53 @@ public final class EditorPanel extends JPanel implements EditorView {
         KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.FIND_NEXT, () -> findBar.step(true));
         KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.FIND_PREVIOUS, () -> findBar.step(false));
         bindKey("find-close", KeyEvent.VK_ESCAPE, 0, findBar::close);
+    }
+
+    /** Collapse / Expand the block at the caret, Collapse All / Expand All (keys from the keymap). */
+    private void installFoldKeys() {
+        KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.COLLAPSE_FOLD, () -> {
+            Fold fold = area.getFoldManager().getDeepestOpenFoldContaining(area.getCaretPosition());
+            if (fold != null) {
+                // The caret would be hidden inside: it goes to the line that stays, like JetBrains.
+                area.setCaretPosition(fold.getStartOffset());
+                fold.setCollapsed(true);
+                RSyntaxUtilities.possiblyRepaintGutter(area);
+            }
+        });
+        KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.EXPAND_FOLD, () -> {
+            Fold fold = area.getFoldManager().getFoldForLine(area.getCaretLineNumber());
+            if (fold != null && fold.isCollapsed()) {
+                fold.setCollapsed(false);
+                RSyntaxUtilities.possiblyRepaintGutter(area);
+            }
+        });
+        KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.COLLAPSE_ALL_FOLDS, () -> collapseAll(true));
+        KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.EXPAND_ALL_FOLDS, () -> collapseAll(false));
+    }
+
+    private void collapseAll(boolean collapsed) {
+        FoldManager folds = area.getFoldManager();
+        for (int i = 0; i < folds.getFoldCount(); i++) {
+            setCollapsed(folds.getFold(i), collapsed);
+        }
+        // The caret may sit in a line that is now hidden.
+        folds.ensureOffsetNotInClosedFold(area.getCaretPosition());
+        RSyntaxUtilities.possiblyRepaintGutter(area);
+        area.repaint();
+    }
+
+    private static void setCollapsed(Fold fold, boolean collapsed) {
+        for (int i = 0; i < fold.getChildCount(); i++) {
+            setCollapsed(fold.getChild(i), collapsed);
+        }
+        fold.setCollapsed(collapsed);
+    }
+
+    /** Opens any collapsed block hiding {@code offset}, so the caret put there can be seen. */
+    private void reveal(int offset) {
+        if (area.getFoldManager().ensureOffsetNotInClosedFold(offset)) {
+            RSyntaxUtilities.possiblyRepaintGutter(area);
+        }
     }
 
     /**
@@ -293,6 +351,12 @@ public final class EditorPanel extends JPanel implements EditorView {
         };
     }
 
+    /** A click on a breadcrumb: the caret goes to the start of that step, scrolled into view, focus back in the text. */
+    private void goToCrumb(Breadcrumb crumb) {
+        setCaret(crumb.start());
+        area.requestFocusInWindow();
+    }
+
     @Override
     public void setListener(Listener listener) {
         this.listener = listener;
@@ -382,12 +446,16 @@ public final class EditorPanel extends JPanel implements EditorView {
 
     @Override
     public void setCaret(int offset) {
-        area.setCaretPosition(Math.clamp(offset, 0, area.getDocument().getLength()));
+        int caret = Math.clamp(offset, 0, area.getDocument().getLength());
+        reveal(caret);
+        area.setCaretPosition(caret);
     }
 
     @Override
     public void select(int start, int end) {
         int length = area.getDocument().getLength();
+        reveal(Math.clamp(start, 0, length));
+        reveal(Math.clamp(end, 0, length));
         area.setCaretPosition(Math.clamp(start, 0, length));
         area.moveCaretPosition(Math.clamp(end, 0, length));
         area.requestFocusInWindow();
@@ -402,6 +470,7 @@ public final class EditorPanel extends JPanel implements EditorView {
         area.setTabSize(languageSupport.indentsBlocks() ? 2 : 4);
         // Re-installing the token maker makes the document drop cached line state and re-highlight.
         ((RSyntaxDocument) area.getDocument()).setSyntaxStyle(tokenMaker);
+        LanguageFoldParser.setLanguage(area, languageSupport);
         area.repaint();
     }
 
@@ -409,6 +478,11 @@ public final class EditorPanel extends JPanel implements EditorView {
     public void showDiagnostics(List<Diagnostic> problems) {
         diagnostics.setDiagnostics(problems);
         area.forceReparsing(diagnostics);
+    }
+
+    @Override
+    public void showBreadcrumbs(List<Breadcrumb> path) {
+        breadcrumbs.setPath(path);
     }
 
     @Override
@@ -420,6 +494,7 @@ public final class EditorPanel extends JPanel implements EditorView {
     public void goToLine(int line) {
         try {
             int offset = area.getLineStartOffset(Math.clamp(line - 1, 0, Math.max(0, area.getLineCount() - 1)));
+            reveal(offset);
             area.setCaretPosition(offset);
             // Center the line, like JetBrains' navigation does.
             Rectangle target = area.modelToView2D(offset).getBounds();
@@ -462,6 +537,7 @@ public final class EditorPanel extends JPanel implements EditorView {
         this.theme = theme;
         EditorTheme.apply(theme, area, scrollPane.getGutter());
         changeBar.setBackground(EditorTheme.gutterBackground(theme));
+        breadcrumbs.applyTheme(theme);
         changeBar.setColors(EditorTheme.changeColors(theme));
         diagnostics.setColor(EditorTheme.errorColor(theme));
         diagnostics.setWeakColor(EditorTheme.dimForeground(theme));

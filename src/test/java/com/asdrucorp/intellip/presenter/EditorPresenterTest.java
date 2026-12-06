@@ -36,6 +36,12 @@ class EditorPresenterTest {
         int caret;
         Hint hint;
         boolean wordWrap;
+        List<com.asdrucorp.intellip.language.Breadcrumb> breadcrumbs = List.of();
+
+        @Override
+        public void showBreadcrumbs(List<com.asdrucorp.intellip.language.Breadcrumb> path) {
+            breadcrumbs = path;
+        }
 
         @Override
         public void setListener(Listener listener) {
@@ -756,6 +762,28 @@ class EditorPresenterTest {
         assertThat(editor().languageSupport).isInstanceOf(JsonLanguageSupport.class);
         assertThat(editor().diagnostics).singleElement()
                 .satisfies(d -> assertThat(d.message()).contains("Trailing comma"));
+    }
+
+    @Test
+    void caretMovesShowWhereTheCaretIsInAJsonFile(@TempDir Path dir) throws IOException {
+        Path data = Files.createDirectories(dir.resolve("data/demo/loot_table"));
+        Path json = Files.writeString(data.resolve("chest.json"), """
+                {
+                  "pools": [
+                    {"rolls": 1}
+                  ]
+                }""");
+        presenter.attach(tabs);
+        presenter.openFile(json);
+
+        editor().listener.onCaretMoved(3, 8);
+
+        assertThat(editor().breadcrumbs).extracting(com.asdrucorp.intellip.language.Breadcrumb::label)
+                .containsExactly("pools[0]", "rolls");
+
+        editor().listener.onCaretMoved(1, 1);
+
+        assertThat(editor().breadcrumbs).isEmpty();
     }
 
     @Test
