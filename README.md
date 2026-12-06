@@ -51,6 +51,8 @@ intelliP is not affiliated with or endorsed by either project. If something brea
 - **Test world links**: the packs get symlinked into a world's `datapacks/` folder and into `resourcepacks/`, and added to `allowed_symlinks.txt`. They are real symlinks because Minecraft refuses junctions. On Windows without Developer Mode, all the links are created in one elevated PowerShell, so you only get a single UAC prompt.
 - **Project settings** (`.intellip/project.json`): pick the Minecraft version and the test world per project. The IDE switches grammar when you open the project, tells you when a `pack.mcmeta` format doesn't match the version, and can fix it in one click. You can also link or unlink the test world from there.
 - Reopens your last folder and the tabs that were open in it. Recent projects are one click away.
+- **Tabs follow the project**: switching to another folder saves and closes the current tabs, then reopens the ones you had open in the new folder.
+- **New Item** (Tools menu): give an id, a base item and an English name, and it writes the whole boilerplate for a custom item: a loot table (with `custom_data`, `item_model`, the name and any item modifiers you want), the item definition, the model, a blank 16×16 texture and the lang entry. Item modifiers are written in the form your version expects, and your usual list can be saved as the project default.
 
 ### Editor
 
@@ -70,6 +72,7 @@ intelliP is not affiliated with or endorsed by either project. If something brea
 - **Tabs like JetBrains**: drag to reorder, middle click to close, autosave when you leave a tab, new tabs open next to the active one.
 - **Find and replace**: Ctrl+F / Ctrl+R in a file, plus Find in Files (Ctrl+Shift+F) and Go to File (Ctrl+Shift+N) across the project, with regex, wildcards and fuzzy file name matching.
 - **Extract Function** (Ctrl+Alt+M): select some lines and move them into a new function, with a call left in their place. A small dialog next to the caret lets you pick the name and folder and edit the commands before they're written. Macro lines forward their `$(name)` arguments to the new function automatically.
+- **Reformat File** (Ctrl+Alt+L) for JSON: 2-space indentation, keys and values kept as written, applied as the smallest edit so undo and the caret stay put.
 - **Git gutter**: lines changed since the last commit are marked next to the line numbers, like in JetBrains and VS Code.
 - Small helpers: pressing Tab on `this` in a function argument fills in the open function's id, and `/name` becomes a sibling function (created if missing).
 
@@ -86,6 +89,7 @@ Mojang ships no JSON schema, so intelliP builds one per version and caches it:
 ### Project explorer
 
 - Behaves like VS Code's explorer, kept in two-way sync with the disk (including outside changes).
+- **Compact folders** like VS Code: a folder holding just one folder shares its row with it (`data/my_pack/function`). Click a segment to act on that folder.
 - Create, rename, delete to trash, drag and drop to move, drop files in from outside.
 - Datapack and resourcepack show as separate sections with their own tabs.
 - File icons per type, and folder icons per resource kind (chest for loot tables, star for advancements, grid for recipes).
