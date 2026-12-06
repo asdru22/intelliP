@@ -36,6 +36,9 @@ public interface MainView {
 
         /** Edit → Find Usages (Alt+F7): of the objective, tag, storage or macro parameter at the caret. */
         void onFindUsagesRequested();
+
+        /** Tools → New Item…: the files of a new custom item (loot table, model, texture, name). */
+        void onNewItemRequested();
     }
 
     void setListener(Listener listener);
@@ -103,6 +106,9 @@ public interface MainView {
 
     /** A new, unopened New Project dialog owned by this window. */
     NewProjectView createNewProjectView();
+
+    /** A new, unopened New Item dialog owned by this window. */
+    NewItemView createNewItemView();
 
     void setCaretPosition(int line, int column);
 

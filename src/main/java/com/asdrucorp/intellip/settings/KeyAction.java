@@ -16,6 +16,7 @@ public enum KeyAction {
     SAVE(Scope.MAIN_MENU, "Save", "ctrl S"),
     SETTINGS(Scope.MAIN_MENU, "Settings…", "ctrl alt S"),
     PROJECT_SETTINGS(Scope.MAIN_MENU, "Project Settings…", "ctrl alt shift S"),
+    NEW_ITEM(Scope.MAIN_MENU, "New Item…"),
     EXIT(Scope.MAIN_MENU, "Exit", "ctrl Q"),
     FIND_IN_FILES(Scope.MAIN_MENU, "Find in Files…", "ctrl shift F"),
     GO_TO_FILE(Scope.MAIN_MENU, "Go to File…", "ctrl shift N"),

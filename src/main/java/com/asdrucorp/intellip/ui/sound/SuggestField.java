@@ -29,7 +29,7 @@ import java.util.Locale;
  * A text field that offers matching words from a list below it while typing (words starting with the text first, then
  * words containing it). Up/Down pick, Enter or a click takes one, Escape closes; Ctrl+Space shows them all.
  */
-final class SuggestField extends JTextField {
+public final class SuggestField extends JTextField {
 
     private static final int MAX_SHOWN = 200;
 
@@ -40,7 +40,7 @@ final class SuggestField extends JTextField {
     private boolean setting;
     private Runnable onAccept = () -> { };
 
-    SuggestField(int columns) {
+    public SuggestField(int columns) {
         super(columns);
         setFont(EditorTheme.editorFont());
         list.setFont(EditorTheme.editorFont());
@@ -95,17 +95,17 @@ final class SuggestField extends JTextField {
     }
 
     /** The words to offer. */
-    void setWords(List<String> words) {
+    public void setWords(List<String> words) {
         this.words = List.copyOf(words);
     }
 
     /** Called when the user presses Enter on the text or takes a suggestion. */
-    void setOnAccept(Runnable onAccept) {
+    public void setOnAccept(Runnable onAccept) {
         this.onAccept = onAccept;
     }
 
     /** Sets the text without offering suggestions. */
-    void setTextQuietly(String text) {
+    public void setTextQuietly(String text) {
         setting = true;
         try {
             setText(text);

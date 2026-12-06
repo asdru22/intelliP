@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.ui;
 import com.asdrucorp.intellip.presenter.BlockbenchView;
 import com.asdrucorp.intellip.presenter.ConsoleView;
 import com.asdrucorp.intellip.presenter.EditorTabsView;
+import com.asdrucorp.intellip.presenter.NewItemView;
 import com.asdrucorp.intellip.presenter.GitView;
 import com.asdrucorp.intellip.presenter.MainView;
 import com.asdrucorp.intellip.presenter.MisodeView;
@@ -360,6 +361,10 @@ public final class MainFrame extends JFrame implements MainView {
         gitMenu.add(plain("Initialize Repository", () -> git.perform(GitPanel.Action.INIT)));
         gitMenu.add(plain("Refresh", () -> git.perform(GitPanel.Action.REFRESH)));
 
+        JMenu tools = new JMenu("Tools");
+        tools.setMnemonic('T');
+        tools.add(keyed(new JMenuItem("New Item…"), KeyAction.NEW_ITEM, () -> listener.onNewItemRequested()));
+
         JMenu window = new JMenu("Window");
         window.setMnemonic('W');
         window.add(keyed(new JMenuItem("Close Tab"), KeyAction.CLOSE_TAB, editors::closeSelected));
@@ -382,6 +387,7 @@ public final class MainFrame extends JFrame implements MainView {
         bar.add(view);
         bar.add(code);
         bar.add(gitMenu);
+        bar.add(tools);
         bar.add(window);
         JMenu help = new JMenu("Help");
         help.setMnemonic('H');
@@ -768,6 +774,11 @@ public final class MainFrame extends JFrame implements MainView {
     @Override
     public NewProjectView createNewProjectView() {
         return new NewProjectDialog(this);
+    }
+
+    @Override
+    public NewItemView createNewItemView() {
+        return new NewItemDialog(this);
     }
 
     @Override

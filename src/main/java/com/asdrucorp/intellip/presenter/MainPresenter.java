@@ -10,6 +10,7 @@ import com.asdrucorp.intellip.language.symbol.SymbolKey;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
 import com.asdrucorp.intellip.minecraft.MinecraftDataStatusEvent;
 import com.asdrucorp.intellip.project.CreatedProject;
+import com.asdrucorp.intellip.project.ItemBoilerplate;
 import com.asdrucorp.intellip.project.MinecraftWorlds;
 import com.asdrucorp.intellip.project.RecentFolders;
 import com.asdrucorp.intellip.settings.Keymap;
@@ -51,6 +52,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final VanillaPresenter vanillaPresenter;
     private final OutlinePresenter outlinePresenter;
     private final UpdatePresenter updatePresenter;
+    private final NewItemPresenter newItemPresenter;
     /** The Minecraft cache: files below it (vanilla files read out of the jars) open read-only. */
     private final Path minecraftCache;
     private final RecentFolders recentFolders;
@@ -74,7 +76,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          SearchPresenter searchPresenter, DataPackIndexer dataPackIndexer,
                          SymbolIndexer symbolIndexer, VanillaPresenter vanillaPresenter,
                          OutlinePresenter outlinePresenter,
-                         UpdatePresenter updatePresenter, RecentFolders recentFolders,
+                         UpdatePresenter updatePresenter, NewItemPresenter newItemPresenter,
+                         RecentFolders recentFolders,
                          LanguageSupportProvider languages, UiExecutor ui,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
         this.editorPresenter = editorPresenter;
@@ -95,6 +98,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.vanillaPresenter = vanillaPresenter;
         this.outlinePresenter = outlinePresenter;
         this.updatePresenter = updatePresenter;
+        this.newItemPresenter = newItemPresenter;
         this.minecraftCache = properties.minecraft().resolvedCacheDir().toAbsolutePath().normalize();
         this.recentFolders = recentFolders;
         this.languages = languages;
@@ -489,6 +493,53 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         editorPresenter.linkAtCaret().flatMap(DocumentLink::symbol).ifPresentOrElse(this::showUsages,
                 () -> view.setBackgroundStatus("Find Usages: put the caret on an objective, tag, storage or macro parameter",
                         false));
+    }
+
+    @Override
+    public void onNewItemRequested() {
+        if (projectTreePresenter.root().isEmpty()) {
+            view.setBackgroundStatus("Open a project first: a new item goes into its packs", false);
+            return;
+        }
+        newItemPresenter.attach(view.createNewItemView(), new NewItemPresenter.Host() {
+            @Override
+            public Optional<Path> projectRoot() {
+                return projectTreePresenter.root();
+            }
+
+            @Override
+            public Optional<Path> dataFolder() {
+                return dataPackIndexer.dataFolderFor(editorPresenter.currentFile().orElse(null));
+            }
+
+            @Override
+            public List<Path> resourcePacks() {
+                return dataPackIndexer.resourcePacks();
+            }
+
+            @Override
+            public LanguageSupport language() {
+                return editorPresenter.projectLanguage();
+            }
+
+            @Override
+            public Optional<String> text(Path file) {
+                return editorPresenter.text(file);
+            }
+
+            @Override
+            public boolean replaceText(Path file, String text) {
+                return editorPresenter.replaceText(file, text);
+            }
+
+            @Override
+            public void created(ItemBoilerplate item, ItemBoilerplate.Files files) {
+                dataPackIndexer.refresh();
+                openFile(files.lootTable(), true);
+                view.setBackgroundStatus("Created item " + item.id() + " (loot table " + item.lootTableId()
+                        + (files.itemDefinition() == null ? "; no resource pack, so no model" : "") + ")", false);
+            }
+        });
     }
 
     @Override

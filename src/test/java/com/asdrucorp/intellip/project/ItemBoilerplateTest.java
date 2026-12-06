@@ -1,0 +1,75 @@
+package com.asdrucorp.intellip.project;
+
+import com.asdrucorp.intellip.language.DataPackLayout;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ItemBoilerplateTest {
+
+    private final ItemBoilerplate item = ItemBoilerplate.of("brt:minigun", "poisonous_potato", "Minigun");
+
+    @Test
+    void checksIds() {
+        assertThat(ItemBoilerplate.idProblem("brt:minigun")).isEmpty();
+        assertThat(ItemBoilerplate.idProblem("brt:weapons/minigun")).isEmpty();
+        assertThat(ItemBoilerplate.idProblem("minigun")).isPresent();
+        assertThat(ItemBoilerplate.idProblem("brt:")).isPresent();
+        assertThat(ItemBoilerplate.idProblem("brt:Minigun")).isPresent();
+        assertThat(ItemBoilerplate.idProblem("brt:a//b")).isPresent();
+        assertThat(ItemBoilerplate.idProblem("minecraft:stick")).isPresent();
+    }
+
+    @Test
+    void namesItsKeysAndIds() {
+        assertThat(item.baseItem()).isEqualTo("minecraft:poisonous_potato");
+        assertThat(item.translationKey()).isEqualTo("item.brt.minigun");
+        assertThat(item.lootTableId()).isEqualTo("brt:items/minigun");
+        assertThat(ItemBoilerplate.of("brt:guns/minigun", "stick", "M").translationKey()).isEqualTo("item.brt.guns.minigun");
+    }
+
+    @Test
+    void lootTableGivesTheBaseItemWithDataModelAndName() {
+        JsonObject root = JsonParser.parseString(item.lootTable()).getAsJsonObject();
+        assertThat(root.get("random_sequence").getAsString()).isEqualTo("brt:items/minigun");
+        JsonObject entry = root.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0)
+                .getAsJsonObject();
+        assertThat(entry.get("name").getAsString()).isEqualTo("minecraft:poisonous_potato");
+        var functions = entry.getAsJsonArray("functions");
+        assertThat(functions.get(0).getAsJsonObject().get("tag").getAsString()).isEqualTo("{brt:{id:\"minigun\"}}");
+        assertThat(functions.get(1).getAsJsonObject().getAsJsonObject("components").get("minecraft:item_model")
+                .getAsString()).isEqualTo("brt:minigun");
+        JsonObject setName = functions.get(2).getAsJsonObject();
+        assertThat(setName.getAsJsonObject("name").get("translate").getAsString()).isEqualTo("item.brt.minigun");
+        assertThat(setName.get("target").getAsString()).isEqualTo("item_name");
+    }
+
+    @Test
+    void assetsPointAtEachOther() {
+        assertThat(JsonParser.parseString(item.itemDefinition()).getAsJsonObject().getAsJsonObject("model")
+                .get("model").getAsString()).isEqualTo("brt:item/minigun");
+        JsonObject model = JsonParser.parseString(item.model()).getAsJsonObject();
+        assertThat(model.get("parent").getAsString()).isEqualTo("minecraft:item/generated");
+        assertThat(model.getAsJsonObject("textures").get("layer0").getAsString()).isEqualTo("brt:item/minigun");
+    }
+
+    @Test
+    void filesFollowTheLayout() {
+        Path data = Path.of("pack", "data");
+        Path assets = Path.of("res", "assets");
+        ItemBoilerplate.Files singular = item.files(data, assets, DataPackLayout.legacy(true));
+        assertThat(singular.lootTable()).isEqualTo(data.resolve("brt/loot_table/items/minigun.json"));
+        assertThat(singular.itemDefinition()).isEqualTo(assets.resolve("brt/items/minigun.json"));
+        assertThat(singular.model()).isEqualTo(assets.resolve("brt/models/item/minigun.json"));
+        assertThat(singular.texture()).isEqualTo(assets.resolve("brt/textures/item/minigun.png"));
+        assertThat(singular.lang()).isEqualTo(assets.resolve("brt/lang/en_us.json"));
+        assertThat(item.files(data, assets, DataPackLayout.legacy(false)).lootTable())
+                .isEqualTo(data.resolve("brt/loot_tables/items/minigun.json"));
+        ItemBoilerplate.Files dataOnly = item.files(data, null, DataPackLayout.legacy(true));
+        assertThat(dataOnly.created()).containsExactly(dataOnly.lootTable());
+    }
+}
