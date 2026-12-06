@@ -15,6 +15,8 @@ jobs:
   build-jar:
     name: Build JAR
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
 
@@ -24,8 +26,27 @@ jobs:
           distribution: temurin
           java-version: '25'
 
+      # The release tag (v1.2.3) is the version of everything the release ships: the jar's file name and the
+      # installer's version, which the installed IDE reports and its updater compares. jpackage derives the MSI
+      # ProductCode from the upgrade UUID and the version, so every release needs a new, higher tag (Windows Installer
+      # refuses a second installer with the same version). MSI versions: major and minor 0-255, patch 0-65535.
+      - name: Version from release tag
+        id: version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          v="${TAG#v}"
+          if [[ ! "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Release tag '$TAG' is not v<major>.<minor>.<patch>"
+            exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
       - name: Build with Maven
-        run: chmod +x mvnw && ./mvnw clean package -DskipTests
+        run: |
+          chmod +x mvnw
+          ./mvnw -B versions:set -DnewVersion=${{ steps.version.outputs.version }} -DgenerateBackupPoms=false
+          ./mvnw -B clean package -DskipTests
 
       - name: Upload JAR
         uses: actions/upload-artifact@v5
@@ -61,25 +82,11 @@ jobs:
           name: jar
           path: target
 
-      # Every release needs its own installer version: jpackage derives the MSI ProductCode from the upgrade UUID
-      # and the version, so a second installer with the same version is refused by Windows Installer ("Another
-      # version of this product is already installed"). The run number keeps it unique and increasing.
       - name: Run package.ps1
         shell: pwsh
-        run: |
-          $base = ([xml](Get-Content pom.xml)).project.version -replace '-.*$', ''
-          $v = $base.Split('.')
-          ./package.ps1 -SkipBuild -AppVersion "$($v[0]).$($v[1]).${{ github.run_number }}"   # JAR already built
-
-      # The IDE's updater refuses an installer without a published checksum: write <installer>.sha256 next to it
-      # (sha256sum format: "<hex>  <file name>").
-      - name: Write installer checksums
-        shell: pwsh
-        run: |
-          Get-ChildItem dist -Filter 'intelliP-*.exe' | ForEach-Object {
-            $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-            [IO.File]::WriteAllText("$($_.FullName).sha256", "$hash  $($_.Name)`n")
-          }
+        run: |   # JAR already built
+          $v = '${{ needs.build-jar.outputs.version }}'
+          ./package.ps1 -SkipBuild -AppVersion $v -JarPath "target/intelliP-$v.jar"
 
       - name: Upload Installer (workflow artifact)
         uses: actions/upload-artifact@v5

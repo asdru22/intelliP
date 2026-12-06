@@ -15,8 +15,10 @@ param(
     # Installer version. Defaults to the pom version without -SNAPSHOT. jpackage derives the MSI ProductCode from the
     # upgrade UUID and this version, so two installers with the same version are the same product: Windows Installer
     # refuses the second one ("Another version of this product is already installed"). Give every build that will be
-    # installed over another one a higher version (CI passes major.minor.<run number>).
-    [string]$AppVersion
+    # installed over another one a higher version (CI passes the release tag without its v).
+    [string]$AppVersion,
+    # The fat jar to package. Defaults to target/intelliP-<pom version>.jar (CI builds it under the tag's version).
+    [string]$JarPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +30,7 @@ $version = if ($AppVersion) { $AppVersion } else { $pomVersion -replace '-SNAPSH
 if ($version -notmatch '^(\d+)\.(\d+)\.(\d+)$' -or [int]$Matches[1] -gt 255 -or [int]$Matches[2] -gt 255 -or [int]$Matches[3] -gt 65535) {
     throw "Invalid installer version '$version': expected major.minor.build (255.255.65535 at most)"
 }
-$jar = "target/intelliP-$pomVersion.jar"
+$jar = if ($JarPath) { $JarPath } else { "target/intelliP-$pomVersion.jar" }
 
 if (-not $SkipBuild) {
     & ./mvnw clean package -DskipTests

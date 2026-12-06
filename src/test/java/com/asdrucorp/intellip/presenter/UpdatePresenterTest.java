@@ -98,7 +98,7 @@ class UpdatePresenterTest {
         return new Release(AppVersion.parse(version).orElseThrow(), "v" + version, "Release " + version, "notes",
                 URI.create("https://github.com/o/r/releases/v" + version),
                 URI.create("https://x/intelliP-" + version + ".exe"), "intelliP-" + version + ".exe", 100,
-                URI.create("https://x/intelliP-" + version + ".exe.sha256"));
+                "0".repeat(64));
     }
 
     private UpdateStateStore store() {

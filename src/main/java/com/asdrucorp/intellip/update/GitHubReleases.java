@@ -11,7 +11,6 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -27,13 +26,13 @@ import java.util.regex.Pattern;
 /**
  * Releases of a GitHub repository ({@code GET /repos/<owner>/<repo>/releases/latest}, anonymous: 60 requests an hour
  * per address, plenty for one check a day). The installer is the asset named {@code intelliP-<major.minor.build>.exe}
- * (what the release workflow attaches), its checksum the asset {@code <installer>.sha256}
- * ({@code <hex>  <file name>}, as {@code sha256sum} writes it).
+ * (what the release workflow attaches); its checksum is the SHA-256 GitHub computes for every asset (the asset's
+ * {@code digest}, {@code sha256:<hex>}).
  */
 public final class GitHubReleases implements UpdateSource {
 
     private static final Pattern INSTALLER = Pattern.compile("intelliP-(\\d+\\.\\d+\\.\\d+)\\.exe", Pattern.CASE_INSENSITIVE);
-    private static final Pattern SHA256 = Pattern.compile("\\b([0-9a-fA-F]{64})\\b");
+    private static final Pattern DIGEST = Pattern.compile("sha256:([0-9a-fA-F]{64})", Pattern.CASE_INSENSITIVE);
 
     private final URI latest;
     private final HttpClient http = HttpClient.newBuilder()
@@ -71,6 +70,7 @@ public final class GitHubReleases implements UpdateSource {
         AppVersion version = null;
         URI installer = null;
         long size = 0;
+        String sha256 = null;
         for (JsonElement element : release.getAsJsonArray("assets")) {
             JsonObject asset = element.getAsJsonObject();
             Matcher matcher = INSTALLER.matcher(string(asset, "name"));
@@ -80,30 +80,23 @@ public final class GitHubReleases implements UpdateSource {
                 installerName = string(asset, "name");
                 installer = URI.create(string(asset, "browser_download_url"));
                 size = asset.has("size") ? asset.get("size").getAsLong() : 0;
+                sha256 = sha256Digest(string(asset, "digest"));
             }
         }
         if (version == null) {
             return Optional.empty();
         }
-        URI checksum = null;
-        String checksumName = installerName.toLowerCase(Locale.ROOT) + ".sha256";
-        for (JsonElement element : release.getAsJsonArray("assets")) {
-            JsonObject asset = element.getAsJsonObject();
-            if (string(asset, "name").toLowerCase(Locale.ROOT).equals(checksumName)) {
-                checksum = URI.create(string(asset, "browser_download_url"));
-            }
-        }
         String tag = string(release, "tag_name");
         return Optional.of(new Release(version, tag, string(release, "name"), string(release, "body"),
-                URI.create(string(release, "html_url")), installer, installerName, size, checksum));
+                URI.create(string(release, "html_url")), installer, installerName, size, sha256));
     }
 
     @Override
     public Path download(Release release, Path directory, Progress progress) throws IOException, InterruptedException {
-        if (release.checksum() == null) {
-            throw new IOException("the release publishes no checksum for " + release.installerName());
+        if (release.sha256() == null) {
+            throw new IOException("GitHub gives no checksum for " + release.installerName());
         }
-        String expected = expectedSha256(fetchText(release.checksum()));
+        String expected = release.sha256();
         Files.createDirectories(directory);
         Path target = directory.resolve(release.installerName());
         if (Files.isRegularFile(target) && sha256(target).equalsIgnoreCase(expected)) {
@@ -143,22 +136,10 @@ public final class GitHubReleases implements UpdateSource {
         return target;
     }
 
-    /** The hash in a {@code .sha256} file: its first 64 hex digits. */
-    static String expectedSha256(String text) throws IOException {
-        Matcher matcher = SHA256.matcher(text);
-        if (!matcher.find()) {
-            throw new IOException("the published checksum is not a SHA-256");
-        }
-        return matcher.group(1).toLowerCase(Locale.ROOT);
-    }
-
-    private String fetchText(URI uri) throws IOException, InterruptedException {
-        HttpResponse<String> response = http.send(request(uri, Duration.ofSeconds(30)).build(),
-                HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        if (response.statusCode() != 200) {
-            throw new IOException("the checksum download failed: HTTP " + response.statusCode());
-        }
-        return response.body();
+    /** The hex of GitHub's asset {@code digest} ({@code sha256:<hex>}); null for none or another algorithm. */
+    static String sha256Digest(String digest) {
+        Matcher matcher = DIGEST.matcher(digest == null ? "" : digest.strip());
+        return matcher.matches() ? matcher.group(1).toLowerCase(Locale.ROOT) : null;
     }
 
     static String sha256(Path file) throws IOException {

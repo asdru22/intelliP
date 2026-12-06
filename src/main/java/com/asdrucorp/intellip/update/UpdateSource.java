@@ -11,8 +11,8 @@ public interface UpdateSource {
     Optional<Release> latest() throws IOException, InterruptedException;
 
     /**
-     * Downloads the release's installer into {@code directory} and checks it against the release's published SHA-256.
-     * A release without a checksum is refused: an installer is never run unchecked.
+     * Downloads the release's installer into {@code directory} and checks it against the release's SHA-256.
+     * A release without one is refused: an installer is never run unchecked.
      *
      * @return the verified installer
      */

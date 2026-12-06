@@ -23,8 +23,8 @@ class GitHubReleasesTest {
               "prerelease": false,
               "assets": [
                 {"name": "intelliP-0.2.0.jar", "size": 10, "browser_download_url": "https://x/intelliP-0.2.0.jar"},
-                {"name": "intelliP-0.2.57.exe", "size": 1234, "browser_download_url": "https://x/intelliP-0.2.57.exe"},
-                {"name": "intelliP-0.2.57.exe.sha256", "size": 90, "browser_download_url": "https://x/intelliP-0.2.57.exe.sha256"}
+                {"name": "intelliP-0.2.57.exe", "size": 1234, "browser_download_url": "https://x/intelliP-0.2.57.exe",
+                 "digest": "sha256:5DDB79A1287F9B34B0BF5122A8B8D00000000000000000000000000000000000"}
               ]
             }
             """;
@@ -40,7 +40,7 @@ class GitHubReleasesTest {
         assertThat(release.installerName()).isEqualTo("intelliP-0.2.57.exe");
         assertThat(release.installer()).isEqualTo(URI.create("https://x/intelliP-0.2.57.exe"));
         assertThat(release.size()).isEqualTo(1234);
-        assertThat(release.checksum()).isEqualTo(URI.create("https://x/intelliP-0.2.57.exe.sha256"));
+        assertThat(release.sha256()).isEqualTo("5ddb79a1287f9b34b0bf5122a8b8d00000000000000000000000000000000000");
     }
 
     @Test
@@ -55,16 +55,18 @@ class GitHubReleasesTest {
     }
 
     @Test
-    void releaseWithoutChecksumHasNone() {
-        String json = RELEASE.replace("intelliP-0.2.57.exe.sha256", "notes.txt");
-        assertThat(GitHubReleases.parse(json).orElseThrow().checksum()).isNull();
+    void installerWithoutDigestHasNoChecksum() {
+        String json = RELEASE.replace("\"digest\"", "\"other\"");
+        assertThat(GitHubReleases.parse(json).orElseThrow().sha256()).isNull();
     }
 
     @Test
-    void readsSha256sumFiles() throws IOException {
+    void readsOnlySha256Digests() {
         String hash = "a".repeat(64);
-        assertThat(GitHubReleases.expectedSha256(hash.toUpperCase() + "  intelliP-0.2.57.exe\n")).isEqualTo(hash);
-        assertThatThrownBy(() -> GitHubReleases.expectedSha256("nothing here")).isInstanceOf(IOException.class);
+        assertThat(GitHubReleases.sha256Digest("sha256:" + hash.toUpperCase())).isEqualTo(hash);
+        assertThat(GitHubReleases.sha256Digest("sha512:" + hash)).isNull();
+        assertThat(GitHubReleases.sha256Digest("")).isNull();
+        assertThat(GitHubReleases.sha256Digest(null)).isNull();
     }
 
     @Test
@@ -76,7 +78,7 @@ class GitHubReleasesTest {
 
     @Test
     void downloadWithoutChecksumIsRefused(@TempDir Path dir) {
-        Release release = GitHubReleases.parse(RELEASE.replace("intelliP-0.2.57.exe.sha256", "notes.txt")).orElseThrow();
+        Release release = GitHubReleases.parse(RELEASE.replace("sha256:", "md5:")).orElseThrow();
         assertThatThrownBy(() -> new GitHubReleases("o/r").download(release, dir, (bytes, total) -> {
         })).isInstanceOf(IOException.class).hasMessageContaining("checksum");
     }

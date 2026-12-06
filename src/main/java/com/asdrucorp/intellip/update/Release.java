@@ -13,10 +13,10 @@ import java.net.URI;
  * @param installer     where the installer downloads from
  * @param installerName the installer's file name
  * @param size          the installer's size in bytes, 0 when unknown
- * @param checksum      where its SHA-256 ({@code <installer>.sha256}) downloads from; null when the release has none
+ * @param sha256        the installer's SHA-256 in lower-case hex, as GitHub gives it; null when unknown
  */
 public record Release(AppVersion version, String tag, String name, String notes, URI page, URI installer,
-                      String installerName, long size, URI checksum) {
+                      String installerName, long size, String sha256) {
 
     public Release {
         notes = notes == null ? "" : notes;
