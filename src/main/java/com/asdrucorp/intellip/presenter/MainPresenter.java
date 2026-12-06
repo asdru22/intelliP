@@ -588,8 +588,29 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         onOpenFolderRequested();
     }
 
-    /** Shows {@code folder} in the project tree and reopens its tabs; the tabs already open stay. */
+    /**
+     * Before another folder opens: remembers the open folder's tabs, then saves and closes them, so they come back when
+     * that folder opens again and never mix with the next folder's. Tabs that cannot be saved stay open.
+     */
+    private void leaveProject(Path next) {
+        Optional<Path> root = projectTreePresenter.root();
+        if (root.isPresent() && root.get().equals(next)) {
+            return;
+        }
+        rememberOpenFiles();
+        restoring = true;
+        try {
+            if (!editorPresenter.closeAll()) {
+                view.setBackgroundStatus("Some tabs could not be saved and stay open", false);
+            }
+        } finally {
+            restoring = false;
+        }
+    }
+
+    /** Shows {@code folder} in the project tree and reopens its tabs, after closing the previous folder's. */
     void openFolder(Path folder) {
+        leaveProject(folder);
         Path name = folder.getFileName();
         view.setProjectName(name == null ? folder.toString() : name.toString());
         projectTreePresenter.open(folder);
@@ -754,6 +775,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** Opens a project that was just created: its folder goes into the project tree, its main function into the editor. */
     void openProject(CreatedProject created) {
+        leaveProject(created.root());
         view.setProjectName(created.name());
         projectTreePresenter.open(created.root());
         dataPackIndexer.open(created.root());

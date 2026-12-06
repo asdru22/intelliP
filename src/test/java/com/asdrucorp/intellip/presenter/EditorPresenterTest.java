@@ -251,6 +251,23 @@ class EditorPresenterTest {
     }
 
     @Test
+    void closeAllSavesAndClosesEveryTab(@TempDir Path dir) throws IOException {
+        Path a = Files.writeString(dir.resolve("a.mcfunction"), "say a");
+        Path b = Files.writeString(dir.resolve("b.mcfunction"), "say b");
+        presenter.attach(tabs);
+        presenter.openFile(a);
+        presenter.openFile(b);
+        editor().type("say changed");
+
+        assertThat(presenter.closeAll()).isTrue();
+
+        assertThat(tabs.titles()).isEmpty();
+        assertThat(presenter.openFiles()).isEmpty();
+        assertThat(presenter.currentFile()).isEmpty();
+        assertThat(Files.readString(b)).isEqualTo("say changed");
+    }
+
+    @Test
     void attachOpensTheSampleInItsOwnTab() {
         presenter.attach(tabs);
         assertThat(tabs.listener).isSameAs(presenter);

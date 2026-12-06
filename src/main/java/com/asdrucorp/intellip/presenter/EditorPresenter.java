@@ -927,6 +927,23 @@ public class EditorPresenter implements EditorTabsView.Listener {
         this.newFileObserver = observer;
     }
 
+    /**
+     * Saves and closes every tab, the active one last so no other tab gets activated on the way. Tabs that cannot be
+     * saved stay open. Returns false if one stayed. Must be called on the UI thread.
+     */
+    public boolean closeAll() {
+        Document current = active;
+        for (Document document : List.copyOf(documents)) {
+            if (document != current) {
+                close(document);
+            }
+        }
+        if (current != null) {
+            close(current);
+        }
+        return documents.isEmpty();
+    }
+
     /** Saves {@code document} if modified and closes its tab; a file that cannot be saved stays open. */
     private void close(Document document) {
         if (!document.deleted && !saveQuietly(document)) {
