@@ -1,0 +1,102 @@
+# Build intelliP – produces the fat JAR and the Windows installer wizard (EXE).
+# Runs when a GitHub Release is published and attaches both artifacts to it.
+
+name: Release Build
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write          # needed to upload assets to the release
+
+jobs:
+  # ── 1. Build the fat JAR (platform-independent) ─────────────────────
+  build-jar:
+    name: Build JAR
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Build with Maven
+        run: chmod +x mvnw && ./mvnw clean package -DskipTests
+
+      - name: Upload JAR
+        uses: actions/upload-artifact@v5
+        with:
+          name: jar
+          path: target/intelliP-*.jar
+          if-no-files-found: error
+
+  # ── 2. Windows installer wizard (needs jpackage + WiX) ─────────────
+  build-installer:
+    name: Build Windows Installer
+    runs-on: windows-latest
+    needs: build-jar            # reuses the JAR from the previous job
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install WiX Toolset + extensions
+        run: |
+          dotnet tool install --global wix --version 7.0.1
+          wix eula accept wix7
+          wix extension add -g WixToolset.UI.wixext/7.0.1
+          wix extension add -g WixToolset.Util.wixext/7.0.1
+
+      - name: Download JAR
+        uses: actions/download-artifact@v5
+        with:
+          name: jar
+          path: target
+
+      # Every release needs its own installer version: jpackage derives the MSI ProductCode from the upgrade UUID
+      # and the version, so a second installer with the same version is refused by Windows Installer ("Another
+      # version of this product is already installed"). The run number keeps it unique and increasing.
+      - name: Run package.ps1
+        shell: pwsh
+        run: |
+          $base = ([xml](Get-Content pom.xml)).project.version -replace '-.*$', ''
+          $v = $base.Split('.')
+          ./package.ps1 -SkipBuild -AppVersion "$($v[0]).$($v[1]).${{ github.run_number }}"   # JAR already built
+
+      - name: Upload Installer (workflow artifact)
+        uses: actions/upload-artifact@v5
+        with:
+          name: intelliP-installer
+          path: dist/intelliP-*
+          if-no-files-found: error
+
+  # ── 3. Attach both artifacts to the GitHub Release ─────────────────
+  upload-release-assets:
+    name: Attach to Release
+    runs-on: ubuntu-latest
+    needs: [build-jar, build-installer]
+    steps:
+      - name: Download JAR
+        uses: actions/download-artifact@v5
+        with:
+          name: jar
+          path: assets
+
+      - name: Download Installer
+        uses: actions/download-artifact@v5
+        with:
+          name: intelliP-installer
+          path: assets
+
+      - name: Upload assets to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.release.tag_name }}" assets/* --repo "${{ github.repository }}"

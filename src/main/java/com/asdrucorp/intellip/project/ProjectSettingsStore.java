@@ -1,0 +1,81 @@
+package com.asdrucorp.intellip.project;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+
+/**
+ * Reads and writes {@link ProjectSettings} as {@code <project>/.intellip/project.json}
+ * ({@code {"minecraftVersion": "26.3", "testWorld": "C:\…\saves\Test"}}). Keys this version does not know are
+ * kept. A missing or unreadable file is a project without settings.
+ */
+public final class ProjectSettingsStore {
+
+    private static final Logger log = LoggerFactory.getLogger(ProjectSettingsStore.class);
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    private ProjectSettingsStore() {
+    }
+
+    public static Path file(Path root) {
+        return root.resolve(".intellip").resolve("project.json");
+    }
+
+    public static ProjectSettings load(Path root) {
+        JsonObject json = read(file(root));
+        Path world = null;
+        if (string(json, "testWorld") instanceof String text && !text.isBlank()) {
+            try {
+                world = Path.of(text);
+            } catch (InvalidPathException e) {
+                log.warn("Ignoring the test world {} of {}", text, root);
+            }
+        }
+        return new ProjectSettings(string(json, "minecraftVersion"), world);
+    }
+
+    public static void save(Path root, ProjectSettings settings) throws IOException {
+        Path file = file(root);
+        JsonObject json = read(file);
+        if (settings.minecraftVersion() == null) {
+            json.remove("minecraftVersion");
+        } else {
+            json.addProperty("minecraftVersion", settings.minecraftVersion());
+        }
+        if (settings.testWorld() == null) {
+            json.remove("testWorld");
+        } else {
+            json.addProperty("testWorld", settings.testWorld().toAbsolutePath().normalize().toString());
+        }
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+    }
+
+    private static JsonObject read(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return new JsonObject();
+        }
+        try {
+            JsonElement json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
+            return json.isJsonObject() ? json.getAsJsonObject() : new JsonObject();
+        } catch (IOException | RuntimeException e) {
+            log.warn("Cannot read the project settings {}", file, e);
+            return new JsonObject();
+        }
+    }
+
+    private static String string(JsonObject json, String key) {
+        JsonElement value = json.get(key);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString() ? value.getAsString() : null;
+    }
+}

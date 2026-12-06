@@ -1,0 +1,21 @@
+{
+  "others": {
+    "function": { "elements": true, "format": "mcfunction", "stable": true, "tags": true },
+    "structure": { "elements": true, "format": "structure", "stable": true, "tags": false }
+  },
+  "registries": {
+    "minecraft:advancement": { "elements": true, "stable": true, "tags": true },
+    "minecraft:block": { "elements": false, "stable": true, "tags": true },
+    "minecraft:damage_type": { "elements": true, "stable": true, "tags": true },
+    "minecraft:dimension": { "elements": true, "stable": true, "tags": true },
+    "minecraft:enchantment": { "elements": true, "stable": true, "tags": true },
+    "minecraft:entity_type": { "elements": false, "stable": true, "tags": true },
+    "minecraft:item": { "elements": false, "stable": true, "tags": true },
+    "minecraft:item_modifier": { "elements": true, "stable": true, "tags": true },
+    "minecraft:loot_table": { "elements": true, "stable": true, "tags": true },
+    "minecraft:mob_effect": { "elements": false, "stable": true, "tags": true },
+    "minecraft:predicate": { "elements": true, "stable": true, "tags": true },
+    "minecraft:recipe": { "elements": true, "stable": true, "tags": true },
+    "minecraft:worldgen/biome": { "elements": true, "stable": true, "tags": true }
+  }
+}

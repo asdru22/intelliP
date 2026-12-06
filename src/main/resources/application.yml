@@ -1,0 +1,68 @@
+spring:
+  main:
+    banner-mode: off
+
+intellip:
+  minecraft:
+    # latest-release, latest-snapshot, or an explicit id such as 1.21.10 (1.18+)
+    version: latest-release
+    # Download the official server.jar and run its data generator on startup.
+    # The bundled fallback grammar is used until it finishes, or if it is off or fails.
+    auto-generate: true
+    # Blank = ~/.intellip/minecraft
+    cache-dir: ""
+    # Blank = the JVM running the IDE
+    java-executable: ""
+    # Also download the official client.jar (~30 MB) once per version: its assets and client code describe resource packs
+    # (models, item definitions, atlases, textures). Never committed or redistributed.
+    client-jar: true
+  ui:
+    # Defaults for the Settings tab (gear icon, top right); values picked there are kept in settings-file and win.
+    # darcula, intellij-dark or intellij
+    theme: darcula
+    # How far each level of the project tree is indented, in pixels
+    tree-indent: 18
+    # Wrap long lines in the editor
+    word-wrap: false
+    # Blank = ~/.intellip/settings.json
+    settings-file: ""
+  projects:
+    # Default parent folder for new projects. Blank = ~/Documents/GitHub if it exists, else ~/IntelliPProjects
+    location: ""
+    # Minecraft game directory whose worlds are offered as test worlds. Blank = the launcher default
+    # (%APPDATA%\.minecraft, ~/Library/Application Support/minecraft or ~/.minecraft)
+    minecraft-dir: ""
+    # Open the most recently opened folder on startup
+    reopen-last: true
+    # Where recently opened folders are kept. Blank = ~/.intellip/recent-folders.json
+    recent-file: ""
+  explorer:
+    # File and folder names never shown in the project tree
+    exclude: [.git, .intellip, .DS_Store, Thumbs.db, desktop.ini]
+    # With two or more packs in the project folder (datapack/, resourcepack/), show each one as a tab
+    pack-tabs: true
+  console:
+    # Follow the running game's log (<game dir>/logs/latest.log) in the bottom tool window
+    enabled: true
+    # Blank = logs/latest.log in the game directory (intellip.projects.minecraft-dir)
+    log-file: ""
+    # How many log entries the console keeps
+    max-entries: 5000
+    # Open the console when a running game is detected
+    reveal-on-session: true
+    # A log not written for this long counts as a game that is no longer running
+    idle-after: 30m
+  misode:
+    # Offer a Text / Split / misode switch for JSON files misode (misode.github.io) has a generator for.
+    # Edits on either side reach the other as you make them.
+    enabled: true
+    url: https://misode.github.io
+    # misode's generator list: which generator edits which data pack or resource pack folder
+    config-url: https://raw.githubusercontent.com/misode/misode.github.io/master/src/config.json
+    # Where the embedded browser engine is installed (about 150 MB, downloaded on first use). Blank = ~/.intellip/jcef
+    browser-dir: ""
+  blockbench:
+    # Offer a Text / Split / Blockbench switch for resource pack models (assets/<ns>/models/**.json). The model's
+    # textures are read from the project's resource packs; textures painted in Blockbench are saved back to them.
+    enabled: true
+    url: https://web.blockbench.net

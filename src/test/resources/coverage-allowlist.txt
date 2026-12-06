@@ -1,0 +1,81 @@
+# Known gaps of CoverageAuditTest: every gap it finds must match one line here, or the test fails.
+#
+#   glob | triage | reason
+#
+# The glob is matched against "area: key" as the report prints it; * matches anything; the first matching line wins,
+# so put narrow lines before wide ones. Triage:
+#   bug         the IDE should do it and does not (fix it, then delete the line)
+#   unreadable  the game's code or reports do not say it in a way the readers follow
+#   free-form   any value goes (names, texts, numbers): there is nothing to offer
+#   by-design   deliberately left out, or an artefact of what vanilla ships (no functions, no item modifiers …)
+#
+# Several lines are wide on purpose for the first triage; narrow them as gaps get fixed.
+
+# ------------------------------------------------------------------- narrow lines that wider ones below would swallow
+
+# ------------------------------------------------------------------------------------------- readers, both versions
+argument-info: minecraft:resource [not described by the game's code] | by-design | resource parsers carry their registry in commands.json; nothing to read
+argument-info: minecraft:resource_key [not described by the game's code] | by-design | resource parsers carry their registry in commands.json; nothing to read
+argument-info: minecraft:resource_or_tag [not described by the game's code] | by-design | resource parsers carry their registry in commands.json; nothing to read
+argument-info: minecraft:resource_or_tag_key [not described by the game's code] | by-design | resource parsers carry their registry in commands.json; nothing to read
+argument-info: minecraft:resource_selector [not described by the game's code] | by-design | resource parsers carry their registry in commands.json; nothing to read
+dispatch-table: minecraft:block [no variant table] | by-design | Block.CODEC dispatches on block types: game state, never written in packs
+dispatch-table: minecraft:fluid [no variant table] | by-design | fluid state codec dispatch: game state, never written in packs
+json-link: minecraft:worldgen/placed_feature placement[].predicate.tag | by-design | a tag written without '#' (TagKey.codec) links to the block tag; the audit only knows the same-named block_sound_set file
+
+# ----------------------------------------------------------------------------------------------------- commands
+command-completion: brigadier:* | free-form | numbers and strings: any value goes, the game suggests nothing either
+command-completion: minecraft:time | free-form | a number with a unit
+command-completion: minecraft:message | free-form | free text
+command-completion: minecraft:uuid | free-form | any UUID
+command-completion: minecraft:hex_color | free-form | any color
+command-completion: minecraft:int_range | free-form | any range
+command-completion: minecraft:float_range | free-form | any range
+command-completion: minecraft:objective | free-form | objectives come from the project's functions; the audit's project (vanilla) has none
+command-completion: minecraft:team | free-form | teams are named by the project; not tracked as symbols
+command-completion: minecraft:resource_location | free-form | storage, bossbar, stopwatch ids … are named by the project; vanilla has none
+command-completion: minecraft:nbt_path | free-form | storage paths come from the project's symbols; vanilla has none
+command-completion: minecraft:nbt_tag | free-form | the value after a probe path the audit made up ('x'), which names nothing
+command-completion: minecraft:function | by-design | vanilla ships no functions; project functions are offered
+command-link: minecraft:function [no vanilla file offered] | by-design | vanilla ships no functions
+command-link: minecraft:loot_modifier [no vanilla file offered] | by-design | vanilla ships no item modifiers
+command-link: minecraft:slot_source [no vanilla file offered] | by-design | vanilla ships no slot sources
+command-link: minecraft:dimension [no vanilla file offered] | by-design | vanilla dimensions are built in, not files
+command-link: minecraft:resource [no vanilla file offered] | by-design | registries whose elements are code (entity types, attributes, effects): only their tags are files
+command-link: minecraft:resource_or_tag [no vanilla file offered] | by-design | registries whose elements are code: only their tags are files
+command-link: minecraft:resource_location [no vanilla file offered] | by-design | 'schedule clear <function>': vanilla ships no functions
+
+# ---------------------------------------------------------------------------------------------- JSON completion
+json-key: assets/lang * | free-form | translation keys are free names
+json-value: assets/lang * | free-form | translated texts
+text-component-value: * color [not among suggestions] | free-form | any #RRGGBB; the named colors (TextColor's NAMED_COLORS) are offered
+json-key: minecraft:advancement criteria.* [no keys offered] | free-form | criterion names are free
+json-key: assets/blockstates variants.* [no keys offered] | by-design | item frame blockstates (map=true/false): item frames are entities, blocks.json has no states for them
+json-value: assets/models textures.* [not among suggestions] | by-design | minecraft:missingno is the game's built-in missing texture sprite, not a file of the client jar
+json-value: assets/models parent [not among suggestions] | by-design | builtin/generated is built in, not a file
+json-value: assets/texts * | free-form | credits text
+json-value: assets/font providers[].chars[] [no suggestions] | free-form | glyph rows
+json-value: minecraft:worldgen/structure pool_aliases* [not among suggestions] | free-form | alias names need not be files
+
+# -------------------------------------------------------------------------------------------------- JSON links
+json-link: assets/items model.cases[].when | by-design | case values depend on the property; ids here (trim materials) only look like files
+json-link: minecraft:advancement requirements[][] | free-form | criterion names that happen to equal biome ids
+json-link: assets/items model.tints[].type | by-design | a tint type id that happens to equal a feature file
+json-link: assets/post_effect passes[]* | free-form | internal target names that happen to equal the file's name
+json-link: assets/equipment layers.*.texture | by-design | the IDE links the layer texture (textures/entity/equipment/<layer>/…); the audit only knows same-named files of other kinds
+json-link: assets/items model*.texture | by-design | the IDE links the special model texture (textures/entity/…); the audit only knows same-named files of other kinds
+json-link: assets/particles textures[] | by-design | the IDE links textures/particle/…; the audit only knows same-named files of other kinds
+json-link: assets/waypoint_style sprites[] | by-design | the IDE links textures/gui/sprites/hud/locator_bar_dot/…; the audit only knows same-named files of other kinds
+
+# ------------------------------------------------------------------------------------------------ codec fields
+codec-unknown: * | unreadable | the codec of this field is built in a way GameCodecs does not follow
+
+# ------------------------------------------------------------------------------------------------------- NBT
+nbt-incomplete: * | by-design | compounds read through a codec are never complete (CLAUDE.md): unknown keys there are not warned about
+nbt-any: * | unreadable | read in a way the walk does not follow (UUIDs as int arrays, codec values, items)
+
+# ------------------------------------------------------------------------------------------------- file kinds
+file-kind: assets/textures .png [no language] | by-design | opened by the PNG editor, not a language support
+file-kind: data/structure .nbt [no language] | by-design | binary structure files: no editor
+file-kind: assets/shaders * [no language] | by-design | GLSL shaders: no language support
+file-kind: assets/texts .txt [no language] | free-form | plain text (credits, splashes)

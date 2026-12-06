@@ -1,0 +1,45 @@
+{
+  "minecraft:item": {
+    "entries": {
+      "minecraft:air": {}, "minecraft:stone": {}, "minecraft:dirt": {}, "minecraft:grass_block": {},
+      "minecraft:cobblestone": {}, "minecraft:oak_planks": {}, "minecraft:oak_log": {}, "minecraft:glass": {},
+      "minecraft:diamond": {}, "minecraft:diamond_sword": {}, "minecraft:diamond_pickaxe": {}, "minecraft:emerald": {},
+      "minecraft:iron_ingot": {}, "minecraft:gold_ingot": {}, "minecraft:netherite_ingot": {}, "minecraft:stick": {},
+      "minecraft:apple": {}, "minecraft:bread": {}, "minecraft:bow": {}, "minecraft:arrow": {},
+      "minecraft:torch": {}, "minecraft:chest": {}, "minecraft:command_block": {}, "minecraft:barrier": {},
+      "minecraft:armor_stand": {}, "minecraft:written_book": {}, "minecraft:carrot_on_a_stick": {}, "minecraft:paper": {}
+    }
+  },
+  "minecraft:block": {
+    "entries": {
+      "minecraft:air": {}, "minecraft:stone": {}, "minecraft:dirt": {}, "minecraft:grass_block": {},
+      "minecraft:cobblestone": {}, "minecraft:oak_planks": {}, "minecraft:oak_log": {}, "minecraft:glass": {},
+      "minecraft:water": {}, "minecraft:lava": {}, "minecraft:bedrock": {}, "minecraft:chest": {},
+      "minecraft:command_block": {}, "minecraft:barrier": {}, "minecraft:redstone_block": {}, "minecraft:torch": {},
+      "minecraft:oak_stairs": {}, "minecraft:diamond_block": {}, "minecraft:gold_block": {}, "minecraft:structure_void": {}
+    }
+  },
+  "minecraft:entity_type": {
+    "entries": {
+      "minecraft:player": {}, "minecraft:zombie": {}, "minecraft:skeleton": {}, "minecraft:creeper": {},
+      "minecraft:spider": {}, "minecraft:enderman": {}, "minecraft:villager": {}, "minecraft:cow": {},
+      "minecraft:pig": {}, "minecraft:sheep": {}, "minecraft:chicken": {}, "minecraft:armor_stand": {},
+      "minecraft:item": {}, "minecraft:item_display": {}, "minecraft:block_display": {}, "minecraft:text_display": {},
+      "minecraft:interaction": {}, "minecraft:marker": {}, "minecraft:arrow": {}, "minecraft:lightning_bolt": {}
+    }
+  },
+  "minecraft:mob_effect": {
+    "entries": {
+      "minecraft:speed": {}, "minecraft:slowness": {}, "minecraft:haste": {}, "minecraft:strength": {},
+      "minecraft:instant_health": {}, "minecraft:jump_boost": {}, "minecraft:regeneration": {}, "minecraft:resistance": {},
+      "minecraft:fire_resistance": {}, "minecraft:water_breathing": {}, "minecraft:invisibility": {}, "minecraft:night_vision": {},
+      "minecraft:glowing": {}, "minecraft:levitation": {}, "minecraft:slow_falling": {}, "minecraft:saturation": {}
+    }
+  },
+  "minecraft:particle_type": {
+    "entries": {
+      "minecraft:flame": {}, "minecraft:heart": {}, "minecraft:smoke": {}, "minecraft:dust": {},
+      "minecraft:end_rod": {}, "minecraft:happy_villager": {}, "minecraft:explosion": {}, "minecraft:note": {}
+    }
+  }
+}
