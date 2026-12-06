@@ -27,6 +27,21 @@ Offline, using only the small bundled grammar:
 
 Everything downloaded (server jar, reports, client jar) is cached under `~/.intellip/minecraft/<version>/`. Nothing from Mojang is ever committed or redistributed.
 
+## Credits and disclaimer
+
+intelliP stands on the work of other people, and a few things are worth saying plainly.
+
+**Not an official Minecraft product.** intelliP is not approved by or associated with Mojang or Microsoft. Minecraft is a trademark of Mojang. The server jar and client jar are downloaded from Mojang's official URLs on your machine, checked against their SHA-1, and cached locally. They are never bundled with intelliP or redistributed, and neither are the reports the data generator writes.
+
+**misode and Blockbench.** The embedded generators and model editor are the real, live websites, loaded in an embedded browser. intelliP doesn't copy or ship their code: it only adds a small script that keeps the page in sync with the editor. Huge thanks to:
+
+- [misode](https://github.com/misode/misode.github.io) by Misode, for the data pack generators.
+- [Blockbench](https://github.com/JannisX11/blockbench) by JannisX11 and contributors, for the model editor.
+
+intelliP is not affiliated with or endorsed by either project. If something breaks inside the embedded misode or Blockbench, please report it to intelliP first, not to them. misode's own header, credits and ads are left as they are.
+
+**Built with** [Spring Boot](https://spring.io/projects/spring-boot), [FlatLaf](https://github.com/JFormDesigner/FlatLaf), [RSyntaxTextArea and AutoComplete](https://github.com/bobbylight/RSyntaxTextArea), [Brigadier](https://github.com/Mojang/brigadier), [Gson](https://github.com/google/gson), [JOrbis](http://www.jcraft.com/jorbis/) and [JCEF](https://github.com/jcefmaven/jcefmaven) (Chromium, downloaded on first use). Thanks also to [Spyglass](https://github.com/SpyglassMC/Spyglass).
+
 ## Features
 
 ### Projects
