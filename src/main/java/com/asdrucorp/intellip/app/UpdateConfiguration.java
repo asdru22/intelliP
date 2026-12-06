@@ -12,11 +12,12 @@ import com.asdrucorp.intellip.update.UpdateStateStore;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import java.awt.Desktop;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Wires the updater ({@code update/}). The installed version is what jpackage's launcher passes as
@@ -39,13 +40,35 @@ public class UpdateConfiguration {
                 task -> Thread.ofVirtual().name("updates").start(task), ui);
     }
 
-    /** Opens the installer through the shell, so Windows shows its UAC prompt (a plain process start would fail). */
+    /**
+     * Starts the installer through PowerShell's {@code Start-Process}, which goes through the Windows shell
+     * ({@code ShellExecute}), so an installer that asks for elevation gets its UAC prompt. {@code Desktop.open} refuses
+     * executables ("Unsupported URI content"). The path travels in an environment variable, never through command line
+     * quoting. The installer is its own process and keeps running after the IDE exits.
+     */
     private static InstallerLauncher installerLauncher() {
         return installer -> {
-            if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                throw new IOException("this system cannot open the installer");
+            ProcessBuilder builder = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+                    "$ErrorActionPreference = 'Stop'; Start-Process -FilePath $env:INTELLIP_INSTALLER")
+                    .redirectErrorStream(true);
+            builder.environment().put("INTELLIP_INSTALLER", installer.toAbsolutePath().toString());
+            Process process = builder.start();
+            String output;
+            try (var in = process.getInputStream()) {
+                output = new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
             }
-            Desktop.getDesktop().open(installer.toFile());
+            try {
+                if (!process.waitFor(30, TimeUnit.SECONDS)) {
+                    process.destroy();
+                    throw new IOException("starting the installer timed out");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("interrupted while starting the installer", e);
+            }
+            if (process.exitValue() != 0) {
+                throw new IOException(output.isEmpty() ? "PowerShell exited with " + process.exitValue() : output);
+            }
         };
     }
 
