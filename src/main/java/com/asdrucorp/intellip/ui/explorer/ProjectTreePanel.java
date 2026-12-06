@@ -84,12 +84,24 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
 
     private enum Kind { ROOT, ENTRY, PLACEHOLDER, LOADING }
 
-    /** A row of the tree. {@code toString} is the label. */
+    /**
+     * A row of the tree. {@code toString} is the label.
+     *
+     * <p>Like VS Code's compact folders, a folder whose only child is a folder shares its row with it: the row stands
+     * for a {@linkplain #chain chain} of folders and reads {@code a/b/c}. Its children are those of the last folder.
+     * Clicking a segment {@linkplain #focus focuses} it, so the context menu and keys act on that folder.
+     */
     private static final class FileNode extends DefaultMutableTreeNode {
-        final Path path;
+        /** The folders this row stands for, outermost first; one for a plain row, empty for loading/placeholder rows. */
+        final List<Path> chain = new ArrayList<>();
+        /** The file, or the last folder of the chain (the one whose children are shown). */
+        Path path;
+        /** The name of the first entry of the chain: the one its parent folder lists. */
         final String name;
         final boolean directory;
         final Kind kind;
+        /** The segment of a compact row last clicked; -1 means the last one. */
+        int focus = -1;
 
         FileNode(Path path, String name, boolean directory, Kind kind) {
             super(null, directory);
@@ -97,19 +109,51 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             this.name = name;
             this.directory = directory;
             this.kind = kind;
+            if (path != null) {
+                chain.add(path);
+            }
         }
 
         static FileNode loading() {
             return new FileNode(null, "Loading…", false, Kind.LOADING);
         }
 
+        static String segmentName(Path path) {
+            Path name = path.getFileName();
+            return name == null ? path.toString() : name.toString();
+        }
+
         boolean hasLoadingChild() {
             return getChildCount() > 0 && ((FileNode) getChildAt(0)).kind == Kind.LOADING;
         }
 
+        boolean hasPlaceholderChild() {
+            return getChildCount() > 0 && ((FileNode) getChildAt(0)).kind == Kind.PLACEHOLDER;
+        }
+
+        boolean compact() {
+            return chain.size() > 1;
+        }
+
+        Path first() {
+            return chain.isEmpty() ? null : chain.getFirst();
+        }
+
+        /** The folder menu actions and keys act on: the focused segment of a compact row, else {@link #path}. */
+        Path focused() {
+            return focus >= 0 && focus < chain.size() ? chain.get(focus) : path;
+        }
+
         @Override
         public String toString() {
-            return name;
+            if (!compact()) {
+                return name;
+            }
+            StringBuilder label = new StringBuilder();
+            for (Path folder : chain) {
+                label.append(label.isEmpty() ? "" : "/").append(segmentName(folder));
+            }
+            return label.toString();
         }
     }
 
@@ -453,7 +497,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
 
                 @Override
                 public void mouseClicked(MouseEvent e) {
-                    if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() != 1
+                    if (!SwingUtilities.isLeftMouseButton(e)
                             || (e.getModifiersEx() & (InputEvent.CTRL_DOWN_MASK | InputEvent.SHIFT_DOWN_MASK)) != 0) {
                         return;
                     }
@@ -462,9 +506,13 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                         return;
                     }
                     if (!node.directory) {
-                        fire(l -> l.onOpenRequested(node.path));
+                        if (e.getClickCount() == 1) {
+                            fire(l -> l.onOpenRequested(node.path));
+                        }
                         return;
                     }
+                    // Every click toggles a folder, even quick ones the system counts as double clicks.
+                    focusSegment(node, e.getX());
                     TreePath row = new TreePath(node.getPath());
                     if (tree.isExpanded(row)) {
                         tree.collapsePath(row);
@@ -500,6 +548,19 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             if (parent == null || !parent.directory) {
                 return;
             }
+            FileEntry onlyFolder = children.size() == 1 && children.getFirst().directory() ? children.getFirst() : null;
+            if (!directory.equals(parent.path)) {
+                // A folder in the middle of a compact row: unless it still holds just the next one, the row splits there.
+                int index = parent.chain.indexOf(directory);
+                if (index < 0 || onlyFolder != null && onlyFolder.path().equals(parent.chain.get(index + 1))) {
+                    return;
+                }
+                split(parent, index);
+            }
+            if (onlyFolder != null && parent.kind == Kind.ENTRY && !parent.hasPlaceholderChild()) {
+                absorb(parent, onlyFolder);
+                return;
+            }
             TreePath parentPath = new TreePath(parent.getPath());
             boolean expanded = tree.isExpanded(parentPath) || parent.kind == Kind.ROOT;
 
@@ -512,7 +573,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                 if (child.kind == Kind.LOADING) {
                     model.removeNodeFromParent(child);
                 } else if (child.kind == Kind.ENTRY) {
-                    FileEntry entry = wanted.get(child.path);
+                    FileEntry entry = wanted.get(child.first());
                     if (entry == null || entry.directory() != child.directory || !entry.name().equals(child.name)) {
                         forget(child);
                         model.removeNodeFromParent(child);
@@ -543,10 +604,148 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             }
         }
 
+        /**
+         * {@code only} is the single entry of {@code node}'s last folder and a folder: it joins the row
+         * ({@code a} becomes {@code a/b}), bringing its children along if it had a row of its own.
+         */
+        private void absorb(FileNode node, FileEntry only) {
+            TreePath row = new TreePath(node.getPath());
+            boolean expanded = tree.isExpanded(row);
+            FileNode child = nodes.get(only.path());
+            if (child != null && (child.getParent() != node || !child.directory)) {
+                child = null;
+            }
+            List<FileNode> keepExpanded = child == null ? List.of() : expandedBelow(child);
+            for (int i = node.getChildCount() - 1; i >= 0; i--) {
+                FileNode old = (FileNode) node.getChildAt(i);
+                model.removeNodeFromParent(old);
+                if (old != child) {
+                    forget(old);
+                }
+            }
+            List<Path> added = child != null ? List.copyOf(child.chain) : List.of(only.path());
+            node.chain.addAll(added);
+            node.path = node.chain.getLast();
+            node.focus = -1;
+            added.forEach(folder -> nodes.put(folder, node));
+            if (child != null) {
+                while (child.getChildCount() > 0) {
+                    FileNode grandchild = (FileNode) child.getChildAt(0);
+                    child.remove(0);
+                    model.insertNodeInto(grandchild, node, node.getChildCount());
+                }
+            } else {
+                model.insertNodeInto(FileNode.loading(), node, 0);
+            }
+            model.nodeChanged(node);
+            if (expanded) {
+                expandSilently(row);
+                keepExpanded.forEach(below -> expandSilently(new TreePath(below.getPath())));
+                if (node.hasLoadingChild()) {
+                    fire(l -> l.onExpanded(node.path));
+                }
+            }
+        }
+
+        /** Ends the compact row {@code node} after its folder at {@code index}; the folders after it become its child row. */
+        private void split(FileNode node, int index) {
+            TreePath row = new TreePath(node.getPath());
+            boolean expanded = tree.isExpanded(row);
+            List<FileNode> keepExpanded = expandedBelow(node);
+            List<Path> rest = List.copyOf(node.chain.subList(index + 1, node.chain.size()));
+            FileNode tail = new FileNode(rest.getFirst(), FileNode.segmentName(rest.getFirst()), true, Kind.ENTRY);
+            tail.chain.clear();
+            tail.chain.addAll(rest);
+            tail.path = rest.getLast();
+            while (node.getChildCount() > 0) {
+                FileNode child = (FileNode) node.getChildAt(0);
+                model.removeNodeFromParent(child);
+                tail.add(child);
+            }
+            node.chain.subList(index + 1, node.chain.size()).clear();
+            node.path = node.chain.getLast();
+            node.focus = -1;
+            rest.forEach(folder -> nodes.put(folder, tail));
+            model.insertNodeInto(tail, node, 0);
+            model.nodeChanged(node);
+            if (expanded) {
+                expandSilently(row);
+                expandSilently(new TreePath(tail.getPath()));
+            }
+            keepExpanded.forEach(below -> expandSilently(new TreePath(below.getPath())));
+        }
+
+        /** The expanded rows below {@code node}, not counting itself. */
+        private List<FileNode> expandedBelow(FileNode node) {
+            List<FileNode> expanded = new ArrayList<>();
+            java.util.Enumeration<TreePath> paths = tree.getExpandedDescendants(new TreePath(node.getPath()));
+            while (paths != null && paths.hasMoreElements()) {
+                FileNode below = (FileNode) paths.nextElement().getLastPathComponent();
+                if (below != node) {
+                    expanded.add(below);
+                }
+            }
+            expanded.sort(java.util.Comparator.comparingInt(FileNode::getLevel));
+            return expanded;
+        }
+
+        /**
+         * Which segment of a compact row lies under {@code x}: its index, or -1 (the last folder) outside the text or
+         * for a plain row. Measured like the renderer draws it.
+         */
+        private int segmentAt(FileNode node, int x) {
+            if (!node.compact()) {
+                return -1;
+            }
+            TreePath path = new TreePath(node.getPath());
+            int row = tree.getRowForPath(path);
+            Rectangle bounds = tree.getPathBounds(path);
+            if (row < 0 || bounds == null) {
+                return -1;
+            }
+            java.awt.Component rendered = tree.getCellRenderer().getTreeCellRendererComponent(tree, node, false,
+                    tree.isExpanded(row), false, row, false);
+            if (!(rendered instanceof JLabel label)) {
+                return -1;
+            }
+            Icon icon = label.getIcon();
+            int start = bounds.x + label.getInsets().left + (icon == null ? 0 : icon.getIconWidth() + label.getIconTextGap());
+            Font font = tree.getFont();
+            int slash = tree.getFontMetrics(font).stringWidth("/");
+            List<String> names = new ArrayList<>(Renderer.ancestorNames(node));
+            int end = start;
+            if (x < start) {
+                return -1;
+            }
+            for (int i = 0; i < node.chain.size(); i++) {
+                String segment = FileNode.segmentName(node.chain.get(i));
+                end += tree.getFontMetrics(font.deriveFont(Renderer.segmentStyle(segment, names, dataFolders)))
+                        .stringWidth(segment);
+                if (x < end + slash / 2) {
+                    return i;
+                }
+                end += slash;
+                names.add(segment);
+            }
+            return -1;
+        }
+
+        /** Focuses the segment of {@code node}'s row under {@code x}. */
+        private void focusSegment(FileNode node, int x) {
+            if (node.compact()) {
+                node.focus = segmentAt(node, x);
+                model.nodeChanged(node);
+            }
+        }
+
         void startCreate(Path parent, boolean folder) {
             FileNode parentNode = nodes.get(parent);
             if (parentNode == null) {
                 return;
+            }
+            if (!parent.equals(parentNode.path)) {
+                // A new entry in the middle of a compact row: the row ends at that folder.
+                split(parentNode, parentNode.chain.indexOf(parent));
             }
             nameEditor.cancel();
             expandSilently(new TreePath(parentNode.getPath()));
@@ -575,15 +774,20 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             if (node == null || node.kind != Kind.ENTRY) {
                 return;
             }
+            if (node.compact()) {
+                node.focus = node.chain.indexOf(path);
+                model.nodeChanged(node);
+            }
             TreePath row = new TreePath(node.getPath());
             tree.setSelectionPath(row);
             scrollToRow(row);
-            int dot = node.directory ? -1 : node.name.lastIndexOf('.');
-            nameEditor.begin(row, node.name, dot > 0 ? dot : node.name.length(),
+            String current = FileNode.segmentName(path);
+            int dot = node.directory ? -1 : current.lastIndexOf('.');
+            nameEditor.begin(row, current, dot > 0 ? dot : current.length(),
                     name -> listener.validateRename(path, name),
                     name -> "",
                     name -> {
-                        if (!name.equals(node.name)) {
+                        if (!name.equals(current)) {
                             listener.onRenameCommitted(path, name);
                         }
                     },
@@ -594,6 +798,10 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             FileNode node = nodes.get(path);
             if (node == null || node.kind != Kind.ENTRY || nameEditor.isActive()) {
                 return;
+            }
+            if (node.compact()) {
+                node.focus = path.equals(node.path) ? -1 : node.chain.indexOf(path);
+                model.nodeChanged(node);
             }
             TreePath row = new TreePath(node.getPath());
             if (row.getParentPath() != null) {
@@ -627,7 +835,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
         private void renameSelection() {
             TreePath lead = tree.getLeadSelectionPath();
             if (lead != null && ((FileNode) lead.getLastPathComponent()).kind == Kind.ENTRY) {
-                fire(l -> l.onRenameRequested(((FileNode) lead.getLastPathComponent()).path));
+                fire(l -> l.onRenameRequested(((FileNode) lead.getLastPathComponent()).focused()));
             }
         }
 
@@ -650,6 +858,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                 if (!tree.isPathSelected(row)) {
                     tree.setSelectionPath(row);
                 }
+                focusSegment(node, e.getX());
             }
             createMenu(node).show(tree, e.getX(), e.getY());
         }
@@ -658,7 +867,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             JPopupMenu menu = new JPopupMenu();
             List<Path> selected = selectedPaths();
             boolean entry = clicked != null && clicked.kind == Kind.ENTRY;
-            Path target = entry ? clicked.path : null;
+            Path target = entry ? clicked.focused() : null;
 
             menu.add(item("New File…", null, () -> fire(l -> l.onNewFileRequested(target))));
             menu.add(item("New Folder…", null, () -> fire(l -> l.onNewFolderRequested(target))));
@@ -688,7 +897,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                 for (TreePath row : selection) {
                     FileNode node = (FileNode) row.getLastPathComponent();
                     if (node.kind == Kind.ENTRY) {
-                        paths.add(node.path);
+                        paths.add(node.focused());
                     }
                 }
             }
@@ -702,7 +911,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                 return null;
             }
             FileNode node = (FileNode) lead.getLastPathComponent();
-            return node.kind == Kind.ENTRY ? node.path : null;
+            return node.kind == Kind.ENTRY ? node.focused() : null;
         }
 
         /** The row under {@code y}, across the full width (FlatLaf paints wide selection). */
@@ -733,8 +942,10 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
 
         /** Drops {@code node} and everything below it from the path index. */
         private void forget(FileNode node) {
-            if (node.path != null && nodes.get(node.path) == node) {
-                nodes.remove(node.path);
+            for (Path path : node.chain) {
+                if (nodes.get(path) == node) {
+                    nodes.remove(path);
+                }
             }
             for (int i = 0; i < node.getChildCount(); i++) {
                 forget((FileNode) node.getChildAt(i));
@@ -773,7 +984,12 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                     setIcon(node.directory ? folder : file);
                 }
                 case ROOT, ENTRY -> {
-                    if (node.directory) {
+                    if (node.compact()) {
+                        setText(compactLabel(node, selected));
+                        List<String> ancestors = new ArrayList<>(ancestorNames(node));
+                        node.chain.subList(0, node.chain.size() - 1).forEach(folder -> ancestors.add(FileNode.segmentName(folder)));
+                        setIcon(FolderIcons.forFolder(FileNode.segmentName(node.path), ancestors, expanded));
+                    } else if (node.directory) {
                         List<String> ancestors = ancestorNames(node);
                         setIcon(FolderIcons.forFolder(node.name, ancestors, expanded));
                         if (FolderIcons.isNamespace(node.name, ancestors)) {
@@ -794,12 +1010,48 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             return this;
         }
 
+        /**
+         * A compact row's label, {@code a/b/c}: namespaces bold and misspelled folders italic like plain rows, the
+         * focused segment of a selected row underlined.
+         */
+        private String compactLabel(FileNode node, boolean selected) {
+            StringBuilder html = new StringBuilder("<html><nobr>");
+            List<String> names = new ArrayList<>(ancestorNames(node));
+            for (int i = 0; i < node.chain.size(); i++) {
+                String segment = FileNode.segmentName(node.chain.get(i));
+                if (i > 0) {
+                    html.append('/');
+                }
+                int style = segmentStyle(segment, names, dataFolders.get());
+                boolean underline = selected && i == node.focus;
+                html.append((style & Font.BOLD) != 0 ? "<b>" : "").append((style & Font.ITALIC) != 0 ? "<i>" : "")
+                        .append(underline ? "<u>" : "").append(escape(segment)).append(underline ? "</u>" : "")
+                        .append((style & Font.ITALIC) != 0 ? "</i>" : "").append((style & Font.BOLD) != 0 ? "</b>" : "");
+                names.add(segment);
+            }
+            return html.append("</nobr></html>").toString();
+        }
+
+        /** The font style of a folder name: bold for a namespace, italic for a likely misspelled resource folder. */
+        static int segmentStyle(String name, List<String> ancestors, java.util.Set<String> dataFolders) {
+            if (FolderIcons.isNamespace(name, ancestors)) {
+                return Font.BOLD;
+            }
+            return FolderIcons.isMisspelled(name, ancestors, dataFolders) ? Font.ITALIC : Font.PLAIN;
+        }
+
+        private static String escape(String text) {
+            return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        }
+
         /** Names of the folders above {@code node}, outermost first; the project folder itself (the hidden root) is left out. */
-        private static List<String> ancestorNames(FileNode node) {
+        static List<String> ancestorNames(FileNode node) {
             java.util.ArrayDeque<String> names = new java.util.ArrayDeque<>();
             for (javax.swing.tree.TreeNode parent = node.getParent(); parent instanceof FileNode folder; parent = folder.getParent()) {
                 if (folder.kind != Kind.ROOT) {
-                    names.addFirst(folder.name);
+                    for (int i = folder.chain.size() - 1; i >= 0; i--) {
+                        names.addFirst(FileNode.segmentName(folder.chain.get(i)));
+                    }
                 }
             }
             return List.copyOf(names);
