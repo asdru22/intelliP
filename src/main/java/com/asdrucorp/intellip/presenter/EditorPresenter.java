@@ -843,6 +843,34 @@ public class EditorPresenter implements EditorTabsView.Listener {
      * Selects {@code length} characters from {@code column} (0-based) of {@code line} (0-based) in the active document.
      * Must be called on the UI thread.
      */
+    /** The language support of the active text tab; empty when none is active (image, sound, no tab). UI thread. */
+    public Optional<LanguageSupport> activeLanguage() {
+        Document current = active;
+        return current == null || current.view == null ? Optional.empty() : Optional.ofNullable(current.language);
+    }
+
+    /**
+     * Puts the caret of the active text tab at {@code offset}, its line centered in view; with {@code focus}, the editor
+     * takes the keyboard too. UI thread.
+     */
+    public void moveCaret(int offset, boolean focus) {
+        Document current = active;
+        if (current == null || current.view == null) {
+            return;
+        }
+        int caret = Math.clamp(offset, 0, current.text.length());
+        int line = 1;
+        for (int i = current.text.indexOf('\n'); i >= 0 && i < caret; i = current.text.indexOf('\n', i + 1)) {
+            line++;
+        }
+        current.view.goToLine(line);
+        if (focus) {
+            current.view.select(caret, caret);
+        } else {
+            current.view.setCaret(caret);
+        }
+    }
+
     public void select(int line, int column, int length) {
         Document current = active;
         if (current == null || current.view == null) {

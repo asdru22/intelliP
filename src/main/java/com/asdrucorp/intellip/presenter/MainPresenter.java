@@ -49,6 +49,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final DataPackIndexer dataPackIndexer;
     private final SymbolIndexer symbolIndexer;
     private final VanillaPresenter vanillaPresenter;
+    private final OutlinePresenter outlinePresenter;
     private final UpdatePresenter updatePresenter;
     /** The Minecraft cache: files below it (vanilla files read out of the jars) open read-only. */
     private final Path minecraftCache;
@@ -72,6 +73,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          SettingsPresenter settingsPresenter, ProjectSettingsPresenter projectSettingsPresenter,
                          SearchPresenter searchPresenter, DataPackIndexer dataPackIndexer,
                          SymbolIndexer symbolIndexer, VanillaPresenter vanillaPresenter,
+                         OutlinePresenter outlinePresenter,
                          UpdatePresenter updatePresenter, RecentFolders recentFolders,
                          LanguageSupportProvider languages, UiExecutor ui,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
@@ -91,6 +93,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.dataPackIndexer = dataPackIndexer;
         this.symbolIndexer = symbolIndexer;
         this.vanillaPresenter = vanillaPresenter;
+        this.outlinePresenter = outlinePresenter;
         this.updatePresenter = updatePresenter;
         this.minecraftCache = properties.minecraft().resolvedCacheDir().toAbsolutePath().normalize();
         this.recentFolders = recentFolders;
@@ -179,7 +182,10 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         });
         view.setGrammarDescription(languages.languageSupport().description());
         view.setCaretPosition(1, 1);
-        editorPresenter.setCaretObserver(view::setCaretPosition);
+        editorPresenter.setCaretObserver((line, column) -> {
+            view.setCaretPosition(line, column);
+            outlinePresenter.caretMoved(line, column);
+        });
         editorPresenter.setProblemObserver(view::setProblemCount);
         editorPresenter.setLinkObserver(this::openLink);
         editorPresenter.setNewFileObserver(projectTreePresenter::onNewFileRequested);
@@ -307,6 +313,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                 blockbenchPresenter.documentOpened(file, text);
                 translationPresenter.documentOpened(file, text);
                 soundsPresenter.documentOpened(file, text);
+                outlinePresenter.documentOpened(file, text);
                 view.setDocumentName(editorPresenter.activeTitle().orElse(null));
                 if (file != null && !restoring) {
                     projectTreePresenter.reveal(file);
@@ -319,6 +326,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                 blockbenchPresenter.textChanged(text);
                 translationPresenter.textChanged(text);
                 soundsPresenter.textChanged(text);
+                outlinePresenter.textChanged(text);
             }
         });
         editorPresenter.setTextObserver(symbolIndexer::documentChanged);
@@ -337,6 +345,17 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                 sources.add(AssetSource.jar(clientJar.get()));
             }
             return AssetSource.chain(sources);
+        });
+        outlinePresenter.attach(view.outline(), new OutlinePresenter.Host() {
+            @Override
+            public Optional<LanguageSupport> activeLanguage() {
+                return editorPresenter.activeLanguage();
+            }
+
+            @Override
+            public void moveCaret(int offset, boolean focusEditor) {
+                editorPresenter.moveCaret(offset, focusEditor);
+            }
         });
         editorPresenter.attach(view.editors());
         vanillaPresenter.attach(view.vanilla(), new VanillaPresenter.Host() {

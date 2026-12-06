@@ -62,6 +62,14 @@ public interface LanguageSupport {
         return List.of();
     }
 
+    /**
+     * The structure of {@code text} for the Structure tool window: JSON members and array items, nested. Empty for
+     * languages without structure.
+     */
+    default List<OutlineNode> outline(String text) {
+        return List.of();
+    }
+
     /** A word the user may expand with Tab: where it is in the document and what was written. */
     record Word(int start, int end, String text) {
     }

@@ -22,6 +22,7 @@ public enum KeyAction {
     FIND_USAGES(Scope.MAIN_MENU, "Find Usages", "alt F7"),
     TOGGLE_PROJECT(Scope.MAIN_MENU, "Project tool window", "alt 1"),
     TOGGLE_VANILLA(Scope.MAIN_MENU, "Vanilla Files tool window", "alt 2"),
+    TOGGLE_STRUCTURE(Scope.MAIN_MENU, "Structure tool window", "alt 7"),
     TOGGLE_LOG(Scope.MAIN_MENU, "Minecraft Log tool window", "alt 4"),
     TOGGLE_GIT(Scope.MAIN_MENU, "Git tool window", "alt 9"),
     GIT_COMMIT(Scope.MAIN_MENU, "Commit…", "ctrl K"),

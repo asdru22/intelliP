@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.language.json;
 
 import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.FoldRegion;
+import com.asdrucorp.intellip.language.OutlineNode;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -84,6 +85,34 @@ class JsonOutlineTest {
         String text = "[[1, {\"x\": 2}]]";
 
         assertThat(labels(pathAt(text, "\"x\""))).containsExactly("[0][1]", "x");
+    }
+
+    @Test
+    void outlineNestsMembersAndItemsWithTypesAndValues() {
+        List<OutlineNode> rows = JsonOutline.outline(JsonDocument.parse(LOOT), LOOT);
+
+        assertThat(rows).extracting(OutlineNode::label).containsExactly("type", "pools");
+        assertThat(rows.getFirst().detail()).isEqualTo("\"minecraft:block\"");
+        OutlineNode pools = rows.get(1);
+        assertThat(pools.kind()).isEqualTo(OutlineNode.Kind.ARRAY);
+        assertThat(pools.start()).isEqualTo(LOOT.indexOf("\"pools\""));
+        OutlineNode entries = pools.children().getFirst().children().get(1);
+        assertThat(entries.label()).isEqualTo("entries");
+        assertThat(entries.children()).extracting(OutlineNode::label, OutlineNode::detail)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("[0]", "item"),
+                        org.assertj.core.groups.Tuple.tuple("[1]", "item"));
+        assertThat(entries.children().get(1).children().get(1).children().getFirst().detail()).isEqualTo("set_count");
+    }
+
+    @Test
+    void outlineStopsAfterTheRowLimit() {
+        StringBuilder text = new StringBuilder("[");
+        for (int i = 0; i < JsonOutline.MAX_ROWS + 10; i++) {
+            text.append(i == 0 ? "" : ",").append(i);
+        }
+        String json = text.append("]").toString();
+
+        assertThat(JsonOutline.outline(JsonDocument.parse(json), json)).hasSize(JsonOutline.MAX_ROWS);
     }
 
     @Test

@@ -15,6 +15,7 @@ import com.asdrucorp.intellip.presenter.Theme;
 import com.asdrucorp.intellip.presenter.UpdateView;
 import com.asdrucorp.intellip.presenter.TranslationView;
 import com.asdrucorp.intellip.presenter.SoundsView;
+import com.asdrucorp.intellip.presenter.OutlineView;
 import com.asdrucorp.intellip.presenter.VanillaView;
 import com.asdrucorp.intellip.settings.KeyAction;
 import com.asdrucorp.intellip.settings.Keymap;
@@ -22,6 +23,7 @@ import com.asdrucorp.intellip.ui.blockbench.BlockbenchPanel;
 import com.asdrucorp.intellip.ui.console.ConsolePanel;
 import com.asdrucorp.intellip.ui.editor.EditorTabsPanel;
 import com.asdrucorp.intellip.ui.explorer.ProjectTreePanel;
+import com.asdrucorp.intellip.ui.explorer.OutlinePanel;
 import com.asdrucorp.intellip.ui.explorer.VanillaFilesPanel;
 import com.asdrucorp.intellip.ui.git.GitPanel;
 import com.asdrucorp.intellip.ui.lang.TranslationPanel;
@@ -84,9 +86,20 @@ public final class MainFrame extends JFrame implements MainView {
     private final EditorTabsPanel editors;
     private final ProjectTreePanel projectTree;
     private final VanillaFilesPanel vanilla;
-    /** The left side: the project tree above, Vanilla Files below (hidden until opened), like stacked JetBrains tool windows. */
+    private final OutlinePanel outline;
+    /**
+     * The left side: the project tree above, below it Vanilla Files or Structure (one at a time, hidden until opened),
+     * like stacked JetBrains tool windows.
+     */
     private final JSplitPane sidebar;
     private int vanillaHeight = 300;
+    private static final String VANILLA_WINDOW = "vanilla";
+    private static final String STRUCTURE_WINDOW = "structure";
+    private final CardLayout lowerLayout = new CardLayout();
+    /** The lower half of the sidebar: Vanilla Files or Structure. */
+    private final JPanel lowerWindows = new JPanel(lowerLayout);
+    /** The lower tool window that shows, or null. */
+    private String lowerShown;
     private final JSplitPane split;
     private final ConsolePanel console;
     private final GitPanel git;
@@ -132,6 +145,7 @@ public final class MainFrame extends JFrame implements MainView {
     private double sideShare = 0.5;
     private final JCheckBoxMenuItem projectItem = new JCheckBoxMenuItem("Project", true);
     private final JCheckBoxMenuItem vanillaItem = new JCheckBoxMenuItem("Vanilla Files", false);
+    private final JCheckBoxMenuItem structureItem = new JCheckBoxMenuItem("Structure", false);
     private final JCheckBoxMenuItem consoleItem = new JCheckBoxMenuItem("Minecraft Log", false);
     private final JToggleButton consoleButton = new JToggleButton("Minecraft Log");
     private final JCheckBoxMenuItem gitItem = new JCheckBoxMenuItem("Git", false);
@@ -168,6 +182,7 @@ public final class MainFrame extends JFrame implements MainView {
     }
 
     public MainFrame(EditorTabsPanel editors, ProjectTreePanel projectTree, VanillaFilesPanel vanilla,
+                     OutlinePanel outline,
                      ConsolePanel console, GitPanel git, MisodePanel misode, BlockbenchPanel blockbench,
                      TranslationPanel translations, SoundsPanel sounds, SettingsPanel settings) {
         super("intelliP");
@@ -177,6 +192,7 @@ public final class MainFrame extends JFrame implements MainView {
         this.sounds = sounds;
         this.projectTree = projectTree;
         this.vanilla = vanilla;
+        this.outline = outline;
         this.console = console;
         this.git = git;
         this.misode = misode;
@@ -230,12 +246,14 @@ public final class MainFrame extends JFrame implements MainView {
         editorArea.add(tabStrip, BorderLayout.NORTH);
         editorArea.add(editorCardPanel, BorderLayout.CENTER);
 
-        sidebar = new JSplitPane(JSplitPane.VERTICAL_SPLIT, projectTree, vanilla);
+        lowerWindows.add(vanilla, VANILLA_WINDOW);
+        lowerWindows.add(outline, STRUCTURE_WINDOW);
+        sidebar = new JSplitPane(JSplitPane.VERTICAL_SPLIT, projectTree, lowerWindows);
         sidebar.setBorder(BorderFactory.createEmptyBorder());
         sidebar.setContinuousLayout(true);
         sidebar.setResizeWeight(1);
-        vanilla.setMinimumSize(new Dimension(100, 80));
-        vanilla.setVisible(false);
+        lowerWindows.setMinimumSize(new Dimension(100, 80));
+        lowerWindows.setVisible(false);
         split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar, editorArea);
         split.setBorder(BorderFactory.createEmptyBorder());
         split.setContinuousLayout(true);
@@ -302,7 +320,10 @@ public final class MainFrame extends JFrame implements MainView {
         themeMenu.add(intellijDarkItem);
         themeMenu.add(intellijItem);
         view.add(keyed(projectItem, KeyAction.TOGGLE_PROJECT, () -> setSidebarVisible(projectItem.isSelected())));
-        view.add(keyed(vanillaItem, KeyAction.TOGGLE_VANILLA, () -> setVanillaVisible(vanillaItem.isSelected())));
+        view.add(keyed(vanillaItem, KeyAction.TOGGLE_VANILLA,
+                () -> setLowerWindow(VANILLA_WINDOW, vanillaItem.isSelected())));
+        view.add(keyed(structureItem, KeyAction.TOGGLE_STRUCTURE,
+                () -> setLowerWindow(STRUCTURE_WINDOW, structureItem.isSelected())));
         view.add(keyed(consoleItem, KeyAction.TOGGLE_LOG, () -> setToolWindow(LOG_WINDOW, consoleItem.isSelected())));
         view.add(keyed(gitItem, KeyAction.TOGGLE_GIT, () -> setToolWindow(GIT_WINDOW, gitItem.isSelected())));
         view.addSeparator();
@@ -442,6 +463,11 @@ public final class MainFrame extends JFrame implements MainView {
     @Override
     public VanillaView vanilla() {
         return vanilla;
+    }
+
+    @Override
+    public OutlineView outline() {
+        return outline;
     }
 
     @Override
@@ -617,26 +643,40 @@ public final class MainFrame extends JFrame implements MainView {
         updateSidebar(wasShown);
     }
 
-    /** Shows or hides Vanilla Files below the project tree, remembering its height. Presentation only. */
-    private void setVanillaVisible(boolean visible) {
-        if (visible == vanilla.isVisible()) {
+    /**
+     * Shows a lower sidebar tool window ({@link #VANILLA_WINDOW}, {@link #STRUCTURE_WINDOW}) below the project tree in
+     * place of the other, or hides it, remembering the height. Presentation only.
+     */
+    private void setLowerWindow(String card, boolean visible) {
+        if (visible ? card.equals(lowerShown) : !card.equals(lowerShown)) {
+            syncLowerItems();
             return;
         }
         boolean wasShown = sidebar.isVisible();
+        boolean wasOpen = lowerWindows.isVisible();
         if (!visible && projectTree.isVisible() && sidebar.getHeight() > 0) {
             vanillaHeight = sidebar.getHeight() - sidebar.getDividerLocation();
         }
-        vanilla.setVisible(visible);
-        vanillaItem.setSelected(visible);
+        lowerShown = visible ? card : null;
+        if (visible) {
+            lowerLayout.show(lowerWindows, card);
+        }
+        lowerWindows.setVisible(visible);
+        syncLowerItems();
         updateSidebar(wasShown);
-        if (visible && projectTree.isVisible()) {
+        if (visible && !wasOpen && projectTree.isVisible()) {
             sidebar.setDividerLocation(Math.max(80, sidebar.getHeight() - vanillaHeight));
         }
     }
 
+    private void syncLowerItems() {
+        vanillaItem.setSelected(VANILLA_WINDOW.equals(lowerShown));
+        structureItem.setSelected(STRUCTURE_WINDOW.equals(lowerShown));
+    }
+
     /** The left side shows while one of its tool windows does, at the width it had. */
     private void updateSidebar(boolean wasShown) {
-        boolean shown = projectTree.isVisible() || vanilla.isVisible();
+        boolean shown = projectTree.isVisible() || lowerWindows.isVisible();
         if (wasShown && !shown) {
             sidebarWidth = split.getDividerLocation();
         }

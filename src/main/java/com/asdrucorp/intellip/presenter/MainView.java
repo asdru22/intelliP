@@ -48,6 +48,9 @@ public interface MainView {
     /** The Vanilla Files tool window: the active version's vanilla packs, read-only. */
     VanillaView vanilla();
 
+    /** The Structure tool window: the active file's members and array items. */
+    OutlineView outline();
+
     /** The Minecraft log tool window. */
     ConsoleView console();
 

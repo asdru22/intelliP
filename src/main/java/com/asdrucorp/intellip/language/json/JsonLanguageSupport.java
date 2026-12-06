@@ -10,6 +10,7 @@ import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FoldRegion;
+import com.asdrucorp.intellip.language.OutlineNode;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.SemanticToken;
@@ -1153,6 +1154,11 @@ public final class JsonLanguageSupport implements LanguageSupport {
     @Override
     public List<Breadcrumb> breadcrumbs(String text, int offset) {
         return JsonOutline.breadcrumbs(parse(text), offset);
+    }
+
+    @Override
+    public List<OutlineNode> outline(String text) {
+        return JsonOutline.outline(parse(text), text);
     }
 
     // ---- links ----
