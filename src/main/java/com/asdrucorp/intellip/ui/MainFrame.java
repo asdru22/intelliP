@@ -34,6 +34,7 @@ import com.asdrucorp.intellip.ui.settings.SettingsIcons;
 import com.asdrucorp.intellip.ui.settings.SettingsPanel;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.util.UIScale;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
@@ -62,6 +63,7 @@ import javax.swing.SwingConstants;
 import javax.swing.UIManager;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Image;
@@ -111,6 +113,13 @@ public final class MainFrame extends JFrame implements MainView {
     /** The tool window showing, or null while none does. */
     private String shownTool;
     private final JSplitPane consoleSplit;
+    /** The project tree, the lower sidebar window, the editor area and the bottom tool windows as panels. */
+    private final Island projectIsland;
+    private final Island lowerIsland;
+    private final Island editorIsland;
+    private final Island toolIsland;
+    private final JPanel content = new JPanel(new BorderLayout());
+    private final JPanel statusBar;
     private final MisodePanel misode;
     private final BlockbenchPanel blockbench;
     /** misode or Blockbench, whichever the open file has, as cards: the browsers never leave the window. */
@@ -160,6 +169,7 @@ public final class MainFrame extends JFrame implements MainView {
     private final JMenu recentMenu = new JMenu("Recent Projects");
     private final JRadioButtonMenuItem darculaItem = new JRadioButtonMenuItem("Darcula");
     private final JRadioButtonMenuItem intellijDarkItem = new JRadioButtonMenuItem("IntelliJ Dark");
+    private final JRadioButtonMenuItem accentGlassItem = new JRadioButtonMenuItem("Accent Glass");
     private final JRadioButtonMenuItem intellijItem = new JRadioButtonMenuItem("IntelliJ Light");
     /** The menu items whose accelerator comes from the keymap. */
     private final Map<KeyAction, JMenuItem> keyedItems = new EnumMap<>(KeyAction.class);
@@ -248,13 +258,16 @@ public final class MainFrame extends JFrame implements MainView {
 
         lowerWindows.add(vanilla, VANILLA_WINDOW);
         lowerWindows.add(outline, STRUCTURE_WINDOW);
-        sidebar = new JSplitPane(JSplitPane.VERTICAL_SPLIT, projectTree, lowerWindows);
+        projectIsland = new Island(projectTree);
+        lowerIsland = new Island(lowerWindows);
+        editorIsland = new Island(editorArea);
+        sidebar = new JSplitPane(JSplitPane.VERTICAL_SPLIT, projectIsland, lowerIsland);
         sidebar.setBorder(BorderFactory.createEmptyBorder());
         sidebar.setContinuousLayout(true);
         sidebar.setResizeWeight(1);
         lowerWindows.setMinimumSize(new Dimension(100, 80));
-        lowerWindows.setVisible(false);
-        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar, editorArea);
+        lowerIsland.setVisible(false);
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, sidebar, editorIsland);
         split.setBorder(BorderFactory.createEmptyBorder());
         split.setContinuousLayout(true);
         split.setResizeWeight(0);
@@ -264,15 +277,16 @@ public final class MainFrame extends JFrame implements MainView {
         toolWindows.add(console, LOG_WINDOW);
         toolWindows.add(git, GIT_WINDOW);
         toolWindows.setMinimumSize(new Dimension(200, 80));
-        consoleSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, split, toolWindows);
+        toolIsland = new Island(toolWindows);
+        consoleSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, split, toolIsland);
         consoleSplit.setBorder(BorderFactory.createEmptyBorder());
         consoleSplit.setContinuousLayout(true);
         consoleSplit.setResizeWeight(1);
-        toolWindows.setVisible(false);
+        toolIsland.setVisible(false);
 
-        JPanel content = new JPanel(new BorderLayout());
+        statusBar = createStatusBar();
         content.add(consoleSplit, BorderLayout.CENTER);
-        content.add(createStatusBar(), BorderLayout.SOUTH);
+        content.add(statusBar, BorderLayout.SOUTH);
         setContentPane(content);
         setMinimumSize(new Dimension(640, 400));
         setSize(1280, 820);
@@ -312,12 +326,15 @@ public final class MainFrame extends JFrame implements MainView {
         ButtonGroup group = new ButtonGroup();
         group.add(darculaItem);
         group.add(intellijDarkItem);
+        group.add(accentGlassItem);
         group.add(intellijItem);
         darculaItem.addActionListener(_ -> listener.onThemeSelected(Theme.DARCULA));
         intellijDarkItem.addActionListener(_ -> listener.onThemeSelected(Theme.INTELLIJ_DARK));
+        accentGlassItem.addActionListener(_ -> listener.onThemeSelected(Theme.ACCENT_GLASS));
         intellijItem.addActionListener(_ -> listener.onThemeSelected(Theme.INTELLIJ));
         themeMenu.add(darculaItem);
         themeMenu.add(intellijDarkItem);
+        themeMenu.add(accentGlassItem);
         themeMenu.add(intellijItem);
         view.add(keyed(projectItem, KeyAction.TOGGLE_PROJECT, () -> setSidebarVisible(projectItem.isSelected())));
         view.add(keyed(vanillaItem, KeyAction.TOGGLE_VANILLA,
@@ -396,9 +413,6 @@ public final class MainFrame extends JFrame implements MainView {
 
     private JPanel createStatusBar() {
         JPanel bar = new JPanel(new BorderLayout());
-        bar.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Component.borderColor")),
-                BorderFactory.createEmptyBorder(3, 10, 3, 10)));
 
         JPanel left = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         left.setOpaque(false);
@@ -634,11 +648,11 @@ public final class MainFrame extends JFrame implements MainView {
 
     /** Shows or hides the project tree, remembering its width. Presentation only. */
     private void setSidebarVisible(boolean visible) {
-        if (visible == projectTree.isVisible()) {
+        if (visible == projectIsland.isVisible()) {
             return;
         }
         boolean wasShown = sidebar.isVisible();
-        projectTree.setVisible(visible);
+        projectIsland.setVisible(visible);
         projectItem.setSelected(visible);
         updateSidebar(wasShown);
     }
@@ -653,18 +667,18 @@ public final class MainFrame extends JFrame implements MainView {
             return;
         }
         boolean wasShown = sidebar.isVisible();
-        boolean wasOpen = lowerWindows.isVisible();
-        if (!visible && projectTree.isVisible() && sidebar.getHeight() > 0) {
+        boolean wasOpen = lowerIsland.isVisible();
+        if (!visible && projectIsland.isVisible() && sidebar.getHeight() > 0) {
             vanillaHeight = sidebar.getHeight() - sidebar.getDividerLocation();
         }
         lowerShown = visible ? card : null;
         if (visible) {
             lowerLayout.show(lowerWindows, card);
         }
-        lowerWindows.setVisible(visible);
+        lowerIsland.setVisible(visible);
         syncLowerItems();
         updateSidebar(wasShown);
-        if (visible && !wasOpen && projectTree.isVisible()) {
+        if (visible && !wasOpen && projectIsland.isVisible()) {
             sidebar.setDividerLocation(Math.max(80, sidebar.getHeight() - vanillaHeight));
         }
     }
@@ -676,7 +690,7 @@ public final class MainFrame extends JFrame implements MainView {
 
     /** The left side shows while one of its tool windows does, at the width it had. */
     private void updateSidebar(boolean wasShown) {
-        boolean shown = projectTree.isVisible() || lowerWindows.isVisible();
+        boolean shown = projectIsland.isVisible() || lowerIsland.isVisible();
         if (wasShown && !shown) {
             sidebarWidth = split.getDividerLocation();
         }
@@ -696,16 +710,16 @@ public final class MainFrame extends JFrame implements MainView {
      */
     private void setToolWindow(String card, boolean visible) {
         if (visible) {
-            boolean wasHidden = !toolWindows.isVisible();
+            boolean wasHidden = !toolIsland.isVisible();
             shownTool = card;
             toolLayout.show(toolWindows, card);
             if (wasHidden) {
-                toolWindows.setVisible(true);
+                toolIsland.setVisible(true);
                 consoleSplit.setDividerLocation(Math.max(120, consoleSplit.getHeight() - consoleHeight));
             }
         } else if (card.equals(shownTool)) {
             consoleHeight = consoleSplit.getHeight() - consoleSplit.getDividerLocation();
-            toolWindows.setVisible(false);
+            toolIsland.setVisible(false);
             shownTool = null;
         }
         consoleItem.setSelected(LOG_WINDOW.equals(shownTool));
@@ -787,6 +801,7 @@ public final class MainFrame extends JFrame implements MainView {
             FlatLaf.updateUI();
         }
         theme = newTheme;
+        applyIslands();
         editors.applyTheme(newTheme);
         console.applyTheme(newTheme);
         git.applyTheme(newTheme);
@@ -801,7 +816,37 @@ public final class MainFrame extends JFrame implements MainView {
             case INTELLIJ -> intellijItem;
             case INTELLIJ_DARK -> intellijDarkItem;
             case DARCULA -> darculaItem;
+            case ACCENT_GLASS -> accentGlassItem;
         }).setSelected(true);
+    }
+
+    /**
+     * Lays the window out for the installed look and feel: themes that define {@code intelliP.island.canvas} get
+     * rounded panels with gaps of canvas between them, the others the flat JetBrains layout.
+     */
+    private void applyIslands() {
+        Color canvas = UIManager.getColor("intelliP.island.canvas");
+        int arc = canvas == null ? 0 : UIManager.getInt("intelliP.island.arc");
+        int gap = canvas == null ? 0 : UIScale.scale(UIManager.getInt("intelliP.island.gap"));
+        Color panel = UIManager.getColor("Panel.background");
+        for (Island island : List.of(projectIsland, lowerIsland, editorIsland, toolIsland)) {
+            island.setShape(arc, canvas);
+        }
+        int dividerSize = canvas == null ? UIManager.getInt("SplitPane.dividerSize") : gap;
+        for (JSplitPane pane : List.of(sidebar, split, consoleSplit)) {
+            pane.setBackground(canvas == null ? UIManager.getColor("SplitPane.background") : canvas);
+            pane.setDividerSize(dividerSize);
+        }
+        content.setBackground(canvas == null ? panel : canvas);
+        consoleSplit.setBorder(BorderFactory.createEmptyBorder(0, gap, 0, gap));
+        statusBar.setBackground(canvas == null ? panel : canvas);
+        statusBar.setBorder(canvas == null
+                ? BorderFactory.createCompoundBorder(
+                        BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Component.borderColor")),
+                        BorderFactory.createEmptyBorder(3, 10, 3, 10))
+                : BorderFactory.createEmptyBorder(4, 10, 4, 10));
+        content.revalidate();
+        content.repaint();
     }
 
     @Override

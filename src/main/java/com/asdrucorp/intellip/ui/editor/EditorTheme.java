@@ -50,6 +50,14 @@ public final class EditorTheme {
             new Color(0x6AAB73), new Color(0xC77DBB), new Color(0xB3AE60), new Color(0x5F826B), new Color(0x7A7E85),
             new Color(0xED94FF), new Color(0xF75464));
 
+    /** Accent Glass: near-black, teal accent, brighter token colors to stand out on the darker background. */
+    private static final Palette ACCENT_GLASS = new Palette(
+            new Color(0x141518), new Color(0xC4C7CE), new Color(0x1B1D20), new Color(0x1F4A40), new Color(0x3DD6B0),
+            new Color(0x141518), new Color(0x464B52), new Color(0x24423B),
+            new Color(0xF0A070), new Color(0xF0A070), new Color(0x3DD6B0), new Color(0x6CB6FF), new Color(0x82AAFF),
+            new Color(0x8BD49C), new Color(0xD291E4), new Color(0xD6C46A), new Color(0x6FA87A), new Color(0x5E636B),
+            new Color(0xF28FFF), new Color(0xFF6B7A));
+
     private static final List<String> PREFERRED_FONTS = List.of("JetBrains Mono", "Cascadia Mono", "Consolas", "Menlo");
 
     private EditorTheme() {
@@ -148,11 +156,13 @@ public final class EditorTheme {
             case INTELLIJ -> new Color(0x2470B3);
             case INTELLIJ_DARK -> new Color(0x548AF7);
             case DARCULA -> new Color(0x287BDE);
+            case ACCENT_GLASS -> new Color(0x3DD6B0);
         };
         Color warning = switch (theme) {
             case INTELLIJ -> new Color(0x9E7A00);
             case INTELLIJ_DARK -> new Color(0xE0C46C);
             case DARCULA -> new Color(0xD9A343);
+            case ACCENT_GLASS -> new Color(0xE8C46C);
         };
         return new ConsoleColors(p.background(), p.foreground(), p.comment(), p.string(), warning, p.error(),
                 p.lineNumbers(), link, p.selection());
@@ -167,6 +177,7 @@ public final class EditorTheme {
             case INTELLIJ -> new ChangeColors(new Color(0xA9D7A4), new Color(0xA8C0F2), new Color(0xB4B4B4));
             case INTELLIJ_DARK -> new ChangeColors(new Color(0x549159), new Color(0x375FAD), new Color(0x868A91));
             case DARCULA -> new ChangeColors(new Color(0x447152), new Color(0x43698D), new Color(0x656E76));
+            case ACCENT_GLASS -> new ChangeColors(new Color(0x2F8F6A), new Color(0x3D6FB8), new Color(0x5E636B));
         };
     }
 
@@ -180,6 +191,7 @@ public final class EditorTheme {
             case INTELLIJ -> INTELLIJ;
             case INTELLIJ_DARK -> INTELLIJ_DARK;
             case DARCULA -> DARCULA;
+            case ACCENT_GLASS -> ACCENT_GLASS;
         };
     }
 }

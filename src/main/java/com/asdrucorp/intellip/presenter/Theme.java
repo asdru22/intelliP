@@ -2,7 +2,8 @@ package com.asdrucorp.intellip.presenter;
 
 /** IDE color themes. The view decides how each one looks. */
 public enum Theme {
-    DARCULA("darcula", "Darcula"), INTELLIJ("intellij", "IntelliJ Light"), INTELLIJ_DARK("intellij-dark", "IntelliJ Dark");
+    DARCULA("darcula", "Darcula"), INTELLIJ("intellij", "IntelliJ Light"), INTELLIJ_DARK("intellij-dark", "IntelliJ Dark"),
+    ACCENT_GLASS("accent-glass", "Accent Glass");
 
     private final String id;
     private final String displayName;
@@ -27,6 +28,9 @@ public enum Theme {
         }
         if ("intellij-dark".equalsIgnoreCase(value) || "intellij_dark".equalsIgnoreCase(value)) {
             return INTELLIJ_DARK;
+        }
+        if ("accent-glass".equalsIgnoreCase(value) || "accent_glass".equalsIgnoreCase(value)) {
+            return ACCENT_GLASS;
         }
         return DARCULA;
     }

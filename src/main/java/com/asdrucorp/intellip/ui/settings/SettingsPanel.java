@@ -37,7 +37,7 @@ import java.util.List;
 @Lazy
 public final class SettingsPanel extends JPanel implements SettingsView {
 
-    private final JComboBox<Theme> theme = new JComboBox<>(new Theme[]{Theme.DARCULA, Theme.INTELLIJ_DARK, Theme.INTELLIJ});
+    private final JComboBox<Theme> theme = new JComboBox<>(new Theme[]{Theme.DARCULA, Theme.INTELLIJ_DARK, Theme.ACCENT_GLASS, Theme.INTELLIJ});
     private final SpinnerNumberModel indentModel = new SpinnerNumberModel(18, 0, 100, 1);
     private final JSpinner treeIndent = new JSpinner(indentModel);
     private final JCheckBox wordWrap = new JCheckBox("Soft-wrap long lines");
