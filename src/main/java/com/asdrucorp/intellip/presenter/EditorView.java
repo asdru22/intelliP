@@ -37,6 +37,15 @@ public interface EditorView extends TabView {
         /** The user asked to extract the lines {@code [selectionStart, selectionEnd)} touch into a new function. */
         default void onExtractFunction(int selectionStart, int selectionEnd) {
         }
+
+        /** Whether Reformat File applies to this editor's file (JSON; the context menu greys it out otherwise). */
+        default boolean canReformat() {
+            return false;
+        }
+
+        /** The user asked to reformat the whole file. */
+        default void onReformat() {
+        }
     }
 
     /** What Extract Function writes: the new function's folder ({@code my_pack:util}) and name, and its commands. */

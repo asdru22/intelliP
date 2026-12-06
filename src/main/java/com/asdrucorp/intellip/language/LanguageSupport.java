@@ -39,6 +39,14 @@ public interface LanguageSupport {
     }
 
     /**
+     * {@code text} reformatted (Code → Reformat File), or empty when the language has no formatter or the text cannot
+     * be formatted (syntax errors).
+     */
+    default Optional<String> format(String text) {
+        return Optional.empty();
+    }
+
+    /**
      * The link at {@code offset} (absolute document offset): a reference to a file of the project's data packs, for
      * example the function in {@code function my_pack:tick}. Empty when there is none or the project has no such file.
      */

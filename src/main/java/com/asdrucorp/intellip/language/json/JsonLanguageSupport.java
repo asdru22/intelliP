@@ -251,6 +251,11 @@ public final class JsonLanguageSupport implements LanguageSupport {
     }
 
     @Override
+    public Optional<String> format(String text) {
+        return JsonFormatter.format(text);
+    }
+
+    @Override
     public LanguageSupport forFile(String otherPath) {
         return home.forFile(otherPath);
     }

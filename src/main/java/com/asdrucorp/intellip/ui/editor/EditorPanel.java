@@ -168,6 +168,7 @@ public final class EditorPanel extends JPanel implements EditorView {
                 : languageSupport.linkAt(textArea.getText(), offset).map(this::linkResult).orElse(null));
         interceptTab();
         installExtractFunction();
+        installReformat();
         area.addCaretListener(_ -> listener.onCaretMoved(area.getCaretLineNumber() + 1,
                 area.getCaretOffsetFromLineStart() + 1));
     }
@@ -256,6 +257,38 @@ public final class EditorPanel extends JPanel implements EditorView {
             });
         }
         KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.EXTRACT_FUNCTION, this::extractFunction);
+    }
+
+    /** Reformat File in the editor's context menu, and its shortcut: greyed out where it does not apply (not JSON). */
+    private void installReformat() {
+        JMenuItem item = new JMenuItem("Reformat File");
+        item.addActionListener(_ -> reformat());
+        JPopupMenu menu = area.getPopupMenu();
+        if (menu != null) {
+            menu.add(item);
+            menu.addPopupMenuListener(new PopupMenuListener() {
+                @Override
+                public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                    item.setEnabled(area.isEditable() && listener.canReformat());
+                    item.setAccelerator(KeyBindings.stroke(KeyAction.REFORMAT));
+                }
+
+                @Override
+                public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                }
+
+                @Override
+                public void popupMenuCanceled(PopupMenuEvent e) {
+                }
+            });
+        }
+        KeyBindings.bind(area, JComponent.WHEN_FOCUSED, KeyAction.REFORMAT, this::reformat);
+    }
+
+    private void reformat() {
+        if (area.isEditable() && listener.canReformat()) {
+            listener.onReformat();
+        }
     }
 
     private void extractFunction() {

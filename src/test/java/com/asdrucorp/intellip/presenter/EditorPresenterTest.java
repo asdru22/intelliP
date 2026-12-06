@@ -450,6 +450,35 @@ class EditorPresenterTest {
         assertThat(editor().listener.canExtractFunction()).isFalse();
     }
 
+    @Test
+    void reformatRewritesJsonFilesOnly(@TempDir Path dir) throws IOException {
+        Path json = Files.writeString(dir.resolve("a.json"), "{\"a\":[1,2]}");
+        Path function = Files.writeString(dir.resolve("b.mcfunction"), "say a");
+        presenter.attach(tabs);
+        presenter.openFile(function);
+        assertThat(editor().listener.canReformat()).isFalse();
+
+        presenter.openFile(json);
+        assertThat(editor().listener.canReformat()).isTrue();
+        editor().listener.onReformat();
+
+        assertThat(editor().text).isEqualTo("{\n  \"a\": [\n    1,\n    2\n  ]\n}");
+    }
+
+    @Test
+    void reformatLeavesBrokenJsonAlone(@TempDir Path dir) throws IOException {
+        Path json = Files.writeString(dir.resolve("a.json"), "{\"a\":");
+        List<String> messages = new ArrayList<>();
+        presenter.setMessageObserver(messages::add);
+        presenter.attach(tabs);
+        presenter.openFile(json);
+
+        editor().listener.onReformat();
+
+        assertThat(editor().text).isEqualTo("{\"a\":");
+        assertThat(messages).singleElement().satisfies(message -> assertThat(message).startsWith("Cannot reformat"));
+    }
+
     private static Path functionFile(Path dir, String dataPath) throws IOException {
         Path file = dir.resolve("data").resolve(dataPath);
         Files.createDirectories(file.getParent());

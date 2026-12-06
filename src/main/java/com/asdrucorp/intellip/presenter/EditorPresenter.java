@@ -190,6 +190,30 @@ public class EditorPresenter implements EditorTabsView.Listener {
         public void onExtractFunction(int selectionStart, int selectionEnd) {
             extractFunction(this, selectionStart, selectionEnd);
         }
+
+        @Override
+        public boolean canReformat() {
+            return !readOnly() && language != null && language.indentsBlocks();
+        }
+
+        @Override
+        public void onReformat() {
+            reformat(this);
+        }
+    }
+
+    /** Reformat File: the language's formatting of the text, applied as the smallest edit so undo and caret survive. */
+    private void reformat(Document document) {
+        if (document.readOnly() || document.view == null || document.language == null) {
+            return;
+        }
+        Optional<String> formatted = document.language.format(document.text);
+        if (formatted.isEmpty()) {
+            messageObserver.accept("Cannot reformat: fix the syntax errors first");
+            return;
+        }
+        JsonSync.edit(document.text, formatted.get())
+                .ifPresent(edit -> document.view.replaceRange(edit.start(), edit.end(), edit.replacement()));
     }
 
     /** The function a document's file is: its id, and the {@code data/} folder of its pack. */
