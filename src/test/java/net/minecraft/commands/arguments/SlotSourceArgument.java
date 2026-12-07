@@ -12,6 +12,7 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.SlotRanges;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunctions;
 
 import java.util.concurrent.CompletableFuture;
 
@@ -20,7 +21,7 @@ public class SlotSourceArgument implements ArgumentType<String> {
     private final ResourceOrIdArgument inner;
 
     public SlotSourceArgument() {
-        this.inner = new ResourceOrIdArgument(Registries.SLOT_SOURCE, net.minecraft.world.level.storage.loot.functions.LootItemFunctions.DIRECT_CODEC);
+        this.inner = new ResourceOrIdArgument(Registries.SLOT_SOURCE, LootItemFunctions.DIRECT_CODEC);
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.asdrucorp.intellip.language.json.Shape;
 import com.asdrucorp.intellip.language.nbt.NbtSchemas;
 import com.asdrucorp.intellip.language.nbt.NbtType;
 
+import java.lang.classfile.Attributes;
 import java.lang.classfile.MethodModel;
 import java.lang.reflect.AccessFlag;
 import java.util.ArrayDeque;
@@ -247,7 +248,7 @@ public final class GameNbt {
     private String declaredClass(String owner, String field) {
         String signature = classes.model(owner).flatMap(model -> model.fields().stream()
                         .filter(f -> f.fieldName().equalsString(field)).findFirst())
-                .flatMap(f -> f.findAttribute(java.lang.classfile.Attributes.signature()))
+                .flatMap(f -> f.findAttribute(Attributes.signature()))
                 .map(attribute -> attribute.signature().stringValue()).orElse(null);
         if (signature == null || !signature.contains("<L")) {
             return null;

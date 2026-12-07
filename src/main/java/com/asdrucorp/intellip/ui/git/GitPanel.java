@@ -60,6 +60,7 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
 import java.awt.Window;
+import java.awt.event.HierarchyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
@@ -67,6 +68,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The Git tool window at the bottom of the main window: changed files with check boxes and the commit message on the
@@ -139,7 +141,7 @@ public final class GitPanel extends JPanel implements GitView {
         setMinimumSize(new Dimension(200, 80));
         setState(State.NO_PROJECT, "Open a folder to use Git");
         addHierarchyListener(event -> {
-            if ((event.getChangeFlags() & java.awt.event.HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
+            if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0 && isShowing()) {
                 fire(Listener::onShown);
             }
         });
@@ -193,7 +195,7 @@ public final class GitPanel extends JPanel implements GitView {
     }
 
     /** A toolbar button sending {@code gesture} (if any); disabled while Git is busy or the project is no repository. */
-    private AbstractButton action(AbstractButton button, String tooltip, java.util.function.Consumer<Listener> gesture) {
+    private AbstractButton action(AbstractButton button, String tooltip, Consumer<Listener> gesture) {
         button.setToolTipText(tooltip);
         button.setFocusable(false);
         button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
@@ -377,7 +379,7 @@ public final class GitPanel extends JPanel implements GitView {
         }
     }
 
-    private void fire(java.util.function.Consumer<Listener> gesture) {
+    private void fire(Consumer<Listener> gesture) {
         if (listener != null) {
             gesture.accept(listener);
         }

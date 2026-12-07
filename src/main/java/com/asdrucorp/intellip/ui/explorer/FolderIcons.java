@@ -11,6 +11,7 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
@@ -187,7 +188,7 @@ final class FolderIcons {
         g.draw(new Ellipse2D.Float(-3, -3, 6, 2.4f));
         g.draw(new Line2D.Float(-3, -1.8f, -3, 1.8f));
         g.draw(new Line2D.Float(3, -1.8f, 3, 1.8f));
-        g.draw(new java.awt.geom.Arc2D.Float(-3, 0.6f, 6, 2.4f, 180, 180, java.awt.geom.Arc2D.OPEN));
+        g.draw(new Arc2D.Float(-3, 0.6f, 6, 2.4f, 180, 180, Arc2D.OPEN));
     }
 
     private static void picture(Graphics2D g) {

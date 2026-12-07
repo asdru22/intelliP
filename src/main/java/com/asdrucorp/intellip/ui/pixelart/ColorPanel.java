@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.OptionalInt;
 import java.util.function.DoubleToIntFunction;
 import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
 
 /**
  * Finds the perfect color: the primary and secondary swatches, a color wheel, RGB / HSV / HSL sliders whose tracks show
@@ -75,9 +76,9 @@ final class ColorPanel extends JPanel {
     private static final class Row {
         final GradientSlider slider;
         final JSpinner spinner;
-        final java.util.function.IntSupplier read;
+        final IntSupplier read;
 
-        Row(GradientSlider slider, JSpinner spinner, java.util.function.IntSupplier read) {
+        Row(GradientSlider slider, JSpinner spinner, IntSupplier read) {
             this.slider = slider;
             this.spinner = spinner;
             this.read = read;
@@ -190,7 +191,7 @@ final class ColorPanel extends JPanel {
         return new Colors.Hsl(hue, hsl.saturation(), hsl.lightness());
     }
 
-    private Row row(String label, int max, java.util.function.IntSupplier read, IntConsumer write,
+    private Row row(String label, int max, IntSupplier read, IntConsumer write,
                     DoubleToIntFunction track) {
         SpinnerNumberModel model = new SpinnerNumberModel(0, 0, max, 1);
         JSpinner spinner = new JSpinner(model);

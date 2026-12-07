@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.project;
 
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -31,11 +32,11 @@ class ProjectFilesTest {
         Files.writeString(dir.resolve("b.json"), "");
 
         assertThat(files.list(dir)).extracting(FileEntry::name, FileEntry::directory).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("Alpha", true),
-                org.assertj.core.groups.Tuple.tuple("zeta", true),
-                org.assertj.core.groups.Tuple.tuple("b.json", false),
-                org.assertj.core.groups.Tuple.tuple("file2.txt", false),
-                org.assertj.core.groups.Tuple.tuple("file10.txt", false));
+                Tuple.tuple("Alpha", true),
+                Tuple.tuple("zeta", true),
+                Tuple.tuple("b.json", false),
+                Tuple.tuple("file2.txt", false),
+                Tuple.tuple("file10.txt", false));
     }
 
     @Test

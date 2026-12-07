@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.pixelart;
 
+import java.util.Locale;
+
 /**
  * A rectangle of a sprite sheet that is cut out into a PNG of its own: {@code name} is the file it becomes, relative to
  * the sheet's destination folder ({@code .png} added when missing; may hold sub folders, {@code item/sword}).
@@ -32,6 +34,6 @@ public record Slice(int x, int y, int width, int height, String name) {
     /** The file name the slice is written to: its name with {@code .png} added when it has no extension. */
     public String fileName() {
         String last = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1);
-        return last.toLowerCase(java.util.Locale.ROOT).endsWith(".png") ? name : name + ".png";
+        return last.toLowerCase(Locale.ROOT).endsWith(".png") ? name : name + ".png";
     }
 }

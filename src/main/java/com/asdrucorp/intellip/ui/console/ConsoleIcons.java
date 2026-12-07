@@ -8,6 +8,7 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -76,7 +77,7 @@ final class ConsoleIcons {
     static Icon reload() {
         return icon((g, base) -> {
             g.setColor(base);
-            g.draw(new java.awt.geom.Arc2D.Float(2.5f, 2.5f, 11, 11, 90, 270, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Arc2D.Float(2.5f, 2.5f, 11, 11, 90, 270, Arc2D.OPEN));
             Path2D head = new Path2D.Float();
             head.moveTo(6, 0.5);
             head.lineTo(8.2, 2.5);

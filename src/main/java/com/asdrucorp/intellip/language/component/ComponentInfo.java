@@ -1,9 +1,14 @@
 package com.asdrucorp.intellip.language.component;
 
+import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.json.CodecType;
+import com.asdrucorp.intellip.language.json.Shape;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * What the game's text component codec accepts, read from the server jar
@@ -34,9 +39,9 @@ public record ComponentInfo(String typeKey, Map<String, CodecType.Record> conten
     }
 
     public ComponentInfo {
-        contents = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(contents));
+        contents = Collections.unmodifiableMap(new LinkedHashMap<>(contents));
         tagged = Map.copyOf(tagged);
-        items = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(items));
+        items = Collections.unmodifiableMap(new LinkedHashMap<>(items));
     }
 
     /** The same with the item components {@code items}. */
@@ -78,7 +83,7 @@ public record ComponentInfo(String typeKey, Map<String, CodecType.Record> conten
         if (isEmpty()) {
             return null;
         }
-        Map<String, Map<String, CodecType>> variants = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CodecType>> variants = new LinkedHashMap<>();
         CodecType.Record styleFields = new CodecType.Record("style");
         style.fields().forEach((key, type) -> {
             Tagged event = tagged.get(key);
@@ -87,20 +92,20 @@ public record ComponentInfo(String typeKey, Map<String, CodecType.Record> conten
                 return;
             }
             String table = CONTENT_TABLE + "/" + key;
-            Map<String, CodecType> actions = new java.util.LinkedHashMap<>();
+            Map<String, CodecType> actions = new LinkedHashMap<>();
             event.variants().forEach((action, fields) -> {
                 CodecType.Record record = new CodecType.Record(table + "/" + action);
                 record.fields().put(event.key(), CodecType.Plain.names(event.types()));
                 record.fields().putAll(fields.fields());
                 record.optional().addAll(fields.optional());
-                actions.put(com.asdrucorp.intellip.language.RegistryData.normalize(action), record);
+                actions.put(RegistryData.normalize(action), record);
             });
             variants.put(table, actions);
             styleFields.fields().put(key, new CodecType.Dispatch(event.key(),
                     new CodecType.Union(List.of(new CodecType.Ref(table, false), CodecType.Plain.names(event.types())))));
         });
         styleFields.optional().addAll(styleFields.fields().keySet());
-        Map<String, CodecType> kinds = new java.util.LinkedHashMap<>();
+        Map<String, CodecType> kinds = new LinkedHashMap<>();
         contents.forEach((name, content) -> {
             CodecType.Record record = new CodecType.Record(CONTENT_TABLE + "/" + name);
             record.fields().put(typeKey, CodecType.Plain.names(List.copyOf(contents.keySet())));
@@ -111,12 +116,12 @@ public record ComponentInfo(String typeKey, Map<String, CodecType.Record> conten
             record.optional().addAll(shared.optional());
             styleFields.fields().forEach(record.fields()::putIfAbsent);
             record.optional().addAll(styleFields.fields().keySet());
-            kinds.put(com.asdrucorp.intellip.language.RegistryData.normalize(name), record);
+            kinds.put(RegistryData.normalize(name), record);
         });
         variants.put(CONTENT_TABLE, kinds);
         CodecType object = new CodecType.Dispatch(typeKey, new CodecType.Union(List.of(
                 new CodecType.Ref(CONTENT_TABLE, false), CodecType.Plain.names(List.copyOf(contents.keySet())))));
-        CodecType text = new CodecType.Union(List.of(new CodecType.Plain(com.asdrucorp.intellip.language.json.Shape.STRING,
+        CodecType text = new CodecType.Union(List.of(new CodecType.Plain(Shape.STRING,
                 false), new CodecType.ListOf(CodecType.TEXT), object));
         return new JsonCodecs(text, variants);
     }
@@ -133,7 +138,7 @@ public record ComponentInfo(String typeKey, Map<String, CodecType.Record> conten
      *
      * @param type what the object's {@link #typeKey} says, with or without {@code minecraft:}; null when it has none
      */
-    public String contentName(java.util.Set<String> present, String type) {
+    public String contentName(Set<String> present, String type) {
         if (type != null) {
             String name = type.startsWith("minecraft:") ? type.substring("minecraft:".length()) : type;
             return contents.containsKey(name) ? name : null;

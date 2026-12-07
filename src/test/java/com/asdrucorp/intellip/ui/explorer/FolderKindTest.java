@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.ui.explorer;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,7 +52,7 @@ class FolderKindTest {
 
     @Test
     void dataFoldersComeFromTheGameOnceKnown() {
-        java.util.Set<String> game = java.util.Set.of("slot_source", "loot_table", "worldgen", "tags");
+        Set<String> game = Set.of("slot_source", "loot_table", "worldgen", "tags");
         assertThat(FolderKind.isMisspelled("slot_source", List.of("data", "ns"), game)).isFalse();
         assertThat(FolderKind.isMisspelled("slot_sources", List.of("data", "ns"), game)).isTrue();
         // A folder of another version (plural before 1.21) is not read by this one.

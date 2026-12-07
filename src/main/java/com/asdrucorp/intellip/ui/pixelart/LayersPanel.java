@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.ui.pixelart;
 import com.asdrucorp.intellip.presenter.PixelEditorView.LayerRow;
 import com.formdev.flatlaf.FlatClientProperties;
 
+import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
@@ -91,7 +92,7 @@ final class LayersPanel extends JPanel {
 
         // One row at least: the list scrolls when the side column is short of room.
         scroll.setMinimumSize(new Dimension(0, Rows.HEIGHT + 2));
-        scroll.setBorder(javax.swing.BorderFactory.createLineBorder(borderColor()));
+        scroll.setBorder(BorderFactory.createLineBorder(borderColor()));
         add(scroll, BorderLayout.CENTER);
 
         JPanel opacityRow = new JPanel(new BorderLayout(6, 0));

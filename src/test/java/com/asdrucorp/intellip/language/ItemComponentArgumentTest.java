@@ -3,8 +3,12 @@ package com.asdrucorp.intellip.language;
 import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
 import com.asdrucorp.intellip.language.component.ComponentFixtures;
 import com.asdrucorp.intellip.language.json.CodecType;
+import com.asdrucorp.intellip.language.json.JsonResources;
+import com.asdrucorp.intellip.language.json.JsonSchema;
+import com.asdrucorp.intellip.language.json.JsonSchemaBuilder;
 import com.asdrucorp.intellip.language.json.NumberRange;
 import com.asdrucorp.intellip.language.json.Shape;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -168,8 +172,8 @@ class ItemComponentArgumentTest {
         Map<String, CodecType> codecs = Map.of("use_cooldown", USE_COOLDOWN, "container_loot", loot,
                 "rarity", CodecType.Plain.names(List.of("common", "uncommon", "rare", "epic")));
         RegistryData registries = RegistryData.fromReport(REPORT);
-        com.asdrucorp.intellip.language.json.JsonSchemaBuilder builder =
-                new com.asdrucorp.intellip.language.json.JsonSchemaBuilder(FallbackGrammar.layout());
+        JsonSchemaBuilder builder =
+                new JsonSchemaBuilder(FallbackGrammar.layout());
         builder.addItemComponentCodecs(codecs);
         var schema = builder.build(registries, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
         ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY,
@@ -178,7 +182,7 @@ class ItemComponentArgumentTest {
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
         LanguageSupport items = new McFunctionLanguageSupport(grammar,
                 new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
-                new com.asdrucorp.intellip.language.json.JsonResources(registries, schema))
+                new JsonResources(registries, schema))
                 .withDataPackFiles(List.of("demo/loot_table/chest.json"));
 
         String line = line("diamond[rarity=rare,use_cooldown={");
@@ -208,10 +212,10 @@ class ItemComponentArgumentTest {
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
         LanguageSupport keys = new McFunctionLanguageSupport(grammar,
                 new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
-                new com.asdrucorp.intellip.language.json.JsonResources(registries,
-                        com.asdrucorp.intellip.language.json.JsonSchema.EMPTY)
+                new JsonResources(registries,
+                        JsonSchema.EMPTY)
                         .withTranslationKeys(List.of("item.minecraft.diamond")))
-                .withSymbols(com.asdrucorp.intellip.language.symbol.ProjectSymbols.of(List.of())
+                .withSymbols(ProjectSymbols.of(List.of())
                         .withTranslations(List.of("item.demo.wand")));
         for (String line : List.of("tellraw @s {translate:\"", "give @s diamond[item_name={translate:'")) {
             // the word keeps the quote typed before it

@@ -16,6 +16,7 @@ import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.language.Typos;
 import com.asdrucorp.intellip.language.component.ComponentReferences;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolKind;
 import com.asdrucorp.intellip.language.symbol.SymbolUse;
 import com.asdrucorp.intellip.language.json.JsonNode.ArrayNode;
@@ -37,6 +38,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 
 /**
  * {@link LanguageSupport} for the JSON files of data packs (advancements, recipes, loot tables, tags, worldgen …) and
@@ -233,7 +235,7 @@ public final class JsonLanguageSupport implements LanguageSupport {
     }
 
     /** A key SNBT reads without quotes. */
-    private static final java.util.regex.Pattern SNBT_WORD = java.util.regex.Pattern.compile("[A-Za-z0-9._+-]+");
+    private static final Pattern SNBT_WORD = Pattern.compile("[A-Za-z0-9._+-]+");
 
     /** What the file is in its data pack, if it is in one. */
     public Optional<DataPackLayout.ResourceFile> file() {
@@ -266,7 +268,7 @@ public final class JsonLanguageSupport implements LanguageSupport {
     }
 
     @Override
-    public LanguageSupport withSymbols(com.asdrucorp.intellip.language.symbol.ProjectSymbols symbols) {
+    public LanguageSupport withSymbols(ProjectSymbols symbols) {
         return home.withSymbols(symbols).forFile(path);
     }
 

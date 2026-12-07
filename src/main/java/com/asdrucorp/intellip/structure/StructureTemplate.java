@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.structure;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +31,7 @@ public record StructureTemplate(int dataVersion, Size size, List<List<BlockState
     /** One palette entry: block id as written and its properties ({@code facing=north}). */
     public record BlockState(String name, Map<String, String> properties) {
         public BlockState {
-            properties = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(properties));
+            properties = Collections.unmodifiableMap(new LinkedHashMap<>(properties));
         }
 
         public boolean isAir() {

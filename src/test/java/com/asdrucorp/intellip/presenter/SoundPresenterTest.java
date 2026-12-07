@@ -4,6 +4,7 @@ import static java.util.Objects.requireNonNull;
 import com.asdrucorp.intellip.sound.Pcm;
 import com.asdrucorp.intellip.sound.SoundOutput;
 import com.asdrucorp.intellip.sound.Waveform;
+import org.assertj.core.data.Offset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -198,7 +199,7 @@ class SoundPresenterTest {
         assertThat(view.error).isNull();
         assertThat(view.details.sampleRate()).isEqualTo(22050);
         assertThat(view.details.channels()).isEqualTo(1);
-        assertThat(view.details.seconds()).isCloseTo(0.5, org.assertj.core.data.Offset.offset(0.01));
+        assertThat(view.details.seconds()).isCloseTo(0.5, Offset.offset(0.01));
         assertThat(view.details.comments()).anyMatch(comment -> comment.equalsIgnoreCase("title=Beep"));
         assertThat(view.waveform.slices()).isPositive();
         assertThat(view.playable).isTrue();

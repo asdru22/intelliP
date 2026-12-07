@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Test;
 import javax.swing.JTree;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -106,7 +109,7 @@ class ProjectTreePanelTest {
         panel.setChildren(b, List.of(folder(c)));
         panel.setChildren(c, List.of(file(c.resolve("x.json"))));
         tree.doLayout();
-        java.awt.Rectangle bounds = tree.getRowBounds(0);
+        Rectangle bounds = tree.getRowBounds(0);
         for (int x = bounds.x; x < bounds.x + bounds.width + 50; x += 3) {
             boolean before = tree.isExpanded(0);
             click(tree, x, bounds.y + bounds.height / 2);
@@ -124,7 +127,7 @@ class ProjectTreePanelTest {
         panel.setChildren(b, List.of(folder(c)));
         panel.setChildren(c, List.of(file(c.resolve("x.json"))));
         tree.doLayout();
-        java.awt.Rectangle bounds = tree.getRowBounds(0);
+        Rectangle bounds = tree.getRowBounds(0);
         for (int count = 1; count <= 3; count++) {
             boolean before = tree.isExpanded(0);
             click(tree, bounds.x + bounds.width - 2, bounds.y + bounds.height / 2, count);
@@ -137,10 +140,10 @@ class ProjectTreePanelTest {
     }
 
     private static void click(JTree tree, int x, int y, int count) {
-        for (int id : new int[]{java.awt.event.MouseEvent.MOUSE_PRESSED, java.awt.event.MouseEvent.MOUSE_RELEASED,
-                java.awt.event.MouseEvent.MOUSE_CLICKED}) {
-            tree.dispatchEvent(new java.awt.event.MouseEvent(tree, id, System.currentTimeMillis(),
-                    java.awt.event.InputEvent.BUTTON1_DOWN_MASK, x, y, count, false, java.awt.event.MouseEvent.BUTTON1));
+        for (int id : new int[]{MouseEvent.MOUSE_PRESSED, MouseEvent.MOUSE_RELEASED,
+                MouseEvent.MOUSE_CLICKED}) {
+            tree.dispatchEvent(new MouseEvent(tree, id, System.currentTimeMillis(),
+                    InputEvent.BUTTON1_DOWN_MASK, x, y, count, false, MouseEvent.BUTTON1));
         }
     }
 

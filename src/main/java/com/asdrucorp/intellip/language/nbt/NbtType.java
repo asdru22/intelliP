@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language.nbt;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.LinkedHashSet;
 import java.util.Map;
@@ -83,10 +84,10 @@ public sealed interface NbtType {
      * Any of several forms, as a codec that takes either reads them ({@code leash}: a UUID compound or a position;
      * a block state: an id or {@code {id, properties}}). Never strict: a value no form fits is left alone.
      */
-    record OneOf(java.util.List<NbtType> forms) implements NbtType {
+    record OneOf(List<NbtType> forms) implements NbtType {
 
         public OneOf {
-            forms = java.util.List.copyOf(forms);
+            forms = List.copyOf(forms);
         }
 
         @Override
@@ -97,7 +98,7 @@ public sealed interface NbtType {
 
     /** The compound (or map) form of {@code type}: itself, or the first such form of a {@link OneOf}; else null. */
     static NbtType compoundForm(NbtType type) {
-        if (type instanceof OneOf(java.util.List<NbtType> forms)) {
+        if (type instanceof OneOf(List<NbtType> forms)) {
             for (NbtType form : forms) {
                 if (form instanceof Compound || form instanceof MapOf) {
                     return form;
@@ -113,7 +114,7 @@ public sealed interface NbtType {
         if (type instanceof ListOf list) {
             return list;
         }
-        if (type instanceof OneOf(java.util.List<NbtType> forms)) {
+        if (type instanceof OneOf(List<NbtType> forms)) {
             for (NbtType form : forms) {
                 if (form instanceof ListOf list) {
                     return list;

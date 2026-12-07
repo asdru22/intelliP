@@ -6,7 +6,10 @@ import com.asdrucorp.intellip.project.ProjectSearch;
 import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.AbstractAction;
+import javax.swing.AbstractListModel;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -18,16 +21,22 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
+import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Frame;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -80,11 +89,11 @@ public final class SearchDialog extends JDialog implements SearchView {
         JButton replaceAll = new JButton("Replace All");
         replaceRow.add(replaceAll);
         JPanel top = new JPanel();
-        top.setLayout(new javax.swing.BoxLayout(top, javax.swing.BoxLayout.Y_AXIS));
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         for (JPanel row : new JPanel[]{modes, queryRow, replaceRow}) {
             row.setAlignmentX(Component.LEFT_ALIGNMENT);
             top.add(row);
-            top.add(javax.swing.Box.createVerticalStrut(6));
+            top.add(Box.createVerticalStrut(6));
         }
         top.setBorder(BorderFactory.createEmptyBorder(8, 8, 2, 8));
 
@@ -270,7 +279,7 @@ public final class SearchDialog extends JDialog implements SearchView {
     }
 
     /** All rows at once: one change event instead of one per row. */
-    private static final class ResultModel extends javax.swing.AbstractListModel<Result> {
+    private static final class ResultModel extends AbstractListModel<Result> {
         private List<Result> rows = List.of();
 
         void set(List<Result> next) {
@@ -299,11 +308,11 @@ public final class SearchDialog extends JDialog implements SearchView {
      * A result as {@code name:line  text} with the match in bold, painted directly (HTML labels are far too slow for
      * hundreds of rows). Every row has the same height, so the list never measures them all.
      */
-    private static final class ResultRenderer extends javax.swing.JComponent implements javax.swing.ListCellRenderer<Result> {
+    private static final class ResultRenderer extends JComponent implements ListCellRenderer<Result> {
         private Result result;
         private boolean selected;
-        private java.awt.Color background;
-        private java.awt.Color foreground;
+        private Color background;
+        private Color foreground;
 
         @Override
         public Component getListCellRendererComponent(JList<? extends Result> list, Result value, int index,
@@ -322,14 +331,14 @@ public final class SearchDialog extends JDialog implements SearchView {
         }
 
         @Override
-        protected void paintComponent(java.awt.Graphics g) {
+        protected void paintComponent(Graphics g) {
             g.setColor(background);
             g.fillRect(0, 0, getWidth(), getHeight());
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-            g2.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING, java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            java.awt.Font plain = getFont();
-            java.awt.Font bold = plain.deriveFont(java.awt.Font.BOLD);
-            java.awt.Color grey = selected ? foreground : UIManager.getColor("Label.disabledForeground");
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Font plain = getFont();
+            Font bold = plain.deriveFont(Font.BOLD);
+            Color grey = selected ? foreground : UIManager.getColor("Label.disabledForeground");
             int y = 2 + g2.getFontMetrics(plain).getAscent();
             int x = 8;
             if (result.line() == 0) {
@@ -349,7 +358,7 @@ public final class SearchDialog extends JDialog implements SearchView {
             g2.dispose();
         }
 
-        private static int draw(java.awt.Graphics2D g2, String text, java.awt.Font font, java.awt.Color color, int x, int y) {
+        private static int draw(Graphics2D g2, String text, Font font, Color color, int x, int y) {
             g2.setFont(font);
             g2.setColor(color);
             g2.drawString(text, x, y);

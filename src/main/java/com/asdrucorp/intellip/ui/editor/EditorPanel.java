@@ -50,6 +50,8 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
 import java.awt.event.KeyEvent;
 import java.util.List;
 import java.util.Optional;
@@ -303,7 +305,7 @@ public final class EditorPanel extends JPanel implements EditorView {
         try {
             Rectangle caret = area.modelToView2D(area.getSelectionStart()).getBounds();
             anchor = new Point(caret.x, caret.y + caret.height + 4);
-            javax.swing.SwingUtilities.convertPointToScreen(anchor, area);
+            SwingUtilities.convertPointToScreen(anchor, area);
         } catch (BadLocationException | RuntimeException e) {
             anchor = null;
         }
@@ -552,9 +554,9 @@ public final class EditorPanel extends JPanel implements EditorView {
         if (readOnly && !Boolean.TRUE.equals(area.getClientProperty(READ_ONLY_CARET))) {
             area.putClientProperty(READ_ONLY_CARET, true);
             // Swing hides the caret of a text component that is not editable; JetBrains shows it in read-only files.
-            area.addFocusListener(new java.awt.event.FocusAdapter() {
+            area.addFocusListener(new FocusAdapter() {
                 @Override
-                public void focusGained(java.awt.event.FocusEvent e) {
+                public void focusGained(FocusEvent e) {
                     if (!area.isEditable()) {
                         area.getCaret().setVisible(true);
                     }

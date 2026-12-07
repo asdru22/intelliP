@@ -8,8 +8,10 @@ import org.fife.ui.rtextarea.SearchContext;
 import org.fife.ui.rtextarea.SearchEngine;
 import org.fife.ui.rtextarea.SearchResult;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -22,8 +24,10 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
+import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.util.function.Supplier;
 import java.util.regex.PatternSyntaxException;
 
 /**
@@ -81,7 +85,7 @@ final class FindBar extends JPanel {
         replaceRow.setVisible(false);
 
         JPanel rows = new JPanel();
-        rows.setLayout(new javax.swing.BoxLayout(rows, javax.swing.BoxLayout.Y_AXIS));
+        rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
         rows.add(findRow);
         rows.add(Box.createVerticalStrut(4));
         rows.add(replaceRow);
@@ -172,7 +176,7 @@ final class FindBar extends JPanel {
         }
     }
 
-    private void update(java.util.function.Supplier<SearchResult> search, boolean typing) {
+    private void update(Supplier<SearchResult> search, boolean typing) {
         try {
             SearchResult result = search.get();
             int marked = SearchEngine.markAll(area, context).getMarkedCount();
@@ -197,9 +201,9 @@ final class FindBar extends JPanel {
     private static void bind(JComponent component, int key, int modifiers, Runnable action) {
         String name = "find-" + key + "-" + modifiers;
         component.getInputMap(JComponent.WHEN_FOCUSED).put(KeyStroke.getKeyStroke(key, modifiers), name);
-        component.getActionMap().put(name, new javax.swing.AbstractAction() {
+        component.getActionMap().put(name, new AbstractAction() {
             @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+            public void actionPerformed(ActionEvent e) {
                 action.run();
             }
         });

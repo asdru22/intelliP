@@ -9,6 +9,7 @@ import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
@@ -23,8 +24,11 @@ import java.awt.Dimension;
 import java.awt.GridLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
@@ -102,9 +106,9 @@ final class PalettePanel extends JPanel {
         add(swatches, BorderLayout.CENTER);
         // The number of columns follows the height: a taller or shorter window may need the column wider or narrower.
         // Only the height counts, so widening the column never feeds back into how wide it has to be.
-        addComponentListener(new java.awt.event.ComponentAdapter() {
+        addComponentListener(new ComponentAdapter() {
             @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
+            public void componentResized(ComponentEvent e) {
                 int columns = neededColumns();
                 if (columns != laidOutColumns) {
                     laidOutColumns = columns;
@@ -123,13 +127,13 @@ final class PalettePanel extends JPanel {
 
     /** The narrowest a dragged column gets: two buttons to a row; the swatches shrink to fit. */
     int minimumWidth() {
-        java.awt.Insets insets = getInsets();
+        Insets insets = getInsets();
         return 2 * buttons.getComponent(0).getPreferredSize().width + insets.left + insets.right;
     }
 
     /** The column's width until the user drags it: two buttons, and every full-size swatch fitting the height. */
     int neededWidth() {
-        java.awt.Insets insets = getInsets();
+        Insets insets = getInsets();
         int buttonWidth = 2 * buttons.getComponent(0).getPreferredSize().width;
         int swatchesWidth = neededColumns() * (Swatches.CELL + Swatches.GAP);
         return Math.max(buttonWidth, swatchesWidth) + insets.left + insets.right;
@@ -143,7 +147,7 @@ final class PalettePanel extends JPanel {
         if (getHeight() <= 0) {
             return Swatches.COLUMNS;
         }
-        java.awt.Insets insets = getInsets();
+        Insets insets = getInsets();
         int buttonRows = (buttons.getComponentCount() + 1) / 2;
         int height = getHeight() - insets.top - insets.bottom - ((BorderLayout) getLayout()).getVgap()
                 - buttonRows * buttons.getComponent(0).getPreferredSize().height;
@@ -160,7 +164,7 @@ final class PalettePanel extends JPanel {
     /** The buttons fill rows as wide as the column before wrapping to another. */
     @Override
     public void doLayout() {
-        java.awt.Insets insets = getInsets();
+        Insets insets = getInsets();
         int buttonWidth = Math.max(1, buttons.getComponent(0).getPreferredSize().width);
         int columns = Math.clamp((getWidth() - insets.left - insets.right) / buttonWidth, 2,
                 buttons.getComponentCount());
@@ -210,7 +214,7 @@ final class PalettePanel extends JPanel {
         save.addActionListener(_ -> listener.saveRequested());
         menu.add(save);
         if (!names.isEmpty()) {
-            javax.swing.JMenu delete = new javax.swing.JMenu("Delete");
+            JMenu delete = new JMenu("Delete");
             for (String name : names) {
                 JMenuItem item = new JMenuItem(name);
                 item.addActionListener(_ -> listener.deleted(name));

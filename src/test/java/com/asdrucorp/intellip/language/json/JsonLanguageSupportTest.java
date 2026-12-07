@@ -6,6 +6,7 @@ import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.language.TokenKind;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -361,8 +362,8 @@ class JsonLanguageSupportTest {
 
         assertThat(complete(support, COMPONENTS.formatted("\"item_model\": \"poo|\"")).items())
                 .extracting(CompletionItem::label, CompletionItem::detail).containsExactly(
-                        org.assertj.core.groups.Tuple.tuple("poopy:other", "items · resource pack"),
-                        org.assertj.core.groups.Tuple.tuple("poopy:wanted", "items · resource pack"));
+                        Tuple.tuple("poopy:other", "items · resource pack"),
+                        Tuple.tuple("poopy:wanted", "items · resource pack"));
     }
 
     @Test

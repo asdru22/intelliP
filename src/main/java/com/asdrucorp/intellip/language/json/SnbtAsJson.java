@@ -1,7 +1,9 @@
 package com.asdrucorp.intellip.language.json;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.regex.Pattern;
 
 /**
  * SNBT ({@code {pools:[{rolls:1}], type:'minecraft:chest'}}) rewritten so the tolerant {@link JsonDocument} parser reads
@@ -111,8 +113,8 @@ record SnbtAsJson(String text, int[] back) {
         return new SnbtAsJson(text.toString(), back);
     }
 
-    private static final java.util.regex.Pattern TYPED_NUMBER =
-            java.util.regex.Pattern.compile("[-+]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][-+]?\\d+)?[bBsSlLfFdD]");
+    private static final Pattern TYPED_NUMBER =
+            Pattern.compile("[-+]?(\\d+(\\.\\d*)?|\\.\\d+)([eE][-+]?\\d+)?[bBsSlLfFdD]");
 
     /** Characters of a bare SNBT word. */
     private static boolean isWordChar(char c) {
@@ -128,6 +130,6 @@ record SnbtAsJson(String text, int[] back) {
     }
 
     private static int[] ensure(int[] back, int size) {
-        return back.length >= size ? back : java.util.Arrays.copyOf(back, Math.max(size, back.length * 2));
+        return back.length >= size ? back : Arrays.copyOf(back, Math.max(size, back.length * 2));
     }
 }

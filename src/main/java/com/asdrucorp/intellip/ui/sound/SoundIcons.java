@@ -8,6 +8,8 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
@@ -79,8 +81,8 @@ final class SoundIcons {
             speaker.lineTo(2.5, 10);
             speaker.closePath();
             g.draw(speaker);
-            g.draw(new java.awt.geom.Arc2D.Double(7, 5, 5, 6, -50, 100, java.awt.geom.Arc2D.OPEN));
-            g.draw(new java.awt.geom.Arc2D.Double(6.5, 2.5, 8, 11, -50, 100, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Arc2D.Double(7, 5, 5, 6, -50, 100, Arc2D.OPEN));
+            g.draw(new Arc2D.Double(6.5, 2.5, 8, 11, -50, 100, Arc2D.OPEN));
         });
     }
 
@@ -105,8 +107,8 @@ final class SoundIcons {
     static Icon event() {
         return icon((g, c) -> {
             g.setColor(c == null || c.isEnabled() ? new Color(0x9876AA) : color(c));
-            g.fill(new java.awt.geom.Ellipse2D.Double(3, 10, 4.5, 3.5));
-            g.fill(new java.awt.geom.Ellipse2D.Double(9, 8.5, 4.5, 3.5));
+            g.fill(new Ellipse2D.Double(3, 10, 4.5, 3.5));
+            g.fill(new Ellipse2D.Double(9, 8.5, 4.5, 3.5));
             g.draw(new Line2D.Double(7, 11.5, 7, 3.5));
             g.draw(new Line2D.Double(13, 10, 13, 2.5));
             g.draw(new Line2D.Double(7, 3.5, 13, 2.5));

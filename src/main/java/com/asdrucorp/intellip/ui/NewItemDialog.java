@@ -20,7 +20,9 @@ import javax.swing.KeyStroke;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.GridBagConstraints;
@@ -128,7 +130,7 @@ public final class NewItemDialog extends JDialog implements NewItemView {
         content.add(footer, BorderLayout.SOUTH);
         setContentPane(content);
 
-        for (javax.swing.text.JTextComponent field : List.of(id, baseItem, translation, modifiers)) {
+        for (JTextComponent field : List.of(id, baseItem, translation, modifiers)) {
             field.getDocument().addDocumentListener(new DocumentListener() {
                 @Override
                 public void insertUpdate(DocumentEvent e) {
@@ -233,8 +235,8 @@ public final class NewItemDialog extends JDialog implements NewItemView {
     @Override
     public void setValidationMessage(String message) {
         validation.setText(message == null ? " " : message);
-        java.awt.Color red = UIManager.getColor("Actions.Red");
-        validation.setForeground(red == null ? java.awt.Color.RED : red);
+        Color red = UIManager.getColor("Actions.Red");
+        validation.setForeground(red == null ? Color.RED : red);
     }
 
     @Override

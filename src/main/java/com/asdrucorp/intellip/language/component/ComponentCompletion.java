@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -117,7 +118,7 @@ public final class ComponentCompletion {
                 yield compound && tagged != null ? new Position(dispatch, tagged) : null;
             }
             case CodecType.Union(List<CodecType> members) -> members.stream().map(member -> opened(member, key, compound))
-                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+                    .filter(Objects::nonNull).findFirst().orElse(null);
             default -> null;
         };
     }

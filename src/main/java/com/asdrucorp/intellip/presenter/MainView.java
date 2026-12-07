@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.presenter;
 import com.asdrucorp.intellip.settings.Keymap;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 
 /** The main IDE window: chrome around the editor (menus, project tree, editor tabs, status bar). */
@@ -102,7 +103,7 @@ public interface MainView {
     void setDocumentName(String name);
 
     /** The File → Recent Projects entries, most recent first. */
-    void setRecentProjects(java.util.List<Path> folders);
+    void setRecentProjects(List<Path> folders);
 
     /** The open project's name, or {@code null} for none. */
     void setProjectName(String name);

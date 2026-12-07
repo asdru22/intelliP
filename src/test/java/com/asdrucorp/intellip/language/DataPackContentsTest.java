@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.language;
 
+import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -22,16 +23,16 @@ class DataPackContentsTest {
 
     @Test
     void assetFoldersHoldIdsOfAnyExtension() {
-        DataPackContents assets = DataPackContents.of(java.util.List.of("demo/textures/item/wand.png",
+        DataPackContents assets = DataPackContents.of(List.of("demo/textures/item/wand.png",
                 "demo/textures/item/wand.png.mcmeta", "demo/models/item/wand.json", "minecraft/models/block/stone.json"));
 
-        org.assertj.core.api.Assertions.assertThat(assets.folders()).containsExactly("models", "textures");
-        org.assertj.core.api.Assertions.assertThat(assets.ids("textures")).containsExactly("demo:item/wand");
-        org.assertj.core.api.Assertions.assertThat(assets.file("textures", "demo:item/wand"))
+        Assertions.assertThat(assets.folders()).containsExactly("models", "textures");
+        Assertions.assertThat(assets.ids("textures")).containsExactly("demo:item/wand");
+        Assertions.assertThat(assets.file("textures", "demo:item/wand"))
                 .contains("demo/textures/item/wand.png");
-        org.assertj.core.api.Assertions.assertThat(assets.file("models", "block/stone"))
+        Assertions.assertThat(assets.file("models", "block/stone"))
                 .contains("minecraft/models/block/stone.json");
-        org.assertj.core.api.Assertions.assertThat(assets.file("models", "demo:item/missing")).isEmpty();
+        Assertions.assertThat(assets.file("models", "demo:item/missing")).isEmpty();
     }
 
     @Test

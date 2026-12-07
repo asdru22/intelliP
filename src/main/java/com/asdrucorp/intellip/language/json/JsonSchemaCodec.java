@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Reads and writes a {@link JsonSchema}, so it is learned once per Minecraft version and cached next to the version's
@@ -235,7 +236,7 @@ public final class JsonSchemaCodec {
         Map<String, Map<String, Shape>> tables = new HashMap<>();
         List<Shape> shared = new ArrayList<>();
         Map<String, TextureVariables.Model> models = new HashMap<>();
-        java.util.Set<String> sprites = new java.util.TreeSet<>();
+        Set<String> sprites = new TreeSet<>();
         reader.beginObject();
         while (reader.hasNext()) {
             String name = reader.nextName();

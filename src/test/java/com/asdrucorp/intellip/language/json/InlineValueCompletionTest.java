@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language.json;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.Diagnostic;
+import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
@@ -168,7 +169,7 @@ class InlineValueCompletionTest {
                 + "functions:[{function:'minecraft:set_name',name:{translate:'item.demo.wand'}}]}]}]}";
         var translation = project.linkAt(line, line.indexOf("item.demo.wand") + 1);
         assertThat(translation).isPresent();
-        assertThat(translation.get().root()).isEqualTo(com.asdrucorp.intellip.language.DocumentLink.Root.TRANSLATION);
+        assertThat(translation.get().root()).isEqualTo(DocumentLink.Root.TRANSLATION);
         assertThat(translation.get().path()).isEqualTo("item.demo.wand");
     }
 }

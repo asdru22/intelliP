@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.Typos;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -215,7 +217,7 @@ public sealed interface CodecType {
         StringBuilder message = new StringBuilder("Unknown value '").append(value).append("', expected ");
         message.append(allowed.size() == 1 ? "'" + allowed.getFirst() + "'"
                 : allowed.size() <= 8 ? "one of " + String.join(", ", allowed) : "one of " + allowed.size() + " names");
-        com.asdrucorp.intellip.language.Typos.closest(value, allowed)
+        Typos.closest(value, allowed)
                 .ifPresent(best -> message.append("; did you mean '").append(best).append("'?"));
         return message.toString();
     }

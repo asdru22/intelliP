@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.project;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.FileTime;
@@ -108,7 +109,7 @@ public final class WorldStructures {
             boolean outside;
             try {
                 outside = hasDotSegment(pack) || pack.startsWith("/") || Path.of(pack).isAbsolute();
-            } catch (java.nio.file.InvalidPathException e) {
+            } catch (InvalidPathException e) {
                 outside = true;
             }
             if (outside) {

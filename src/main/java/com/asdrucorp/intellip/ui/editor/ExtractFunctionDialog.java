@@ -16,6 +16,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -32,6 +33,8 @@ import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -193,7 +196,7 @@ final class ExtractFunctionDialog extends JDialog {
     static Optional<EditorView.Extraction> ask(Component parent, Point anchor, EditorView.Extraction proposal,
                                                Function<EditorView.Extraction, EditorView.ExtractionCheck> check,
                                                LanguageSupport language, Theme theme) {
-        Window owner = parent == null ? null : javax.swing.SwingUtilities.getWindowAncestor(parent);
+        Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
         ExtractFunctionDialog dialog = new ExtractFunctionDialog(owner, proposal, check, language, theme);
         if (anchor == null) {
             dialog.setLocationRelativeTo(parent);
@@ -205,9 +208,9 @@ final class ExtractFunctionDialog extends JDialog {
             dialog.setLocation(x, y);
         }
         dialog.name.selectAll();
-        dialog.addWindowListener(new java.awt.event.WindowAdapter() {
+        dialog.addWindowListener(new WindowAdapter() {
             @Override
-            public void windowOpened(java.awt.event.WindowEvent e) {
+            public void windowOpened(WindowEvent e) {
                 dialog.name.requestFocusInWindow();
             }
         });

@@ -4,6 +4,7 @@ import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -25,7 +26,7 @@ class StructureSceneTest {
 
     /** {@code blocks} as x, y, z, state index; palette stone, fence post. */
     private static StructureTemplate structure(int sx, int sy, int sz, int... blocks) {
-        List<StructureTemplate.Block> list = new java.util.ArrayList<>();
+        List<StructureTemplate.Block> list = new ArrayList<>();
         for (int i = 0; i < blocks.length; i += 4) {
             list.add(new StructureTemplate.Block(blocks[i], blocks[i + 1], blocks[i + 2], blocks[i + 3], null));
         }

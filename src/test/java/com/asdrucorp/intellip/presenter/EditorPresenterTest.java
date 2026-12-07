@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.presenter;
 
+import com.asdrucorp.intellip.git.LineChange;
+import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
@@ -19,6 +21,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,14 +36,14 @@ class EditorPresenterTest {
         String text;
         LanguageSupport languageSupport;
         List<Diagnostic> diagnostics = List.of();
-        List<com.asdrucorp.intellip.git.LineChange> lineChanges = List.of();
+        List<LineChange> lineChanges = List.of();
         int caret;
         Hint hint;
         boolean wordWrap;
-        List<com.asdrucorp.intellip.language.Breadcrumb> breadcrumbs = List.of();
+        List<Breadcrumb> breadcrumbs = List.of();
 
         @Override
-        public void showBreadcrumbs(List<com.asdrucorp.intellip.language.Breadcrumb> path) {
+        public void showBreadcrumbs(List<Breadcrumb> path) {
             breadcrumbs = path;
         }
 
@@ -70,7 +74,7 @@ class EditorPresenterTest {
         }
 
         @Override
-        public void showLineChanges(List<com.asdrucorp.intellip.git.LineChange> changes) {
+        public void showLineChanges(List<LineChange> changes) {
             this.lineChanges = changes;
         }
 
@@ -105,13 +109,13 @@ class EditorPresenterTest {
         }
 
         /** What the extraction dialog answers for the proposal it shows; null cancels. */
-        java.util.function.UnaryOperator<Extraction> extractionAnswer = proposal -> null;
+        UnaryOperator<Extraction> extractionAnswer = proposal -> null;
         Extraction proposedExtraction;
         ExtractionCheck extractionCheck;
 
         @Override
         public Optional<Extraction> askExtraction(Extraction proposal,
-                                                  java.util.function.Function<Extraction, ExtractionCheck> check) {
+                                                  Function<Extraction, ExtractionCheck> check) {
             proposedExtraction = proposal;
             Extraction answer = extractionAnswer.apply(proposal);
             if (answer != null) {
@@ -300,11 +304,11 @@ class EditorPresenterTest {
 
         presenter.setBaseText(file, "say one\nsay 2\n");
         assertThat(editor().lineChanges).containsExactly(
-                new com.asdrucorp.intellip.git.LineChange(1, 1, com.asdrucorp.intellip.git.LineChange.Kind.MODIFIED));
+                new LineChange(1, 1, LineChange.Kind.MODIFIED));
 
         editor().type("say one\nsay 2\nsay three\n");
         assertThat(editor().lineChanges).containsExactly(
-                new com.asdrucorp.intellip.git.LineChange(2, 1, com.asdrucorp.intellip.git.LineChange.Kind.ADDED));
+                new LineChange(2, 1, LineChange.Kind.ADDED));
 
         presenter.setBaseText(file, null);
         assertThat(editor().lineChanges).isEmpty();
@@ -824,7 +828,7 @@ class EditorPresenterTest {
 
         editor().listener.onCaretMoved(3, 8);
 
-        assertThat(editor().breadcrumbs).extracting(com.asdrucorp.intellip.language.Breadcrumb::label)
+        assertThat(editor().breadcrumbs).extracting(Breadcrumb::label)
                 .containsExactly("pools[0]", "rolls");
 
         editor().listener.onCaretMoved(1, 1);

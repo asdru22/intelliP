@@ -1,6 +1,10 @@
 package com.asdrucorp.intellip.language;
 
+import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
 import com.asdrucorp.intellip.language.argument.EntityArgument;
+import com.asdrucorp.intellip.language.json.JsonLanguageSupport;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.mojang.brigadier.StringReader;
 import org.junit.jupiter.api.Test;
 
@@ -217,12 +221,12 @@ class McFunctionLanguageSupportTest {
 
     @Test
     void unknownParsersFallBackInsteadOfFailing() {
-        com.google.gson.JsonObject tree = com.google.gson.JsonParser.parseString("""
+        JsonObject tree = JsonParser.parseString("""
                 {"type":"root","children":{"future":{"type":"literal","children":{
                   "x":{"type":"argument","parser":"minecraft:brand_new_parser","executable":true}}}}}
                 """).getAsJsonObject();
         CommandGrammar grammar = new CommandTreeLoader(
-                new com.asdrucorp.intellip.language.argument.ArgumentTypeFactory(RegistryData.EMPTY)).load(tree, "test");
+                new ArgumentTypeFactory(RegistryData.EMPTY)).load(tree, "test");
         assertThat(grammar.unknownParsers()).containsExactly("minecraft:brand_new_parser");
         assertThat(new McFunctionLanguageSupport(grammar).diagnose("future {a:[1,2]}")).isEmpty();
     }
@@ -235,9 +239,9 @@ class McFunctionLanguageSupportTest {
                 .isInstanceOf(McFunctionLanguageSupport.class)
                 .satisfies(own -> assertThat(own.forFile(null).description()).isEqualTo(support.description()));
         assertThat(support.forFile("C:\\p\\data\\demo\\loot_table\\a.json"))
-                .isInstanceOf(com.asdrucorp.intellip.language.json.JsonLanguageSupport.class);
+                .isInstanceOf(JsonLanguageSupport.class);
         assertThat(support.forFile("/p/pack.mcmeta"))
-                .isInstanceOf(com.asdrucorp.intellip.language.json.JsonLanguageSupport.class);
+                .isInstanceOf(JsonLanguageSupport.class);
         assertThat(support.forFile("/p/README.md")).isInstanceOf(PlainTextLanguageSupport.class);
         assertThat(support.forFile("/p/README.md").diagnose("say hi\nnot a command")).isEmpty();
         // Every language goes back to the same version.

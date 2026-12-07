@@ -36,8 +36,10 @@ import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
@@ -222,7 +224,7 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
                     return;
                 }
                 int row = tree.getClosestRowForLocation(e.getX(), e.getY());
-                java.awt.Rectangle bounds = row < 0 ? null : tree.getRowBounds(row);
+                Rectangle bounds = row < 0 ? null : tree.getRowBounds(row);
                 if (bounds == null || e.getY() < bounds.y || e.getY() >= bounds.y + bounds.height) {
                     return;
                 }
@@ -427,7 +429,7 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
             VanillaFiles.Entry entry = (VanillaFiles.Entry) value;
             int slash = entry.path().lastIndexOf('/');
             String folder = slash < 0 ? "" : entry.path().substring(0, slash);
-            java.awt.Color dim = UIManager.getColor(selected ? "List.selectionForeground" : "Label.disabledForeground");
+            Color dim = UIManager.getColor(selected ? "List.selectionForeground" : "Label.disabledForeground");
             String hex = dim == null ? "#808080" : String.format("#%06x", dim.getRGB() & 0xFFFFFF);
             setText("<html>" + escape(entry.name()) + "&nbsp;&nbsp;<span style='color:" + hex + "'>" + escape(folder)
                     + "</span></html>");

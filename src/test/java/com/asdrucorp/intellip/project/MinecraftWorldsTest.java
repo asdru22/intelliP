@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.project;
 
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -23,8 +24,8 @@ class MinecraftWorldsTest {
 
         assertThat(new MinecraftWorlds(gameDir).list())
                 .extracting(MinecraftWorld::name, MinecraftWorld::directory)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("Newer", newer),
-                        org.assertj.core.groups.Tuple.tuple("Older", older));
+                .containsExactly(Tuple.tuple("Newer", newer),
+                        Tuple.tuple("Older", older));
     }
 
     @Test

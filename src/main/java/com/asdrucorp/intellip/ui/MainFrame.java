@@ -54,6 +54,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenu;
 import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JProgressBar;
 import javax.swing.JRadioButtonMenuItem;
@@ -547,14 +548,14 @@ public final class MainFrame extends JFrame implements MainView {
 
     @Override
     public void showWarning(String title, String message) {
-        javax.swing.JOptionPane.showMessageDialog(this, message, title, javax.swing.JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.WARNING_MESSAGE);
     }
 
     @Override
     public boolean confirm(String title, String message, String confirmLabel) {
         Object[] options = {confirmLabel, "Cancel"};
-        return javax.swing.JOptionPane.showOptionDialog(this, message, title, javax.swing.JOptionPane.YES_NO_OPTION,
-                javax.swing.JOptionPane.QUESTION_MESSAGE, null, options, options[0]) == 0;
+        return JOptionPane.showOptionDialog(this, message, title, JOptionPane.YES_NO_OPTION,
+                JOptionPane.QUESTION_MESSAGE, null, options, options[0]) == 0;
     }
 
     @Override

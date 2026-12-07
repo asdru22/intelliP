@@ -8,10 +8,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -132,9 +134,9 @@ public final class VanillaFiles {
     }
 
     /** The version's client jar (its {@code assets/}: block models and textures), when it is cached. */
-    public java.util.Optional<Path> clientJar() {
+    public Optional<Path> clientJar() {
         Path jar = versionDir == null ? null : versionDir.resolve(VanillaDataPack.CLIENT_JAR);
-        return jar != null && Files.isRegularFile(jar) ? java.util.Optional.of(jar) : java.util.Optional.empty();
+        return jar != null && Files.isRegularFile(jar) ? Optional.of(jar) : Optional.empty();
     }
 
     /** Whether {@code path} is one of the files. */
@@ -193,7 +195,7 @@ public final class VanillaFiles {
             }
         }
         Map<String, List<Entry>> children = new HashMap<>();
-        Set<String> all = new java.util.HashSet<>(folders.keySet());
+        Set<String> all = new HashSet<>(folders.keySet());
         all.addAll(files.keySet());
         for (String folder : all) {
             List<Entry> entries = new ArrayList<>();

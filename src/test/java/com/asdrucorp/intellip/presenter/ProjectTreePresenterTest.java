@@ -1,9 +1,12 @@
 package com.asdrucorp.intellip.presenter;
 
+import com.asdrucorp.intellip.git.GitChange;
+import com.asdrucorp.intellip.git.GitStatus;
 import com.asdrucorp.intellip.project.FileEntry;
 import com.asdrucorp.intellip.project.FileManager;
 import com.asdrucorp.intellip.project.FileWatcher;
 import com.asdrucorp.intellip.project.ProjectFiles;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -122,13 +125,13 @@ class ProjectTreePresenterTest {
         }
 
         @Override
-        public void setDataFolders(java.util.Set<String> folders) {
+        public void setDataFolders(Set<String> folders) {
         }
 
-        Map<Path, com.asdrucorp.intellip.git.GitChange.Kind> statuses = Map.of();
+        Map<Path, GitChange.Kind> statuses = Map.of();
 
         @Override
-        public void setFileStatuses(Map<Path, com.asdrucorp.intellip.git.GitChange.Kind> statuses) {
+        public void setFileStatuses(Map<Path, GitChange.Kind> statuses) {
             this.statuses = statuses;
         }
 
@@ -248,21 +251,21 @@ class ProjectTreePresenterTest {
     @Test
     void colorsChangedFilesAndTheFoldersAboveThem() {
         presenter.open(root);
-        presenter.setGitStatus(new com.asdrucorp.intellip.git.GitStatus("main", "abc", null, 0, 0, List.of(
-                new com.asdrucorp.intellip.git.GitChange("datapack/data/ns/function/load.mcfunction",
-                        com.asdrucorp.intellip.git.GitChange.Kind.MODIFIED),
-                new com.asdrucorp.intellip.git.GitChange("datapack/data/ns/gone.json",
-                        com.asdrucorp.intellip.git.GitChange.Kind.DELETED),
-                new com.asdrucorp.intellip.git.GitChange("README.md",
-                        com.asdrucorp.intellip.git.GitChange.Kind.UNTRACKED)), false));
+        presenter.setGitStatus(new GitStatus("main", "abc", null, 0, 0, List.of(
+                new GitChange("datapack/data/ns/function/load.mcfunction",
+                        GitChange.Kind.MODIFIED),
+                new GitChange("datapack/data/ns/gone.json",
+                        GitChange.Kind.DELETED),
+                new GitChange("README.md",
+                        GitChange.Kind.UNTRACKED)), false));
 
         assertThat(view.statuses).containsOnly(
-                Map.entry(root.resolve("datapack/data/ns/function/load.mcfunction"), com.asdrucorp.intellip.git.GitChange.Kind.MODIFIED),
-                Map.entry(root.resolve("datapack/data/ns/function"), com.asdrucorp.intellip.git.GitChange.Kind.MODIFIED),
-                Map.entry(root.resolve("datapack/data/ns"), com.asdrucorp.intellip.git.GitChange.Kind.MODIFIED),
-                Map.entry(root.resolve("datapack/data"), com.asdrucorp.intellip.git.GitChange.Kind.MODIFIED),
-                Map.entry(root.resolve("datapack"), com.asdrucorp.intellip.git.GitChange.Kind.MODIFIED),
-                Map.entry(root.resolve("README.md"), com.asdrucorp.intellip.git.GitChange.Kind.UNTRACKED));
+                Map.entry(root.resolve("datapack/data/ns/function/load.mcfunction"), GitChange.Kind.MODIFIED),
+                Map.entry(root.resolve("datapack/data/ns/function"), GitChange.Kind.MODIFIED),
+                Map.entry(root.resolve("datapack/data/ns"), GitChange.Kind.MODIFIED),
+                Map.entry(root.resolve("datapack/data"), GitChange.Kind.MODIFIED),
+                Map.entry(root.resolve("datapack"), GitChange.Kind.MODIFIED),
+                Map.entry(root.resolve("README.md"), GitChange.Kind.UNTRACKED));
 
         presenter.setGitStatus(null);
         assertThat(view.statuses).isEmpty();
@@ -509,8 +512,8 @@ class ProjectTreePresenterTest {
         presenter.open(root);
 
         assertThat(view.sections).extracting(ProjectTreeView.Section::label, ProjectTreeView.Section::description)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("datapack", "Data pack"),
-                        org.assertj.core.groups.Tuple.tuple("resourcepack", "Resource pack"));
+                .containsExactly(Tuple.tuple("datapack", "Data pack"),
+                        Tuple.tuple("resourcepack", "Resource pack"));
         assertThat(view.shownSection).isEqualTo(root.resolve("datapack"));
         assertThat(view.names(root.resolve("datapack"))).containsExactly("data", "pack.mcmeta");
         assertThat(view.names(root.resolve("resourcepack"))).containsExactly("assets", "pack.mcmeta");

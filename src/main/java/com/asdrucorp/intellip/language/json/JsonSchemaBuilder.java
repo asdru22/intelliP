@@ -9,6 +9,7 @@ import com.google.gson.JsonPrimitive;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
@@ -21,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -419,7 +421,7 @@ public final class JsonSchemaBuilder {
      * the defaults, these never make a position strict.
      */
     private void addEveryComponent(RegistryData registries) {
-        Set<String> names = new java.util.TreeSet<>(registries.entries("minecraft:data_component_type"));
+        Set<String> names = new TreeSet<>(registries.entries("minecraft:data_component_type"));
         componentCodecs.keySet().forEach(name -> names.add(name.contains(":") ? name : "minecraft:" + name));
         if (names.isEmpty()) {
             return;
@@ -666,8 +668,8 @@ public final class JsonSchemaBuilder {
                 parts[parts.length - 1] = parts[parts.length - 1].substring(0, dot);
                 // the folder keeps at least two parts (textures/particle): one part is a plain asset folder
                 for (int split = 3; split < parts.length; split++) {
-                    String folder = String.join("/", java.util.Arrays.copyOfRange(parts, 1, split));
-                    String rest = String.join("/", java.util.Arrays.copyOfRange(parts, split, parts.length));
+                    String folder = String.join("/", Arrays.copyOfRange(parts, 1, split));
+                    String rest = String.join("/", Arrays.copyOfRange(parts, split, parts.length));
                     folders.computeIfAbsent(parts[0] + ":" + rest, k -> new LinkedHashSet<>()).add(folder);
                 }
             }
@@ -744,7 +746,7 @@ public final class JsonSchemaBuilder {
             while (n < x.length && n < y.length && x[n].equals(y[n])) {
                 n++;
             }
-            return String.join("/", java.util.Arrays.copyOf(x, n));
+            return String.join("/", Arrays.copyOf(x, n));
         }
 
         /** {@code textures/entity/equipment/humanoid} with enclosing keys [texture, humanoid, layers] → {@code …/{1}}. */

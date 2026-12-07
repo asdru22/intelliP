@@ -5,12 +5,15 @@ import com.asdrucorp.intellip.language.RegistryData;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 
 /**
@@ -50,7 +53,7 @@ public final class TextureVariables {
     /** @param sprites the sprites atlases make that are no file ({@link #sprites()}) */
     public TextureVariables(Map<String, Model> models, Set<String> sprites) {
         this.models = Map.copyOf(models);
-        this.sprites = java.util.Collections.unmodifiableSet(new java.util.TreeSet<>(sprites));
+        this.sprites = Collections.unmodifiableSet(new TreeSet<>(sprites));
     }
 
     /**
@@ -69,11 +72,11 @@ public final class TextureVariables {
     public Set<String> names() {
         Set<String> all = names;
         if (all == null) {
-            all = new java.util.TreeSet<>();
+            all = new TreeSet<>();
             for (Model model : models.values()) {
                 all.addAll(model.variables());
             }
-            names = all = java.util.Collections.unmodifiableSet(all);
+            names = all = Collections.unmodifiableSet(all);
         }
         return all;
     }
@@ -198,7 +201,7 @@ public final class TextureVariables {
     static final class Collector {
 
         private final Map<String, Model> models = new HashMap<>();
-        private final Set<String> sprites = new java.util.TreeSet<>();
+        private final Set<String> sprites = new TreeSet<>();
 
         void add(String assetPath, JsonElement json) {
             String id = idOfAssetPath(assetPath);
@@ -213,22 +216,22 @@ public final class TextureVariables {
         }
 
         /** The {@code paletted_permutations} sources of an atlas: texture × permutation, joined by the separator. */
-        private void atlas(com.google.gson.JsonObject atlas) {
-            if (!(atlas.get("sources") instanceof com.google.gson.JsonArray sources)) {
+        private void atlas(JsonObject atlas) {
+            if (!(atlas.get("sources") instanceof JsonArray sources)) {
                 return;
             }
             for (JsonElement element : sources) {
-                if (!(element instanceof com.google.gson.JsonObject source)
-                        || !(source.get("type") instanceof com.google.gson.JsonPrimitive type)
+                if (!(element instanceof JsonObject source)
+                        || !(source.get("type") instanceof JsonPrimitive type)
                         || !RegistryData.normalize(type.getAsString()).equals("minecraft:paletted_permutations")
-                        || !(source.get("textures") instanceof com.google.gson.JsonArray textures)
-                        || !(source.get("permutations") instanceof com.google.gson.JsonObject permutations)) {
+                        || !(source.get("textures") instanceof JsonArray textures)
+                        || !(source.get("permutations") instanceof JsonObject permutations)) {
                     continue;
                 }
-                String separator = source.get("separator") instanceof com.google.gson.JsonPrimitive written
+                String separator = source.get("separator") instanceof JsonPrimitive written
                         ? written.getAsString() : "_";
                 for (JsonElement texture : textures) {
-                    if (texture instanceof com.google.gson.JsonPrimitive name && name.isString()) {
+                    if (texture instanceof JsonPrimitive name && name.isString()) {
                         for (String permutation : permutations.keySet()) {
                             sprites.add(RegistryData.normalize(name.getAsString()) + separator + permutation);
                         }

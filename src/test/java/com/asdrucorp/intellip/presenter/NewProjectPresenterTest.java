@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -45,7 +46,7 @@ class NewProjectPresenterTest {
         boolean closed;
 
         /** Simulates the user editing the dialog. */
-        void edit(java.util.function.UnaryOperator<NewProjectForm> change) {
+        void edit(UnaryOperator<NewProjectForm> change) {
             form = change.apply(form);
             listener.onFormChanged(form);
         }

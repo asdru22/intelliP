@@ -14,6 +14,7 @@ import javax.swing.Popup;
 import javax.swing.PopupFactory;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.border.Border;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.event.TreeExpansionEvent;
@@ -276,7 +277,7 @@ final class InlineNameEditor {
         return false;
     }
 
-    private javax.swing.border.Border border() {
+    private Border border() {
         Color line = problem == null ? color("Component.focusedBorderColor", Color.BLUE) : errorColor();
         return BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(line),
                 BorderFactory.createEmptyBorder(0, 2, 0, 2));

@@ -34,6 +34,7 @@ import com.asdrucorp.intellip.language.json.SchemaHistory;
 import com.asdrucorp.intellip.language.json.Shape;
 import com.asdrucorp.intellip.language.nbt.NbtSchemas;
 import com.asdrucorp.intellip.language.nbt.NbtType;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.StringReader;
@@ -655,7 +656,7 @@ class CoverageAuditTest {
         static final int TEXT_SAMPLES = 600;
 
         /** Every object of vanilla JSON naming text content ({@code translate}, {@code text}): a text component. */
-        void collectTexts(com.google.gson.JsonElement element) {
+        void collectTexts(JsonElement element) {
             if (element.isJsonArray()) {
                 element.getAsJsonArray().forEach(this::collectTexts);
             } else if (element.isJsonObject()) {
@@ -723,7 +724,7 @@ class CoverageAuditTest {
                 JsonObject components = report.has("components") ? report.getAsJsonObject("components") : report;
                 StringBuilder line = new StringBuilder("give @s " + item + "[");
                 boolean first = true;
-                for (Map.Entry<String, com.google.gson.JsonElement> component : components.entrySet()) {
+                for (Map.Entry<String, JsonElement> component : components.entrySet()) {
                     if (!first) {
                         line.append(',');
                     }
@@ -777,13 +778,13 @@ class CoverageAuditTest {
             }
             Score names = score("7. Block state names and values rebuilt by completion");
             names.note = "each block's default state (blocks.json) written as `setblock ~ ~ ~ <block>[name=value,…]`";
-            for (Map.Entry<String, com.google.gson.JsonElement> block : json(report).entrySet()) {
+            for (Map.Entry<String, JsonElement> block : json(report).entrySet()) {
                 JsonObject described = block.getValue().getAsJsonObject();
                 if (!described.has("properties")) {
                     continue;
                 }
                 JsonObject state = null;
-                for (com.google.gson.JsonElement candidate : described.getAsJsonArray("states")) {
+                for (JsonElement candidate : described.getAsJsonArray("states")) {
                     if (candidate.getAsJsonObject().has("default")
                             && candidate.getAsJsonObject().get("default").getAsBoolean()) {
                         state = candidate.getAsJsonObject().getAsJsonObject("properties");
@@ -794,7 +795,7 @@ class CoverageAuditTest {
                 }
                 StringBuilder line = new StringBuilder("setblock ~ ~ ~ " + block.getKey() + "[");
                 boolean first = true;
-                for (Map.Entry<String, com.google.gson.JsonElement> property : state.entrySet()) {
+                for (Map.Entry<String, JsonElement> property : state.entrySet()) {
                     if (!first) {
                         line.append(',');
                     }

@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -75,7 +76,7 @@ class VanillaFilesTest {
 
     @Test
     void foldersComeBeforeFiles() {
-        VanillaFiles files = VanillaFiles.of(versionDir, "x", java.util.List.of("data/a/z.json", "data/a/b/c.json"));
+        VanillaFiles files = VanillaFiles.of(versionDir, "x", List.of("data/a/z.json", "data/a/b/c.json"));
         assertThat(files.children("data/a")).extracting(VanillaFiles.Entry::name).containsExactly("b", "z.json");
     }
 

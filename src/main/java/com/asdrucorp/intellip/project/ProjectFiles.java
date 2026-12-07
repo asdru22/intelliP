@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -66,7 +67,7 @@ public final class ProjectFiles {
                 continue;
             }
             boolean resource = Files.isDirectory(folder.resolve("assets")) || !Files.isDirectory(folder.resolve("data"))
-                    && child.name().toLowerCase(java.util.Locale.ROOT).contains("resource");
+                    && child.name().toLowerCase(Locale.ROOT).contains("resource");
             packs.add(new PackFolder(folder, resource ? PackFolder.Kind.RESOURCE : PackFolder.Kind.DATA));
         }
         packs.sort(Comparator.comparing(PackFolder::kind).thenComparing(PackFolder::name, ProjectFiles::compareNatural));

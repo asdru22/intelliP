@@ -27,6 +27,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -89,7 +90,7 @@ class VanillaJsonAuditTest {
         }
     }
 
-    private static void walk(JsonSchema schema, java.util.function.Consumer<Shape> visitor) {
+    private static void walk(JsonSchema schema, Consumer<Shape> visitor) {
         Set<Shape> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         Deque<Shape> pending = new ArrayDeque<>(schema.roots().values());
         schema.tables().values().forEach(types -> pending.addAll(types.values()));

@@ -4,6 +4,7 @@ import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
 import com.asdrucorp.intellip.language.component.ComponentCompletion;
 import com.asdrucorp.intellip.language.component.ComponentFixtures;
 import com.asdrucorp.intellip.language.nbt.NbtCompletion;
+import com.asdrucorp.intellip.language.symbol.SymbolUse;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -211,7 +212,7 @@ class TextComponentArgumentTest {
     void scoreObjectivesAndStoragesAreSymbols() {
         String line = "tellraw @a [{\"score\":{\"name\":\"@s\",\"objective\":\"kills\"}},"
                 + "{\"nbt\":\"a\",\"storage\":\"my_pack:data\"}]";
-        List<com.asdrucorp.intellip.language.symbol.SymbolUse> uses = support.symbols(line);
+        List<SymbolUse> uses = support.symbols(line);
         assertThat(uses).extracting(use -> use.key().describe())
                 .contains("objective 'kills'", "storage 'my_pack:data'");
         assertThat(uses).allSatisfy(use -> assertThat(line.substring(use.start(), use.end())).doesNotContain("\""));

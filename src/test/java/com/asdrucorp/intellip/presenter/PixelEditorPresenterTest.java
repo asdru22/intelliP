@@ -13,6 +13,7 @@ import com.asdrucorp.intellip.presenter.PixelEditorView.SheetState;
 import com.asdrucorp.intellip.presenter.PixelEditorView.SliceRow;
 import com.asdrucorp.intellip.presenter.PixelEditorView.Tool;
 import com.asdrucorp.intellip.presenter.PixelEditorView.ToolState;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -465,12 +467,12 @@ class PixelEditorPresenterTest {
         Pixels blue = new Pixels(4, 4);
         blue.fill(BLUE);
         Files.write(png, codec.encode(blue));
-        Files.setLastModifiedTime(png, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 5000));
+        Files.setLastModifiedTime(png, FileTime.fromMillis(System.currentTimeMillis() + 5000));
         assertThat(presenter.reloadIfChanged(png)).isTrue();
         assertThat(view.image.get(0, 0)).isEqualTo(BLUE);
 
         view.click(0, 0);
-        Files.setLastModifiedTime(png, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 9000));
+        Files.setLastModifiedTime(png, FileTime.fromMillis(System.currentTimeMillis() + 9000));
         assertThat(presenter.reloadIfChanged(png)).isFalse();
     }
 
@@ -536,7 +538,7 @@ class PixelEditorPresenterTest {
         assertThat(view.sheet.shown()).isTrue();
         view.drag(2, 2, 5, 5);
         assertThat(view.sheet.slices()).extracting(SliceRow::x, SliceRow::y, SliceRow::width, SliceRow::height,
-                SliceRow::name).containsExactly(org.assertj.core.groups.Tuple.tuple(0, 0, 16, 16, "items_1"));
+                SliceRow::name).containsExactly(Tuple.tuple(0, 0, 16, 16, "items_1"));
         assertThat(view.sheet.selected()).isZero();
         assertThat(presenter.modified()).isTrue();
 
@@ -560,7 +562,7 @@ class PixelEditorPresenterTest {
         // A slice over several cells is fine when one of them has pixels.
         view.drag(40, 2, 20, 5);
         assertThat(view.sheet.slices()).extracting(SliceRow::x, SliceRow::width).containsExactly(
-                org.assertj.core.groups.Tuple.tuple(16, 32));
+                Tuple.tuple(16, 32));
     }
 
     @Test

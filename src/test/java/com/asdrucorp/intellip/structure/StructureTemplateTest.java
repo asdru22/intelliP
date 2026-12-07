@@ -4,6 +4,8 @@ import static java.util.Objects.requireNonNull;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -12,15 +14,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 class StructureTemplateTest {
 
     private static NbtTag.ListTag ints(int... values) {
-        return NbtTag.ListTag.of(java.util.Arrays.stream(values).mapToObj(NbtTag.IntTag::new).toList());
+        return NbtTag.ListTag.of(Arrays.stream(values).mapToObj(NbtTag.IntTag::new).toList());
     }
 
     private static NbtTag.ListTag doubles(double... values) {
-        return NbtTag.ListTag.of(java.util.Arrays.stream(values).mapToObj(NbtTag.DoubleTag::new).toList());
+        return NbtTag.ListTag.of(Arrays.stream(values).mapToObj(NbtTag.DoubleTag::new).toList());
     }
 
     private static NbtTag.CompoundTag compound(Object... keysAndValues) {
-        Map<String, NbtTag> entries = new java.util.LinkedHashMap<>();
+        Map<String, NbtTag> entries = new LinkedHashMap<>();
         for (int i = 0; i < keysAndValues.length; i += 2) {
             entries.put((String) keysAndValues[i], (NbtTag) keysAndValues[i + 1]);
         }

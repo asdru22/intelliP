@@ -1,8 +1,11 @@
 package com.asdrucorp.intellip.presenter;
 
+import com.asdrucorp.intellip.language.CompletionResult;
+import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.OutlineNode;
 import com.asdrucorp.intellip.language.FallbackGrammar;
+import com.asdrucorp.intellip.language.SemanticToken;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -122,17 +125,17 @@ class OutlinePresenterTest {
         presenter.documentOpened(Path.of("tick.mcfunction"), "say hi");
         language = Optional.of(new LanguageSupport() {
             @Override
-            public List<com.asdrucorp.intellip.language.SemanticToken> highlightLine(String line) {
+            public List<SemanticToken> highlightLine(String line) {
                 return List.of();
             }
 
             @Override
-            public List<com.asdrucorp.intellip.language.Diagnostic> diagnose(String text) {
+            public List<Diagnostic> diagnose(String text) {
                 return List.of();
             }
 
             @Override
-            public com.asdrucorp.intellip.language.CompletionResult complete(String text, int caret) {
+            public CompletionResult complete(String text, int caret) {
                 return null;
             }
 

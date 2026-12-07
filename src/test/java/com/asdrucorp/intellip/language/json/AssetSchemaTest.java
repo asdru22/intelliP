@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.Diagnostic;
@@ -10,8 +11,11 @@ import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -154,21 +158,21 @@ class AssetSchemaTest {
 
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         VANILLA.forEach((path, json) -> builder.addAsset(path, JsonParser.parseString(json)));
-        java.io.StringWriter out = new java.io.StringWriter();
+        StringWriter out = new StringWriter();
         JsonSchemaCodec.write(builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, VANILLA_FILES), out);
-        JsonSchema read = JsonSchemaCodec.read(new java.io.StringReader(out.toString())).orElseThrow();
+        JsonSchema read = JsonSchemaCodec.read(new StringReader(out.toString())).orElseThrow();
         assertThat(read.textureVariables().inherited("block/cube_all"))
                 .containsExactly("down", "all", "north", "particle");
     }
 
     @Test
     void blockstateVariantKeysAreStateStringsOfTheFilesBlock() {
-        com.asdrucorp.intellip.language.BlockStates blocks = new com.asdrucorp.intellip.language.BlockStates(Map.of(
+        BlockStates blocks = new BlockStates(Map.of(
                 "demo:lamp", Map.of("lit", List.of("true", "false"), "facing", List.of("north", "south"),
                         "waterlogged", List.of("true", "false")),
-                "demo:big", Map.of("a", java.util.stream.IntStream.range(0, 16).mapToObj(String::valueOf).toList(),
-                        "b", java.util.stream.IntStream.range(0, 16).mapToObj(String::valueOf).toList(),
-                        "c", java.util.stream.IntStream.range(0, 16).mapToObj(String::valueOf).toList())));
+                "demo:big", Map.of("a", IntStream.range(0, 16).mapToObj(String::valueOf).toList(),
+                        "b", IntStream.range(0, 16).mapToObj(String::valueOf).toList(),
+                        "c", IntStream.range(0, 16).mapToObj(String::valueOf).toList())));
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, VANILLA_FILES);
         McFunctionLanguageSupport languages = new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,

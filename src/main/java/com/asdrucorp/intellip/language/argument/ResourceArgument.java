@@ -1,11 +1,21 @@
 package com.asdrucorp.intellip.language.argument;
 
 import com.asdrucorp.intellip.language.BlockStates;
+import com.asdrucorp.intellip.language.CompletionItem;
+import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.ParseSource;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.TokenKind;
 import com.asdrucorp.intellip.language.TokenSink;
+import com.asdrucorp.intellip.language.component.ComponentChecker;
+import com.asdrucorp.intellip.language.json.CodecType;
+import com.asdrucorp.intellip.language.json.JsonSchema;
+import com.asdrucorp.intellip.language.nbt.NbtChecker;
+import com.asdrucorp.intellip.language.nbt.NbtCompletion;
+import com.asdrucorp.intellip.language.nbt.NbtType;
+import com.asdrucorp.intellip.language.snbt.SnbtDocument;
+import com.mojang.brigadier.LiteralMessage;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -19,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 /**
  * A namespaced id ({@code minecraft:stone}, {@code #minecraft:logs}, {@code my_pack:tick}), optionally
@@ -50,11 +61,11 @@ public final class ResourceArgument extends TextArgument {
     /** The {@code [components]} of an item; null for everything else and when the game's components are unknown. */
     private final ItemComponents items;
     /** What a block's {@code {nbt}} (its block entity) is checked against and completed from; null for none. */
-    private com.asdrucorp.intellip.language.nbt.NbtChecker nbt;
+    private NbtChecker nbt;
     /** The parser id ({@code minecraft:loot_modifier}) whose own codec may take inline forms the kind's files do not. */
     private String parser;
     /** The entries of a registry, for ids inside text components ({@code show_item}'s {@code id}). */
-    private java.util.function.Function<String, List<String>> registries = kind -> List.of();
+    private Function<String, List<String>> registries = kind -> List.of();
 
     private ResourceArgument(boolean allowTag, boolean allowWildcard, boolean allowStates, boolean allowNbt,
                              Collection<String> candidates, String resourceKind, boolean inline, Set<String> words,
@@ -147,7 +158,7 @@ public final class ResourceArgument extends TextArgument {
      */
     public static ResourceArgument withData(boolean allowTag, boolean allowWildcard, boolean allowStates,
                                             boolean allowNbt, Collection<String> candidates, String resourceKind,
-                                            BlockStates blocks, com.asdrucorp.intellip.language.nbt.NbtChecker nbt) {
+                                            BlockStates blocks, NbtChecker nbt) {
         ResourceArgument argument = withData(allowTag, allowWildcard, allowStates, allowNbt, candidates, resourceKind,
                 blocks);
         argument.nbt = nbt == null || nbt.schemas().isEmpty() ? null : nbt;
@@ -163,14 +174,14 @@ public final class ResourceArgument extends TextArgument {
      * @param predicate  whether this is an {@code item_predicate}
      */
     public static ResourceArgument item(boolean predicate, Collection<String> candidates, String resourceKind,
-                                        Collection<String> components, java.util.Map<String, com.asdrucorp.intellip.language.json.CodecType> types,
-                                        com.asdrucorp.intellip.language.component.ComponentChecker checker) {
+                                        Collection<String> components, Map<String, CodecType> types,
+                                        ComponentChecker checker) {
         return new ResourceArgument(predicate, predicate, true, true, candidates, resourceKind, false, null, null,
                 new ItemComponents(List.copyOf(components), types, checker, predicate));
     }
 
     /** The same, completing ids inside text components ({@code custom_name}, {@code CustomName}) from {@code registries}. */
-    public ResourceArgument withRegistries(java.util.function.Function<String, List<String>> registries) {
+    public ResourceArgument withRegistries(Function<String, List<String>> registries) {
         this.registries = registries;
         return this;
     }
@@ -179,7 +190,7 @@ public final class ResourceArgument extends TextArgument {
      * What is only worth a warning in {@code line[start, end)}, the text this argument parsed: unknown item components and
      * mistakes in their text values. Offsets are those of {@code line}.
      */
-    public List<com.asdrucorp.intellip.language.component.ComponentChecker.Problem> warnings(String line, int start, int end) {
+    public List<ComponentChecker.Problem> warnings(String line, int start, int end) {
         int open = start;
         while (open < end && line.charAt(open) != '[' && line.charAt(open) != '{') {
             open++;
@@ -201,7 +212,7 @@ public final class ResourceArgument extends TextArgument {
     }
 
     /** The ids the {@code {nbt}} of a block names ({@code DeathLootTable} of a spawner's entity, …); see {@link #warnings}. */
-    public List<com.asdrucorp.intellip.language.nbt.NbtChecker.Found> references(String line, int start, int end) {
+    public List<NbtChecker.Found> references(String line, int start, int end) {
         int brace = start;
         while (brace < end && line.charAt(brace) != '{' && line.charAt(brace) != '[') {
             brace++;
@@ -212,26 +223,26 @@ public final class ResourceArgument extends TextArgument {
         if (brace < 0 || brace >= end || line.charAt(brace) != '{') {
             return List.of();
         }
-        com.asdrucorp.intellip.language.nbt.NbtType.Compound blockEntity = blockEntity(line, start);
+        NbtType.Compound blockEntity = blockEntity(line, start);
         if (blockEntity == null) {
             return List.of();
         }
-        com.asdrucorp.intellip.language.snbt.SnbtDocument document =
-                com.asdrucorp.intellip.language.snbt.SnbtDocument.parse(line, brace, end);
+        SnbtDocument document =
+                SnbtDocument.parse(line, brace, end);
         return document.firstProblem() != null ? List.of()
                 : nbt.references(document.root(), blockEntity, RegistryData.normalize(
                 line.substring(start, idEnd(line, start, line.length()))));
     }
 
     /** The {@code {nbt}} of a block, from {@code brace} to {@code end}, checked against its block entity. */
-    private List<com.asdrucorp.intellip.language.component.ComponentChecker.Problem> blockNbt(String line, int start,
-                                                                                            int brace, int end) {
-        com.asdrucorp.intellip.language.nbt.NbtType.Compound blockEntity = blockEntity(line, start);
+    private List<ComponentChecker.Problem> blockNbt(String line, int start,
+                                                    int brace, int end) {
+        NbtType.Compound blockEntity = blockEntity(line, start);
         if (blockEntity == null) {
             return List.of();
         }
-        com.asdrucorp.intellip.language.snbt.SnbtDocument document =
-                com.asdrucorp.intellip.language.snbt.SnbtDocument.parse(line, brace, end);
+        SnbtDocument document =
+                SnbtDocument.parse(line, brace, end);
         if (document.firstProblem() != null) {
             return List.of();
         }
@@ -240,7 +251,7 @@ public final class ResourceArgument extends TextArgument {
     }
 
     /** The block entity of the block id written from {@code start}; null without one or without block entities. */
-    private com.asdrucorp.intellip.language.nbt.NbtType.Compound blockEntity(String text, int start) {
+    private NbtType.Compound blockEntity(String text, int start) {
         if (nbt == null) {
             return null;
         }
@@ -248,7 +259,7 @@ public final class ResourceArgument extends TextArgument {
         if (id.isEmpty() || id.startsWith("#")) {
             return id.startsWith("#") ? nbt.schemas().anyBlockEntity() : null;
         }
-        com.asdrucorp.intellip.language.nbt.NbtType.Compound found = nbt.schemas().blockEntityOf(id);
+        NbtType.Compound found = nbt.schemas().blockEntityOf(id);
         return found != null ? found : nbt.schemas().anyBlockEntity();
     }
 
@@ -330,9 +341,9 @@ public final class ResourceArgument extends TextArgument {
             Readers.readBalancedToken(reader);
             if (inline && isInlineStart(reader.getString().charAt(start))) {
                 // the game reads the value as SNBT first: a syntax error fails the command
-                com.asdrucorp.intellip.language.snbt.SnbtDocument document =
-                        com.asdrucorp.intellip.language.snbt.SnbtDocument.parse(reader.getString(), start, reader.getCursor());
-                com.asdrucorp.intellip.language.snbt.SnbtDocument.Problem problem = document.firstProblem();
+                SnbtDocument document =
+                        SnbtDocument.parse(reader.getString(), start, reader.getCursor());
+                SnbtDocument.Problem problem = document.firstProblem();
                 if (problem != null) {
                     throw new TokenSpanException(problem.message(), reader.getString(), problem.start(), problem.end());
                 }
@@ -496,20 +507,20 @@ public final class ResourceArgument extends TextArgument {
         String typed = builder.getRemaining();
         if (inline && (resourceKind != null || parser != null) && context.getSource() instanceof ParseSource source) {
             if (!typed.isEmpty() && (typed.charAt(0) == '{' || typed.charAt(0) == '[')) {
-                com.asdrucorp.intellip.language.CompletionResult found =
+                CompletionResult found =
                         source.inline().complete(resourceKind, parser, typed, typed.length());
                 if (found == null) {
                     return builder.buildFuture();
                 }
                 SuggestionsBuilder at = builder.createOffset(builder.getStart() + found.replaceStart());
-                for (com.asdrucorp.intellip.language.CompletionItem item : found.items()) {
-                    at.suggest(item.insertText(), new com.mojang.brigadier.LiteralMessage(item.detail()));
+                for (CompletionItem item : found.items()) {
+                    at.suggest(item.insertText(), new LiteralMessage(item.detail()));
                 }
                 return at.buildFuture();
             }
             if (typed.isEmpty() && source.inline().complete(resourceKind, parser, "{", 1) != null) {
                 // the inline form shows next to the ids, like a compound argument's brace
-                builder.suggest("{", new com.mojang.brigadier.LiteralMessage("inline " + resourceKind));
+                builder.suggest("{", new LiteralMessage("inline " + resourceKind));
             }
         }
         if (blocks != null && allowStates) {
@@ -526,9 +537,9 @@ public final class ResourceArgument extends TextArgument {
                     int value = items.textValueStart(typed, bracket);
                     var text = value < 0 ? null : TextCompletions.of(items.checker(), registries, context.getSource());
                     if (text != null) {
-                        com.asdrucorp.intellip.language.nbt.NbtCompletion.Suggestions found =
+                        NbtCompletion.Suggestions found =
                                 text.apply(typed.substring(value));
-                        return SnbtArgument.suggest(new com.asdrucorp.intellip.language.nbt.NbtCompletion.Suggestions(
+                        return SnbtArgument.suggest(new NbtCompletion.Suggestions(
                                 value + found.start(), found.items()), builder);
                     }
                     int name = ItemComponents.nameStart(typed, bracket);
@@ -537,16 +548,16 @@ public final class ResourceArgument extends TextArgument {
                             && context.getSource() instanceof ParseSource source) {
                         // the value of a component, completed by the JSON schema of item components
                         ComponentSection section = ComponentSection.of(typed.substring(bracket), items.predicate());
-                        com.asdrucorp.intellip.language.CompletionResult found = source.inline().complete(
-                                com.asdrucorp.intellip.language.json.JsonSchema.ITEM_COMPONENTS, null,
+                        CompletionResult found = source.inline().complete(
+                                JsonSchema.ITEM_COMPONENTS, null,
                                 section.text(), section.text().length());
                         if (found == null) {
                             return builder.buildFuture();
                         }
                         SuggestionsBuilder at = builder.createOffset(
                                 builder.getStart() + bracket + section.back()[found.replaceStart()]);
-                        for (com.asdrucorp.intellip.language.CompletionItem item : found.items()) {
-                            at.suggest(item.insertText(), new com.mojang.brigadier.LiteralMessage(item.detail()));
+                        for (CompletionItem item : found.items()) {
+                            at.suggest(item.insertText(), new LiteralMessage(item.detail()));
                         }
                         return at.buildFuture();
                     }
@@ -557,12 +568,12 @@ public final class ResourceArgument extends TextArgument {
         }
         int brace = nbtStart(typed);
         if (brace > 0 && nbt != null && blockEntity(typed, 0) != null) {
-            com.asdrucorp.intellip.language.nbt.NbtCompletion.Suggestions found =
-                    com.asdrucorp.intellip.language.nbt.NbtCompletion.snbt(typed.substring(brace),
+            NbtCompletion.Suggestions found =
+                    NbtCompletion.snbt(typed.substring(brace),
                             blockEntity(typed, 0), nbt.schemas(),
                             TextCompletions.of(nbt.components(), registries, context.getSource()),
                             TextCompletions.lookup(registries, context.getSource()).ids());
-            return SnbtArgument.suggest(new com.asdrucorp.intellip.language.nbt.NbtCompletion.Suggestions(
+            return SnbtArgument.suggest(new NbtCompletion.Suggestions(
                     brace + found.start(), found.items()), builder);
         }
         if (typed.indexOf('[') >= 0 || typed.indexOf('{') >= 0) {

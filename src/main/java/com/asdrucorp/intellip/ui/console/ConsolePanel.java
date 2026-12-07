@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import javax.swing.AbstractButton;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -42,12 +43,14 @@ import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Insets;
 import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -106,7 +109,7 @@ public final class ConsolePanel extends JPanel implements ConsoleView {
 
         text.setEditable(false);
         ((DefaultCaret) text.getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
-        text.setMargin(new java.awt.Insets(4, 8, 4, 8));
+        text.setMargin(new Insets(4, 8, 4, 8));
         LinkMouse mouse = new LinkMouse();
         text.addMouseListener(mouse);
         text.addMouseMotionListener(mouse);
@@ -122,7 +125,7 @@ public final class ConsolePanel extends JPanel implements ConsoleView {
 
         JPanel left = new JPanel();
         left.setOpaque(false);
-        left.setLayout(new javax.swing.BoxLayout(left, javax.swing.BoxLayout.X_AXIS));
+        left.setLayout(new BoxLayout(left, BoxLayout.X_AXIS));
         JLabel title = new JLabel("Minecraft Log");
         title.setFont(title.getFont().deriveFont(Font.BOLD));
         left.add(title);
@@ -152,7 +155,7 @@ public final class ConsolePanel extends JPanel implements ConsoleView {
         toolbar.addSeparator();
         for (LogCategory category : LogCategory.values()) {
             JToggleButton toggle = new JToggleButton(LABELS.get(category), ConsoleIcons.dot(() -> categoryColor(category)));
-            toggle.setToolTipText("Show " + LABELS.get(category).toLowerCase(java.util.Locale.ROOT));
+            toggle.setToolTipText("Show " + LABELS.get(category).toLowerCase(Locale.ROOT));
             toggle.setFocusable(false);
             toggle.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
             toggle.addActionListener(_ -> {

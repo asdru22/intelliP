@@ -6,6 +6,8 @@ import com.asdrucorp.intellip.language.lang.LangFile;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolIndex;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,8 +25,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * Keeps the index of the objectives, tags, storages and macro parameters the open project's functions name
@@ -59,7 +63,7 @@ public class SymbolIndexer {
     private volatile LanguageSupport language;
     private volatile List<Path> packs = List.of();
     private volatile List<String> files = List.of();
-    private volatile java.util.function.Supplier<List<Path>> resourcePacks = List::of;
+    private volatile Supplier<List<Path>> resourcePacks = List::of;
     /** The keys of each lang file read from disk, with the stamp it had then. */
     private final Map<Path, Stamp> langStamps = new HashMap<>();
     private final Map<Path, Set<String>> langKeys = new HashMap<>();
@@ -104,7 +108,7 @@ public class SymbolIndexer {
      * Where the project's resource packs are (folders holding {@code assets/}), asked at each pass: the keys of their
      * lang files ({@code assets/<ns>/lang/<language>.json}) become the project's translation keys.
      */
-    public void setResourcePacks(java.util.function.Supplier<List<Path>> resourcePacks) {
+    public void setResourcePacks(Supplier<List<Path>> resourcePacks) {
         this.resourcePacks = resourcePacks;
     }
 
@@ -190,7 +194,7 @@ public class SymbolIndexer {
 
     /** The keys of every lang file of the project's resource packs: an open tab's text wins over the disk. */
     private Set<String> translations() {
-        Set<String> keys = new java.util.TreeSet<>();
+        Set<String> keys = new TreeSet<>();
         Set<Path> seen = new LinkedHashSet<>();
         for (Path pack : resourcePacks.get()) {
             Path assets = pack.toAbsolutePath().normalize().resolve("assets");
@@ -237,7 +241,7 @@ public class SymbolIndexer {
     /** The keys of a lang file's text; none when it is no JSON object. */
     private static Set<String> langKeys(String text) {
         try {
-            com.google.gson.JsonElement root = com.google.gson.JsonParser.parseString(text);
+            JsonElement root = JsonParser.parseString(text);
             return root.isJsonObject() ? Set.copyOf(root.getAsJsonObject().keySet()) : Set.of();
         } catch (RuntimeException e) {
             return Set.of();

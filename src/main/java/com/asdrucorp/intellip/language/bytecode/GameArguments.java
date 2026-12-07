@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language.bytecode;
 import com.asdrucorp.intellip.language.argument.GameArgumentInfo;
 
 import java.lang.classfile.MethodModel;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -115,7 +116,7 @@ public final class GameArguments {
     private static String constructors(GameCode code, String argumentClass, Set<String> values, String[] codec,
                                        int depth) {
         String registry = null;
-        List<String> created = new java.util.ArrayList<>();
+        List<String> created = new ArrayList<>();
         for (Interpreter.Facts constructor : code.factsNamed(argumentClass, "<init>")) {
             for (Value call : constructor.calls()) {
                 List<Value> args = switch (call) {

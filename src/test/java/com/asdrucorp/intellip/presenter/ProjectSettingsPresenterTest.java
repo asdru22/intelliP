@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.project.PackVersion;
 import com.asdrucorp.intellip.project.ProjectSettingsStore;
 import com.asdrucorp.intellip.project.TestLinkers;
 import com.asdrucorp.intellip.project.WorldLinker;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,7 +27,7 @@ class ProjectSettingsPresenterTest {
 
     static final class FakeView implements ProjectSettingsView {
         Listener listener;
-        final List<String> warnings = new java.util.ArrayList<>();
+        final List<String> warnings = new ArrayList<>();
         String project = "unset";
         List<String> versions = List.of();
         String selectedVersion;
@@ -158,8 +159,8 @@ class ProjectSettingsPresenterTest {
         assertThat(view.selectedVersion).isEqualTo(ProjectSettingsView.DEFAULT_VERSION);
         assertThat(view.defaultLabel).isEqualTo("Default (latest-release)");
         assertThat(view.packs).extracting(ProjectSettingsView.Pack::name, ProjectSettingsView.Pack::format)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("datapack", "26.0"),
-                        org.assertj.core.groups.Tuple.tuple("resourcepack", "97.1"));
+                .containsExactly(Tuple.tuple("datapack", "26.0"),
+                        Tuple.tuple("resourcepack", "97.1"));
         assertThat(view.canUpdate).isFalse();
     }
 

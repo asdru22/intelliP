@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.language.nbt;
 
+import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.Typos;
 import com.asdrucorp.intellip.language.component.ComponentChecker;
 import com.asdrucorp.intellip.language.snbt.SnbtNode;
@@ -172,7 +173,7 @@ public final class NbtChecker {
     private static String idOf(SnbtNode.Compound compound, String fallback) {
         SnbtNode.Entry id = compound.entry("id");
         return id != null && id.value() instanceof SnbtNode.Text text
-                ? com.asdrucorp.intellip.language.RegistryData.normalize(text.value()) : fallback;
+                ? RegistryData.normalize(text.value()) : fallback;
     }
 
     private static boolean fits(SnbtNode node, NbtType.Kind kind) {

@@ -9,7 +9,9 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.RoundRectangle2D;
 
 /** Small vector icons for the project tree's toolbar, in the JetBrains style. Colors follow the current theme. */
 final class ExplorerIcons {
@@ -87,19 +89,19 @@ final class ExplorerIcons {
     static Icon packTabs() {
         return icon((g, base, accent) -> {
             g.setColor(base);
-            g.draw(new java.awt.geom.RoundRectangle2D.Float(1.5f, 2.5f, 13, 11, 2, 2));
-            g.draw(new java.awt.geom.Line2D.Float(8, 2.5f, 8, 13.5f));
+            g.draw(new RoundRectangle2D.Float(1.5f, 2.5f, 13, 11, 2, 2));
+            g.draw(new Line2D.Float(8, 2.5f, 8, 13.5f));
             g.setColor(color("Component.focusColor", accent));
             g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(new java.awt.geom.Line2D.Float(3, 5, 6.5f, 5));
+            g.draw(new Line2D.Float(3, 5, 6.5f, 5));
         });
     }
 
     private static void plus(Graphics2D g, Color accent) {
         g.setColor(accent);
         g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.draw(new java.awt.geom.Line2D.Float(12, 9, 12, 15));
-        g.draw(new java.awt.geom.Line2D.Float(9, 12, 15, 12));
+        g.draw(new Line2D.Float(12, 9, 12, 15));
+        g.draw(new Line2D.Float(9, 12, 15, 12));
     }
 
     private static Icon icon(Painter painter) {

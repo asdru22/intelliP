@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Completion of NBT keys and values from what the game reads ({@link NbtType}), inside SNBT ({@code {NoAI:1b, He|}})
@@ -49,17 +50,17 @@ public final class NbtCompletion {
      * text from that value on is completed by {@code text} (null: nothing is completed there).
      */
     public static Suggestions snbt(String text, NbtType root, NbtSchemas schemas,
-                                   java.util.function.Function<String, Suggestions> textCompletion) {
+                                   Function<String, Suggestions> textCompletion) {
         return snbt(text, root, schemas, textCompletion, kind -> List.of());
     }
 
     /**
-     * Like {@link #snbt(String, NbtType, NbtSchemas, java.util.function.Function)}; where the game reads an id of a
+     * Like {@link #snbt(String, NbtType, NbtSchemas, Function)}; where the game reads an id of a
      * registry or data pack kind ({@code DeathLootTable}, an item's {@code id}), {@code ids} gives the ids to offer.
      */
     public static Suggestions snbt(String text, NbtType root, NbtSchemas schemas,
-                                   java.util.function.Function<String, Suggestions> textCompletion,
-                                   java.util.function.Function<String, List<String>> ids) {
+                                   Function<String, Suggestions> textCompletion,
+                                   Function<String, List<String>> ids) {
         SnbtCursor cursor = SnbtCursor.at(text);
         SnbtCursor.Frame top = cursor.top();
         if (top == null) {
@@ -105,7 +106,7 @@ public final class NbtCompletion {
     }
 
     /** The completion of the text component that starts at {@code from}, as offsets into the whole text. */
-    private static Suggestions text(String text, int from, java.util.function.Function<String, Suggestions> textCompletion) {
+    private static Suggestions text(String text, int from, Function<String, Suggestions> textCompletion) {
         if (textCompletion == null) {
             return Suggestions.NONE;
         }
@@ -113,7 +114,7 @@ public final class NbtCompletion {
         return new Suggestions(from + found.start(), found.items());
     }
 
-    private static List<Item> values(NbtType type, java.util.function.Function<String, List<String>> ids) {
+    private static List<Item> values(NbtType type, Function<String, List<String>> ids) {
         return switch (type) {
             case NbtType.OneOf(List<NbtType> forms) -> forms.stream().flatMap(form -> values(form, ids).stream())
                     .distinct().toList();

@@ -23,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -539,7 +540,7 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
             return Optional.empty();
         }
         List<SoundEntry> sounds = new ArrayList<>(event.get().sounds());
-        java.util.Collections.shuffle(sounds, ThreadLocalRandom.current());
+        Collections.shuffle(sounds, ThreadLocalRandom.current());
         for (SoundEntry candidate : sounds) {
             Optional<Path> found = resolve(candidate, depth + 1);
             if (found.isPresent()) {

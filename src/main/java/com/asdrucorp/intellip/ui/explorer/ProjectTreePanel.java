@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.settings.KeyAction;
 import com.asdrucorp.intellip.ui.KeyBindings;
 import com.asdrucorp.intellip.ui.git.GitIcons;
 import com.formdev.flatlaf.FlatClientProperties;
+import com.formdev.flatlaf.FlatLaf;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
@@ -40,6 +41,7 @@ import javax.swing.event.TreeWillExpandListener;
 import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeCellRenderer;
 import javax.swing.tree.DefaultTreeModel;
+import javax.swing.tree.TreeNode;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
 import java.awt.BorderLayout;
@@ -59,13 +61,18 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The project tree sidebar, like VS Code's explorer. Passive: it shows the folders the presenter pushes, and reports
@@ -174,7 +181,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
     private boolean silentExpand;
     private int treeIndent = 18;
     /** What the active version reads below {@code data/<namespace>/}; null until the presenter says. */
-    private volatile java.util.Set<String> dataFolders;
+    private volatile Set<String> dataFolders;
     /** Files with uncommitted changes and the folders holding them; their names are colored. */
     private volatile Map<Path, GitChange.Kind> fileStatuses = Map.of();
     /** Paths being dragged from a tree, so a drop knows it is a move and not an external copy. */
@@ -358,7 +365,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
     }
 
     @Override
-    public void setDataFolders(java.util.Set<String> folders) {
+    public void setDataFolders(Set<String> folders) {
         this.dataFolders = folders;
         trees.values().forEach(tree -> tree.tree.repaint());
     }
@@ -678,14 +685,14 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
         /** The expanded rows below {@code node}, not counting itself. */
         private List<FileNode> expandedBelow(FileNode node) {
             List<FileNode> expanded = new ArrayList<>();
-            java.util.Enumeration<TreePath> paths = tree.getExpandedDescendants(new TreePath(node.getPath()));
+            Enumeration<TreePath> paths = tree.getExpandedDescendants(new TreePath(node.getPath()));
             while (paths != null && paths.hasMoreElements()) {
                 FileNode below = (FileNode) paths.nextElement().getLastPathComponent();
                 if (below != node) {
                     expanded.add(below);
                 }
             }
-            expanded.sort(java.util.Comparator.comparingInt(FileNode::getLevel));
+            expanded.sort(Comparator.comparingInt(FileNode::getLevel));
             return expanded;
         }
 
@@ -957,11 +964,11 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
     private static final class Renderer extends DefaultTreeCellRenderer {
         private final Icon folder = FolderIcons.plain();
         private final Icon file = FileTypeIcons.generic();
-        private final java.util.function.Supplier<java.util.Set<String>> dataFolders;
-        private final java.util.function.Supplier<Map<Path, GitChange.Kind>> statuses;
+        private final Supplier<Set<String>> dataFolders;
+        private final Supplier<Map<Path, GitChange.Kind>> statuses;
 
-        Renderer(java.util.function.Supplier<java.util.Set<String>> dataFolders,
-                 java.util.function.Supplier<Map<Path, GitChange.Kind>> statuses) {
+        Renderer(Supplier<Set<String>> dataFolders,
+                 Supplier<Map<Path, GitChange.Kind>> statuses) {
             this.dataFolders = dataFolders;
             this.statuses = statuses;
         }
@@ -993,9 +1000,9 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                         List<String> ancestors = ancestorNames(node);
                         setIcon(FolderIcons.forFolder(node.name, ancestors, expanded));
                         if (FolderIcons.isNamespace(node.name, ancestors)) {
-                            setFont(tree.getFont().deriveFont(java.awt.Font.BOLD));
+                            setFont(tree.getFont().deriveFont(Font.BOLD));
                         } else if (FolderIcons.isMisspelled(node.name, ancestors, dataFolders.get())) {
-                            setFont(tree.getFont().deriveFont(java.awt.Font.ITALIC));
+                            setFont(tree.getFont().deriveFont(Font.ITALIC));
                         }
                     } else {
                         setIcon(FileTypeIcons.forName(node.name));
@@ -1003,7 +1010,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
                     GitChange.Kind status = node.path == null ? null : statuses.get().get(node.path);
                     // A focused selection paints its own background; the status color would not read on it.
                     if (status != null && !(selected && tree.hasFocus())) {
-                        setForeground(GitIcons.changeColor(status, com.formdev.flatlaf.FlatLaf.isLafDark()));
+                        setForeground(GitIcons.changeColor(status, FlatLaf.isLafDark()));
                     }
                 }
             }
@@ -1033,7 +1040,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
         }
 
         /** The font style of a folder name: bold for a namespace, italic for a likely misspelled resource folder. */
-        static int segmentStyle(String name, List<String> ancestors, java.util.Set<String> dataFolders) {
+        static int segmentStyle(String name, List<String> ancestors, Set<String> dataFolders) {
             if (FolderIcons.isNamespace(name, ancestors)) {
                 return Font.BOLD;
             }
@@ -1046,8 +1053,8 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
 
         /** Names of the folders above {@code node}, outermost first; the project folder itself (the hidden root) is left out. */
         static List<String> ancestorNames(FileNode node) {
-            java.util.ArrayDeque<String> names = new java.util.ArrayDeque<>();
-            for (javax.swing.tree.TreeNode parent = node.getParent(); parent instanceof FileNode folder; parent = folder.getParent()) {
+            ArrayDeque<String> names = new ArrayDeque<>();
+            for (TreeNode parent = node.getParent(); parent instanceof FileNode folder; parent = folder.getParent()) {
                 if (folder.kind != Kind.ROOT) {
                     for (int i = folder.chain.size() - 1; i >= 0; i--) {
                         names.addFirst(FileNode.segmentName(folder.chain.get(i)));

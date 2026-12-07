@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -130,10 +132,10 @@ class MisodePresenterTest {
             new PackMirror.Project("project", PackMirror.rootUri(PROJECT), "ns", null);
 
     static PackMirror.Plan plan(boolean structural, String... paths) {
-        List<PackMirror.Write> writes = java.util.Arrays.stream(paths)
+        List<PackMirror.Write> writes = Arrays.stream(paths)
                 .map(path -> new PackMirror.Write(path, "1:1", "{}")).toList();
         List<PackMirror.Batch> batches = writes.isEmpty() ? List.of() : List.of(new PackMirror.Batch(writes, List.of()));
-        Map<String, String> stamps = new java.util.HashMap<>();
+        Map<String, String> stamps = new HashMap<>();
         for (String path : paths) {
             stamps.put(path, "1:1");
         }

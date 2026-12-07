@@ -7,6 +7,7 @@ import com.formdev.flatlaf.FlatIntelliJLaf;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.UIManager;
+import java.awt.Insets;
 
 /** Installs the FlatLaf look and feel matching a {@link Theme}, with JetBrains-like defaults. */
 public final class FlatLafThemes {
@@ -18,7 +19,7 @@ public final class FlatLafThemes {
         UIManager.put("ScrollBar.showButtons", false);
         UIManager.put("ScrollBar.width", 12);
         UIManager.put("ScrollBar.thumbArc", 999);
-        UIManager.put("ScrollBar.thumbInsets", new java.awt.Insets(2, 2, 2, 2));
+        UIManager.put("ScrollBar.thumbInsets", new Insets(2, 2, 2, 2));
         UIManager.put("TabbedPane.tabHeight", 34);
         // Values put here override every theme's properties: Accent Glass brings its own (null removes them).
         boolean ownShapes = theme == Theme.ACCENT_GLASS;

@@ -1,7 +1,11 @@
 package com.asdrucorp.intellip.minecraft;
 
+import com.google.gson.JsonParser;
+
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -190,8 +194,8 @@ final class VanillaDataPack {
             if (entry == null) {
                 keys = List.of();
             } else {
-                try (java.io.Reader in = new java.io.InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8)) {
-                    keys = com.google.gson.JsonParser.parseReader(in).getAsJsonObject().keySet().stream().sorted().toList();
+                try (Reader in = new InputStreamReader(jar.getInputStream(entry), StandardCharsets.UTF_8)) {
+                    keys = JsonParser.parseReader(in).getAsJsonObject().keySet().stream().sorted().toList();
                 }
             }
         }

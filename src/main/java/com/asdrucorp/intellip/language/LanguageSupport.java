@@ -128,8 +128,8 @@ public interface LanguageSupport {
     }
 
     /** The project's symbols this support was given ({@link #withSymbols}); empty when none. */
-    default com.asdrucorp.intellip.language.symbol.ProjectSymbols projectSymbols() {
-        return com.asdrucorp.intellip.language.symbol.ProjectSymbols.EMPTY;
+    default ProjectSymbols projectSymbols() {
+        return ProjectSymbols.EMPTY;
     }
 
     /**
@@ -145,13 +145,13 @@ public interface LanguageSupport {
     }
 
     /** Every entry of a registry of this Minecraft version ({@code minecraft:sound_event}), as ids; empty if unknown. */
-    default java.util.List<String> registryEntries(String registry) {
-        return java.util.List.of();
+    default List<String> registryEntries(String registry) {
+        return List.of();
     }
 
     /** The game's own translation keys (from the client jar's {@code en_us.json}), sorted; empty without it. */
-    default java.util.List<String> vanillaTranslationKeys() {
-        return java.util.List.of();
+    default List<String> vanillaTranslationKeys() {
+        return List.of();
     }
 
     /** Where data packs of this Minecraft version keep each kind of resource. */

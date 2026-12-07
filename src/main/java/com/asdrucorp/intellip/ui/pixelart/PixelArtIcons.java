@@ -8,9 +8,11 @@ import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -131,7 +133,7 @@ public final class PixelArtIcons {
 
     public static Icon undo() {
         return icon(g -> {
-            g.draw(new java.awt.geom.Arc2D.Double(4, 4, 9, 8, 90, -200, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Arc2D.Double(4, 4, 9, 8, 90, -200, Arc2D.OPEN));
             g.draw(new Line2D.Double(3, 8, 8.5, 4));
             arrowHead(g, 4, 6, -1, 0.4);
         });
@@ -139,7 +141,7 @@ public final class PixelArtIcons {
 
     public static Icon redo() {
         return icon(g -> {
-            g.draw(new java.awt.geom.Arc2D.Double(3, 4, 9, 8, 90, 200, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Arc2D.Double(3, 4, 9, 8, 90, 200, Arc2D.OPEN));
             g.draw(new Line2D.Double(13, 8, 7.5, 4));
             arrowHead(g, 12, 6, 1, 0.4);
         });
@@ -190,7 +192,7 @@ public final class PixelArtIcons {
 
     public static Icon zoomActual() {
         return icon(g -> {
-            g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, 8.5f));
+            g.setFont(g.getFont().deriveFont(Font.BOLD, 8.5f));
             g.drawString("1:1", 1.5f, 11);
         });
     }
@@ -330,7 +332,7 @@ public final class PixelArtIcons {
 
     public static Icon swap() {
         return icon(g -> {
-            g.draw(new java.awt.geom.Arc2D.Double(3, 3, 10, 10, 90, -90, java.awt.geom.Arc2D.OPEN));
+            g.draw(new Arc2D.Double(3, 3, 10, 10, 90, -90, Arc2D.OPEN));
             arrowHead(g, 4, 3.2, -1, 0);
             arrowHead(g, 12.8, 12, 0, 1);
         });

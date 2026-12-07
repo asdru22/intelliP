@@ -8,6 +8,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.DefaultComboBoxModel;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -39,6 +40,7 @@ import java.awt.event.WindowEvent;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The New Project dialog, laid out like JetBrains' New Project window. Passive: it reports every edit as a
@@ -89,7 +91,7 @@ public final class NewProjectDialog extends JDialog implements NewProjectView {
         description.putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Defaults to the project name");
         version.setMaximumRowCount(16);
         world.setMaximumRowCount(16);
-        javax.swing.DefaultListCellRenderer worldRenderer = new javax.swing.DefaultListCellRenderer();
+        DefaultListCellRenderer worldRenderer = new DefaultListCellRenderer();
         world.setRenderer((list, value, index, selected, focused) -> {
             JLabel label = (JLabel) worldRenderer.getListCellRendererComponent(list, value, index, selected, focused);
             if (value != null) {
@@ -212,15 +214,15 @@ public final class NewProjectDialog extends JDialog implements NewProjectView {
         });
     }
 
-    private java.util.Optional<Path> chooseDirectory(String title, String start) {
+    private Optional<Path> chooseDirectory(String title, String start) {
         JFileChooser chooser = new JFileChooser(start.isBlank() ? null : new File(start));
         chooser.setDialogTitle(title);
         chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
         chooser.setAcceptAllFileFilterUsed(false);
         if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION || chooser.getSelectedFile() == null) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
-        return java.util.Optional.of(chooser.getSelectedFile().toPath());
+        return Optional.of(chooser.getSelectedFile().toPath());
     }
 
     private void fireChanged() {

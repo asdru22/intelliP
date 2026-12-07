@@ -1,5 +1,8 @@
 package com.asdrucorp.intellip.project;
 
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -95,10 +98,10 @@ class RecentFoldersTest {
         Path a = Files.createDirectories(temp.resolve("a"));
         Path main = Files.writeString(a.resolve("main.mcfunction"), "");
         Path json = temp.resolve("recent.json");
-        com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
+        JsonObject entry = new JsonObject();
         entry.addProperty("folder", a.toString());
         entry.addProperty("file", main.toString());
-        com.google.gson.JsonArray list = new com.google.gson.JsonArray();
+        JsonArray list = new JsonArray();
         list.add(entry);
         Files.writeString(json, list.toString());
 
@@ -128,7 +131,7 @@ class RecentFoldersTest {
     void readsTheOlderListOfPlainFolders() throws IOException {
         Path a = Files.createDirectories(temp.resolve("a"));
         Path json = temp.resolve("recent.json");
-        Files.writeString(json, new com.google.gson.Gson().toJson(java.util.List.of(a.toString())));
+        Files.writeString(json, new Gson().toJson(List.of(a.toString())));
 
         RecentFolders recent = new RecentFolders(json);
 

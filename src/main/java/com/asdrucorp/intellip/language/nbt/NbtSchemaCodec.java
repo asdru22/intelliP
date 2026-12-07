@@ -165,7 +165,7 @@ public final class NbtSchemaCodec {
             }
             case NbtType.MapOf(NbtType value) -> object.add("map", encode(value, ids));
             case NbtType.OneOf(List<NbtType> forms) -> {
-                com.google.gson.JsonArray array = new com.google.gson.JsonArray();
+                JsonArray array = new JsonArray();
                 forms.forEach(form -> array.add(encode(form, ids)));
                 object.add("one", array);
             }

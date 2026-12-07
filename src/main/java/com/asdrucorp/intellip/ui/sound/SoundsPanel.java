@@ -11,6 +11,7 @@ import com.formdev.flatlaf.FlatClientProperties;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
@@ -37,10 +38,15 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Dialog;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
 import java.awt.Window;
+import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -172,9 +178,9 @@ public final class SoundsPanel extends JPanel implements SoundsView {
             }
         });
         list.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_DELETE, 0), "delete-event");
-        list.getActionMap().put("delete-event", new javax.swing.AbstractAction() {
+        list.getActionMap().put("delete-event", new AbstractAction() {
             @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
+            public void actionPerformed(ActionEvent e) {
                 if (selected != null && editable) {
                     listener.onEventDeleted(selected);
                 }
@@ -278,13 +284,13 @@ public final class SoundsPanel extends JPanel implements SoundsView {
         JButton create = new JButton("New Sound Event", SoundIcons.add());
         create.putClientProperty(FlatClientProperties.BUTTON_TYPE, "default");
         create.addActionListener(_ -> buildEvent());
-        JPanel box = new JPanel(new java.awt.GridBagLayout());
-        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        JPanel box = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
-        c.insets = new java.awt.Insets(4, 0, 4, 0);
+        c.insets = new Insets(4, 0, 4, 0);
         box.add(title, c);
         box.add(text, c);
-        c.insets = new java.awt.Insets(16, 0, 0, 0);
+        c.insets = new Insets(16, 0, 0, 0);
         box.add(create, c);
         return box;
     }
@@ -452,7 +458,7 @@ public final class SoundsPanel extends JPanel implements SoundsView {
             return;
         }
         Window owner = SwingUtilities.getWindowAncestor(this);
-        JDialog dialog = new JDialog(owner, "New Sound Event", java.awt.Dialog.ModalityType.APPLICATION_MODAL);
+        JDialog dialog = new JDialog(owner, "New Sound Event", Dialog.ModalityType.APPLICATION_MODAL);
         JTextArea json = new JTextArea(7, 40);
         json.setEditable(false);
         json.setFont(EditorTheme.editorFont());

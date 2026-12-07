@@ -7,6 +7,9 @@ package net.minecraft.world.level.block.entity;
 import com.mojang.serialization.Codec;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.provider.ProviderMap;
+
+import java.util.List;
 
 public class ChestBlockEntity extends BlockEntity {
 
@@ -18,11 +21,11 @@ public class ChestBlockEntity extends BlockEntity {
         super.loadAdditional(input);
         input.listOrEmpty("Items", Codec.STRING);
         input.read("LootTable", Codec.STRING);
-        input.read("lock", net.minecraft.world.provider.ProviderMap.CODEC);
+        input.read("lock", ProviderMap.CODEC);
     }
 
     @Override
     protected void saveAdditional(ValueOutput output) {
-        output.store("Items", Codec.STRING.listOf(), java.util.List.of());
+        output.store("Items", Codec.STRING.listOf(), List.of());
     }
 }

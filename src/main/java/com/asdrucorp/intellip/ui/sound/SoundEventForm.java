@@ -27,6 +27,7 @@ import javax.swing.table.AbstractTableModel;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.TableColumn;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
 import java.awt.FlowLayout;
@@ -38,11 +39,14 @@ import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * The form of one sound event: name, whether it replaces lower packs' sounds, subtitle (completed from translation keys,
@@ -418,7 +422,7 @@ final class SoundEventForm extends JPanel {
         boolean allowed = !Boolean.FALSE.equals(translation.getClientProperty("allowed"));
         String state;
         String button = null;
-        java.awt.Color color = UIManager.getColor("Label.disabledForeground");
+        Color color = UIManager.getColor("Label.disabledForeground");
         if (key.isEmpty()) {
             state = "No subtitle: the game shows none for this sound";
         } else if (suggestions.projectTranslations().contains(key)) {
@@ -529,7 +533,7 @@ final class SoundEventForm extends JPanel {
             if (value == null) {
                 return null;
             }
-            return new java.math.BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
+            return new BigDecimal(Double.toString(value)).stripTrailingZeros().toPlainString();
         }
 
         @Override
@@ -555,11 +559,11 @@ final class SoundEventForm extends JPanel {
         }
 
         /** Text that is no number changes nothing (empty text, the game's default, is handled before). */
-        private static <T> java.util.Optional<T> parse(String text, java.util.function.Function<String, T> parser) {
+        private static <T> Optional<T> parse(String text, Function<String, T> parser) {
             try {
-                return java.util.Optional.of(parser.apply(text));
+                return Optional.of(parser.apply(text));
             } catch (NumberFormatException e) {
-                return java.util.Optional.empty();
+                return Optional.empty();
             }
         }
     }

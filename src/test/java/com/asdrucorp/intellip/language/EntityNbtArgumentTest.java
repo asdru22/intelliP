@@ -2,10 +2,14 @@ package com.asdrucorp.intellip.language;
 
 import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
 import com.asdrucorp.intellip.language.component.ComponentFixtures;
+import com.asdrucorp.intellip.language.nbt.NbtSchemaCodec;
 import com.asdrucorp.intellip.language.nbt.NbtSchemas;
 import com.asdrucorp.intellip.language.nbt.NbtType;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 
@@ -208,11 +212,11 @@ class EntityNbtArgumentTest {
     }
 
     @Test
-    void severalFormsSurviveTheCache() throws java.io.IOException {
-        java.io.StringWriter written = new java.io.StringWriter();
-        com.asdrucorp.intellip.language.nbt.NbtSchemaCodec.write(schemas(), written);
-        NbtSchemas back = com.asdrucorp.intellip.language.nbt.NbtSchemaCodec
-                .read(new java.io.StringReader(written.toString())).orElseThrow();
+    void severalFormsSurviveTheCache() throws IOException {
+        StringWriter written = new StringWriter();
+        NbtSchemaCodec.write(schemas(), written);
+        NbtSchemas back = NbtSchemaCodec
+                .read(new StringReader(written.toString())).orElseThrow();
         assertThat(back.entity("zombie").field("leash")).isInstanceOf(NbtType.OneOf.class);
         assertThat(back.entity("zombie").field("DisplayState").describe()).isEqualTo("minecraft:block id | compound");
     }

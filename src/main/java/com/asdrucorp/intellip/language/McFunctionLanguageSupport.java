@@ -8,6 +8,7 @@ import com.asdrucorp.intellip.language.argument.ResourceArgument;
 import com.asdrucorp.intellip.language.argument.SnbtArgument;
 import com.asdrucorp.intellip.language.component.ComponentReferences;
 import com.asdrucorp.intellip.language.argument.TokenSpanException;
+import com.asdrucorp.intellip.language.json.AssetNames;
 import com.asdrucorp.intellip.language.json.JsonLanguageSupport;
 import com.asdrucorp.intellip.language.json.JsonSchema;
 import com.asdrucorp.intellip.language.json.JsonResources;
@@ -54,7 +55,7 @@ import java.util.stream.Collectors;
  * {@code commands.json}. Lines are trimmed before parsing, like the game does.
  *
  * <p>It is also the root of its Minecraft version's languages: {@link #forFile} hands out the JSON support (with the
- * version's registries and learned {@link com.asdrucorp.intellip.language.json.JsonSchema}) and plain text support for
+ * version's registries and learned {@link JsonSchema}) and plain text support for
  * the other files of a project.
  */
 public final class McFunctionLanguageSupport implements LanguageSupport {
@@ -645,9 +646,9 @@ public final class McFunctionLanguageSupport implements LanguageSupport {
             int end = matcher.end(group) + 1;
             if (start <= column && column < end) {
                 String value = matcher.group(group);
-                Optional<String> own = com.asdrucorp.intellip.language.json.AssetNames.file(assets, matcher.group(2), value);
+                Optional<String> own = AssetNames.file(assets, matcher.group(2), value);
                 return (own.isPresent() ? own
-                        : com.asdrucorp.intellip.language.json.AssetNames.file(json.vanillaAssets(), matcher.group(2), value))
+                        : AssetNames.file(json.vanillaAssets(), matcher.group(2), value))
                         .map(path -> new DocumentLink(lineStart + start, lineStart + end, value, path,
                                 DocumentLink.Root.ASSETS));
             }

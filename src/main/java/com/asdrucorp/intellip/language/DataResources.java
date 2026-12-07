@@ -1,6 +1,8 @@
 package com.asdrucorp.intellip.language;
 
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The data-driven resources commands can refer to (functions, advancements, loot tables, predicates, enchantments,
@@ -25,7 +27,7 @@ public record DataResources(DataPackLayout layout, DataPackContents contents) {
         if (!DIMENSION.equals(kind)) {
             return files;
         }
-        java.util.Set<String> all = new java.util.TreeSet<>(files);
+        Set<String> all = new TreeSet<>(files);
         all.addAll(BUILT_IN_DIMENSIONS);
         return List.copyOf(all);
     }

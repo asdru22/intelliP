@@ -10,6 +10,7 @@ import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.UseCooldown;
 
+import java.util.List;
 import java.util.function.UnaryOperator;
 
 public class DataComponents {
@@ -18,7 +19,7 @@ public class DataComponents {
             builder -> builder.persistent(ComponentSerialization.CODEC).cacheEncoding());
     public static final DataComponentType<Object> ITEM_NAME = register("item_name",
             builder -> builder.persistent(ComponentSerialization.CODEC).cacheEncoding());
-    public static final DataComponentType<java.util.List<Object>> LORE = register("lore",
+    public static final DataComponentType<List<Object>> LORE = register("lore",
             builder -> builder.persistent(ComponentSerialization.CODEC.listOf()));
     public static final DataComponentType<Integer> DAMAGE = register("damage",
             builder -> builder.persistent(Codec.INT).networkSynchronized(null));

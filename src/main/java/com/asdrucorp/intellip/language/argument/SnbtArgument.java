@@ -15,6 +15,7 @@ import com.asdrucorp.intellip.language.nbt.NbtType;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.snbt.SnbtDocument;
 import com.asdrucorp.intellip.language.snbt.SnbtNode;
+import com.asdrucorp.intellip.language.symbol.SymbolUse;
 import com.mojang.brigadier.LiteralMessage;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.context.CommandContext;
@@ -22,7 +23,9 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
@@ -104,7 +107,7 @@ public final class SnbtArgument extends TextArgument {
             throw new TokenSpanException(problem.message(), s, problem.start(), problem.end());
         }
         ComponentChecker.Problem wrong = checks(document.root()).stream().filter(ComponentChecker.Problem::error)
-                .min(java.util.Comparator.comparingInt(ComponentChecker.Problem::start)).orElse(null);
+                .min(Comparator.comparingInt(ComponentChecker.Problem::start)).orElse(null);
         if (wrong != null) {
             throw new TokenSpanException(wrong.message(), s, wrong.start(), wrong.end());
         }
@@ -174,7 +177,7 @@ public final class SnbtArgument extends TextArgument {
      * The objectives and storages a text component or style in {@code line[start, end)} names ({@code score}'s
      * {@code objective}, {@code nbt}'s {@code storage}); empty for plain NBT.
      */
-    public List<com.asdrucorp.intellip.language.symbol.SymbolUse> symbols(String line, int start, int end) {
+    public List<SymbolUse> symbols(String line, int start, int end) {
         return checker == null || pathMode || role == Role.NBT ? List.of() : components(line, start, end).symbols();
     }
 
@@ -274,11 +277,11 @@ public final class SnbtArgument extends TextArgument {
     /** Suggests {@code found} (offsets into the builder's remaining text), each with its type as the tooltip. */
     static CompletableFuture<Suggestions> suggest(NbtCompletion.Suggestions found, SuggestionsBuilder builder) {
         SuggestionsBuilder at = builder.createOffset(builder.getStart() + found.start());
-        String typed = at.getRemaining().toLowerCase(java.util.Locale.ROOT);
+        String typed = at.getRemaining().toLowerCase(Locale.ROOT);
         String bare = typed.startsWith("\"") || typed.startsWith("'") ? typed.substring(1) : typed;
         String quote = bare.length() < typed.length() ? typed.substring(0, 1) : "";
         for (NbtCompletion.Item item : found.items()) {
-            String text = item.text().toLowerCase(java.util.Locale.ROOT);
+            String text = item.text().toLowerCase(Locale.ROOT);
             String unquoted = text.startsWith("\"") || text.startsWith("'") ? text.substring(1) : text;
             boolean matches = text.startsWith(typed) || unquoted.startsWith(bare)
                     || unquoted.startsWith("minecraft:") && unquoted.substring("minecraft:".length()).startsWith(bare);

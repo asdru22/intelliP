@@ -13,6 +13,8 @@ import com.formdev.flatlaf.FlatClientProperties;
 
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.Icon;
 import javax.swing.JButton;
@@ -28,7 +30,11 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
@@ -43,6 +49,7 @@ import java.awt.datatransfer.UnsupportedFlavorException;
 import java.awt.event.ActionEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -176,7 +183,7 @@ public final class PixelEditorPanel extends JPanel implements PixelEditorView {
             }
 
             @Override
-            public void copied(java.nio.file.Path png) {
+            public void copied(Path png) {
                 listener.onPaletteCopied(png);
             }
 
@@ -396,9 +403,9 @@ public final class PixelEditorPanel extends JPanel implements PixelEditorView {
         Icon grid = PixelArtIcons.grid();
         return new Icon() {
             @Override
-            public void paintIcon(java.awt.Component c, java.awt.Graphics g, int x, int y) {
+            public void paintIcon(Component c, Graphics g, int x, int y) {
                 grid.paintIcon(c, g, x, y);
-                g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, 7f));
+                g.setFont(g.getFont().deriveFont(Font.BOLD, 7f));
                 g.drawString("16", x + 9, y + 16);
             }
 
@@ -428,13 +435,13 @@ public final class PixelEditorPanel extends JPanel implements PixelEditorView {
      */
     private JComponent sidePanel() {
         JPanel side = new JPanel();
-        side.setLayout(new javax.swing.BoxLayout(side, javax.swing.BoxLayout.Y_AXIS));
+        side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
         side.add(new Stacked(preview, 0));
         side.add(new Stacked(colors, 10));
         side.add(new Stacked(layers, 10));
         side.add(new Stacked(slices, 10));
-        side.add(javax.swing.Box.createVerticalGlue());
+        side.add(Box.createVerticalGlue());
         return side;
     }
 
@@ -545,7 +552,7 @@ public final class PixelEditorPanel extends JPanel implements PixelEditorView {
             Image image = (Image) clipboard.getData(DataFlavor.imageFlavor);
             BufferedImage buffered = new BufferedImage(image.getWidth(null), image.getHeight(null),
                     BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D g = buffered.createGraphics();
+            Graphics2D g = buffered.createGraphics();
             g.drawImage(image, 0, 0, null);
             g.dispose();
             int width = buffered.getWidth();
@@ -787,7 +794,7 @@ public final class PixelEditorPanel extends JPanel implements PixelEditorView {
         @Override public void onSwatchMoved(int from, int to) { }
         @Override public void onPaletteSorted() { }
         @Override public void onPaletteFromImage() { }
-        @Override public void onPaletteCopied(java.nio.file.Path png) { }
+        @Override public void onPaletteCopied(Path png) { }
         @Override public void onPaletteSaveRequested() { }
         @Override public void onPaletteMenuRequested() { }
         @Override public void onPaletteLoaded(String name) { }

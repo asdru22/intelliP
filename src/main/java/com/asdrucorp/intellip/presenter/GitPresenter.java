@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -261,7 +262,7 @@ public class GitPresenter implements GitView.Listener {
         List<Path> files = host.openFiles();
         baseKeys.keySet().retainAll(files);
         Map<Path, String> paths = new HashMap<>();
-        Set<Path> added = new java.util.HashSet<>();
+        Set<Path> added = new HashSet<>();
         for (Path file : files) {
             String path = current == null ? null : relative(folder, file);
             GitChange change = path == null ? null : current.changes().stream()

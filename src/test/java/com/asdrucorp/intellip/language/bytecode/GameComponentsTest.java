@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.language.json.Shape;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -66,7 +67,7 @@ class GameComponentsTest {
 
     @Test
     void withoutTheGameNothingIsRead() {
-        assertThat(GameComponents.read(new ClassIndex(java.util.Map.of()))).isSameAs(ComponentInfo.EMPTY);
+        assertThat(GameComponents.read(new ClassIndex(Map.of()))).isSameAs(ComponentInfo.EMPTY);
     }
 
     @Test

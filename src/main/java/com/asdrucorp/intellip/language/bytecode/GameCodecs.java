@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Reads the game's codecs out of its code: every {@code RecordCodecBuilder} with its fields and what each field reads
@@ -482,7 +483,7 @@ public final class GameCodecs {
      * Describes many codecs with one reader, so a codec met twice is read once and gives the same {@link CodecType}
      * (records stay shared).
      */
-    static java.util.function.Function<Value, CodecType> describer(ClassIndex classes) {
+    static Function<Value, CodecType> describer(ClassIndex classes) {
         GameCodecs reader = new GameCodecs(classes);
         return value -> reader.describe(value, null, 0);
     }

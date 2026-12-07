@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Drives one {@link PixelEditorView}: the tools, layers, palette, colors and undo history of one PNG, opened and saved
@@ -1158,7 +1159,7 @@ public final class PixelEditorPresenter implements PixelEditorView.Listener {
         view.showSelection(selection);
     }
 
-    private void edit(java.util.function.UnaryOperator<Sprite> change) {
+    private void edit(UnaryOperator<Sprite> change) {
         if (history == null) {
             return;
         }

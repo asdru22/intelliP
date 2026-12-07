@@ -9,6 +9,8 @@ import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
+import java.io.StringReader;
+import java.io.StringWriter;
 import java.util.List;
 import java.util.Map;
 
@@ -153,9 +155,9 @@ class CodecSchemaTest {
 
     @Test
     void theCodecSchemaSurvivesTheCache() throws Exception {
-        java.io.StringWriter out = new java.io.StringWriter();
+        StringWriter out = new StringWriter();
         JsonSchemaCodec.write(schema(), out);
-        JsonSchema read = JsonSchemaCodec.read(new java.io.StringReader(out.toString())).orElseThrow();
+        JsonSchema read = JsonSchemaCodec.read(new StringReader(out.toString())).orElseThrow();
         assertThat(read.root("minecraft:advancement").fields().get("rewards").fields().get("function").reference().id())
                 .isEqualTo("function");
     }
@@ -331,9 +333,9 @@ class CodecSchemaTest {
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         CodecType.Record setCount = record("set_count", Map.of("count", new CodecType.Plain(Shape.NUMBER, false)));
         builder.addCodecs(List.of(), Map.of(), Map.of("minecraft:loot_function_type", Map.of("minecraft:set_count", setCount)));
-        java.io.StringWriter out = new java.io.StringWriter();
+        StringWriter out = new StringWriter();
         JsonSchemaCodec.write(builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES), out);
-        JsonSchema read = JsonSchemaCodec.read(new java.io.StringReader(out.toString())).orElseThrow();
+        JsonSchema read = JsonSchemaCodec.read(new StringReader(out.toString())).orElseThrow();
         assertThat(requireNonNull(read.variant("minecraft:loot_function_type", "minecraft:set_count")).fields()).containsOnlyKeys("count");
     }
 

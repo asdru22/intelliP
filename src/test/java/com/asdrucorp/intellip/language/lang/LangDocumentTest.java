@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language.lang;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -22,7 +23,7 @@ class LangDocumentTest {
 
         assertThat(document.valid()).isTrue();
         assertThat(document.entries()).containsExactly(
-                java.util.Map.entry("block.demo.ore", "Ore"), java.util.Map.entry("item.demo.wand", "Magic Wand"));
+                Map.entry("block.demo.ore", "Ore"), Map.entry("item.demo.wand", "Magic Wand"));
     }
 
     @Test

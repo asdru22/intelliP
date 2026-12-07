@@ -30,10 +30,12 @@ import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import java.awt.AWTEvent;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.EventQueue;
 import java.awt.GridBagLayout;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -172,7 +174,7 @@ public final class EditorTabsPanel extends JPanel implements EditorTabsView {
                 }
             }
         });
-        strip.addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
+        strip.addMouseMotionListener(new MouseMotionAdapter() {
             @Override
             public void mouseDragged(MouseEvent e) {
                 drag(e);
@@ -191,7 +193,7 @@ public final class EditorTabsPanel extends JPanel implements EditorTabsView {
         String title = strip.getTitleAt(from);
         Icon icon = strip.getIconAt(from);
         String tooltip = strip.getToolTipTextAt(from);
-        java.awt.Color foreground = strip.getForegroundAt(from);
+        Color foreground = strip.getForegroundAt(from);
         updating = true;
         try {
             strip.removeTabAt(from);

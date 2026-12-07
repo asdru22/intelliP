@@ -8,6 +8,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
@@ -95,7 +96,7 @@ public final class CoordinatesArgument extends TextArgument {
     }
 
     private String repeat(String symbol) {
-        return String.join(" ", java.util.Collections.nCopies(count, symbol));
+        return String.join(" ", Collections.nCopies(count, symbol));
     }
 
     @Override

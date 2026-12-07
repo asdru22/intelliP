@@ -14,9 +14,11 @@ import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
 import com.asdrucorp.intellip.minecraft.VanillaFilesChangedEvent;
 import com.asdrucorp.intellip.misode.JsonSync;
 import com.asdrucorp.intellip.pixelart.PixelArtFiles;
+import com.asdrucorp.intellip.project.WorldStructures;
 import com.asdrucorp.intellip.settings.SidebarWidths;
 import com.asdrucorp.intellip.sound.OggVorbis;
 import com.asdrucorp.intellip.sound.SoundOutput;
+import com.asdrucorp.intellip.structure.AssetSource;
 import com.asdrucorp.intellip.structure.NbtIo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
@@ -28,6 +30,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.Comparator;
@@ -279,7 +282,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         try {
             Files.createDirectories(target.getParent());
             Files.writeString(target, ExtractFunction.content(extraction.commands()), StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE_NEW);
+                    StandardOpenOption.CREATE_NEW);
         } catch (IOException | RuntimeException e) {
             messageObserver.accept("Could not create " + target.getFileName() + ": " + e.getMessage());
             return;
@@ -407,8 +410,8 @@ public class EditorPresenter implements EditorTabsView.Listener {
     private final Executor soundDecoding;
     private Supplier<Optional<Path>> projectRoot = Optional::empty;
     /** Where structure previews read block models and textures. */
-    private StructurePresenter.Assets structureAssets = () -> com.asdrucorp.intellip.structure.AssetSource.NONE;
-    private java.util.function.Supplier<Optional<com.asdrucorp.intellip.project.WorldStructures.Setup>> structureWorld =
+    private StructurePresenter.Assets structureAssets = () -> AssetSource.NONE;
+    private Supplier<Optional<WorldStructures.Setup>> structureWorld =
             Optional::empty;
     /** Files opened read-only (vanilla files read out of the game's jars). */
     private Predicate<Path> readOnlyFiles = file -> false;
@@ -1069,7 +1072,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
      * Asked on the UI thread each time a structure tab opens or shows.
      */
     public void setStructureWorld(
-            java.util.function.Supplier<Optional<com.asdrucorp.intellip.project.WorldStructures.Setup>> world) {
+            Supplier<Optional<WorldStructures.Setup>> world) {
         this.structureWorld = world;
     }
 

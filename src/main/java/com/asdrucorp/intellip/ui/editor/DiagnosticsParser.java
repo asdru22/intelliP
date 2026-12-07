@@ -9,6 +9,7 @@ import org.fife.ui.rsyntaxtextarea.parser.ParseResult;
 import org.fife.ui.rsyntaxtextarea.parser.ParserNotice;
 
 import java.awt.Color;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -31,7 +32,7 @@ final class DiagnosticsParser extends AbstractParser {
      * A negative {@code delta} is a removal of {@code -delta} characters at {@code offset}.
      */
     void edited(int offset, int delta) {
-        List<Diagnostic> shifted = new java.util.ArrayList<>(diagnostics.size());
+        List<Diagnostic> shifted = new ArrayList<>(diagnostics.size());
         for (Diagnostic d : diagnostics) {
             int removedEnd = offset - delta;
             int start = d.start();

@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
+import com.asdrucorp.intellip.project.WorldStructures;
 import com.asdrucorp.intellip.structure.AssetSource;
 import com.asdrucorp.intellip.structure.NbtIo;
 import com.asdrucorp.intellip.structure.NbtTag;
@@ -14,9 +15,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -104,7 +107,7 @@ class StructurePresenterTest {
     }
 
     private static NbtTag.ListTag ints(int... values) {
-        return NbtTag.ListTag.of(java.util.Arrays.stream(values).mapToObj(NbtTag.IntTag::new).toList());
+        return NbtTag.ListTag.of(Arrays.stream(values).mapToObj(NbtTag.IntTag::new).toList());
     }
 
     private static NbtTag.CompoundTag block(int x, int y, int z, int state) {
@@ -216,7 +219,7 @@ class StructurePresenterTest {
         Files.createDirectories(saved.getParent());
         Files.write(saved, Files.readAllBytes(target));
         StructurePresenter presenter = presenter();
-        presenter.setWorldSource(() -> java.util.Optional.of(new com.asdrucorp.intellip.project.WorldStructures.Setup(
+        presenter.setWorldSource(() -> Optional.of(new WorldStructures.Setup(
                 folder.resolve("saves/Test"), folder.resolve("project"), List.of(datapack), "structure", List.of())));
 
         presenter.open(target);
@@ -237,7 +240,7 @@ class StructurePresenterTest {
     @Test
     void noWorldStructureHidesTheButton() throws IOException {
         StructurePresenter presenter = presenter();
-        presenter.setWorldSource(() -> java.util.Optional.of(new com.asdrucorp.intellip.project.WorldStructures.Setup(
+        presenter.setWorldSource(() -> Optional.of(new WorldStructures.Setup(
                 folder.resolve("saves/Test"), folder, List.of(), "structure", List.of())));
 
         presenter.open(write(true));

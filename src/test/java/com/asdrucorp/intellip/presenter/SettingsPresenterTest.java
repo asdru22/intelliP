@@ -1,9 +1,11 @@
 package com.asdrucorp.intellip.presenter;
 
+import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.settings.KeyAction;
 import com.asdrucorp.intellip.settings.Keymap;
 import com.asdrucorp.intellip.settings.SettingsStore;
 import com.asdrucorp.intellip.settings.Shortcut;
+import com.asdrucorp.intellip.settings.SidebarWidths;
 import com.asdrucorp.intellip.settings.UserSettings;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -77,7 +79,7 @@ class SettingsPresenterTest {
         }
 
         Keymap keymap;
-        com.asdrucorp.intellip.settings.SidebarWidths sidebars;
+        SidebarWidths sidebars;
 
         @Override
         public void applyKeymap(Keymap keymap) {
@@ -85,7 +87,7 @@ class SettingsPresenterTest {
         }
 
         @Override
-        public void setSidebars(com.asdrucorp.intellip.settings.SidebarWidths widths) {
+        public void setSidebars(SidebarWidths widths) {
             this.sidebars = widths;
         }
     }
@@ -132,16 +134,16 @@ class SettingsPresenterTest {
     @Test
     void imageEditorSidebarWidthsSurviveARestart() {
         attached();
-        assertThat(host.sidebars).isEqualTo(com.asdrucorp.intellip.settings.SidebarWidths.DEFAULT);
+        assertThat(host.sidebars).isEqualTo(SidebarWidths.DEFAULT);
         SettingsPresenter presenter = new SettingsPresenter(new SettingsStore(dir.resolve("settings.json")), defaults);
         presenter.attach(new FakeView(), new FakeHost());
-        presenter.sidebarsResized(new com.asdrucorp.intellip.settings.SidebarWidths(120, 9999));
+        presenter.sidebarsResized(new SidebarWidths(120, 9999));
 
         FakeHost restartedHost = new FakeHost();
         new SettingsPresenter(new SettingsStore(dir.resolve("settings.json")), defaults).attach(new FakeView(),
                 restartedHost);
-        assertThat(restartedHost.sidebars).isEqualTo(new com.asdrucorp.intellip.settings.SidebarWidths(120,
-                com.asdrucorp.intellip.settings.SidebarWidths.MAX_SIDE));
+        assertThat(restartedHost.sidebars).isEqualTo(new SidebarWidths(120,
+                SidebarWidths.MAX_SIDE));
     }
 
     @Test
@@ -268,7 +270,7 @@ class SettingsPresenterTest {
     void wordWrapReachesEveryTabAndNewOnes() {
         EditorPresenterTest.FakeTabsView tabs = new EditorPresenterTest.FakeTabsView();
         EditorPresenter editors = new EditorPresenter(
-                com.asdrucorp.intellip.language.FallbackGrammar::languageSupport, Runnable::run, Runnable::run);
+                FallbackGrammar::languageSupport, Runnable::run, Runnable::run);
         editors.attach(tabs);
         editors.setWordWrap(true);
         assertThat(tabs.tabs).allMatch(tab -> tab.wordWrap);

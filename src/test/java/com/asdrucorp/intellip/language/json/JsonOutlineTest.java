@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language.json;
 import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.FoldRegion;
 import com.asdrucorp.intellip.language.OutlineNode;
+import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -99,8 +100,8 @@ class JsonOutlineTest {
         OutlineNode entries = pools.children().getFirst().children().get(1);
         assertThat(entries.label()).isEqualTo("entries");
         assertThat(entries.children()).extracting(OutlineNode::label, OutlineNode::detail)
-                .containsExactly(org.assertj.core.groups.Tuple.tuple("[0]", "item"),
-                        org.assertj.core.groups.Tuple.tuple("[1]", "item"));
+                .containsExactly(Tuple.tuple("[0]", "item"),
+                        Tuple.tuple("[1]", "item"));
         assertThat(entries.children().get(1).children().get(1).children().getFirst().detail()).isEqualTo("set_count");
     }
 

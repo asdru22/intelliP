@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.git;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -72,7 +73,7 @@ public record GitStatus(String branch, String head, String upstream, int ahead, 
                 changes.add(new GitChange(entry.substring(2), GitChange.Kind.UNTRACKED));
             }
         }
-        changes.sort(java.util.Comparator.comparing(GitChange::path));
+        changes.sort(Comparator.comparing(GitChange::path));
         return new GitStatus(branch, head, upstream, ahead, behind, changes, false);
     }
 

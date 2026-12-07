@@ -4,6 +4,7 @@ import com.asdrucorp.intellip.language.json.NumberRange;
 
 import java.lang.classfile.CodeElement;
 import java.lang.classfile.CodeModel;
+import java.lang.classfile.Instruction;
 import java.lang.classfile.Label;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
@@ -13,12 +14,15 @@ import java.lang.classfile.instruction.InvokeInstruction;
 import java.lang.classfile.instruction.LabelTarget;
 import java.lang.classfile.instruction.LoadInstruction;
 import java.lang.classfile.instruction.OperatorInstruction;
+import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.reflect.AccessFlag;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The bounds a validating lambda checks a number against: {@code Codec.INT.validate(value -> value.compareTo(min) >= 0
@@ -80,7 +84,7 @@ final class Bounds {
             return null;
         }
         int[] slotToParam = new int[256];
-        java.util.Arrays.fill(slotToParam, -1);
+        Arrays.fill(slotToParam, -1);
         int slot = 0;
         for (int i = 0; i < params && slot < slotToParam.length; i++) {
             slotToParam[slot] = i;
@@ -125,13 +129,13 @@ final class Bounds {
                             if (pop(stack) instanceof Compare c) {
                                 compare = c;
                             }
-                            op = opcode.name().substring(2).toLowerCase(java.util.Locale.ROOT);
+                            op = opcode.name().substring(2).toLowerCase(Locale.ROOT);
                         }
                         case IF_ICMPLT, IF_ICMPLE, IF_ICMPGT, IF_ICMPGE -> {
                             Item right = pop(stack);
                             Item left = pop(stack);
                             compare = new Compare(left, right);
-                            op = opcode.name().substring("IF_ICMP".length()).toLowerCase(java.util.Locale.ROOT);
+                            op = opcode.name().substring("IF_ICMP".length()).toLowerCase(Locale.ROOT);
                         }
                         default -> stack.clear();
                     }
@@ -173,7 +177,7 @@ final class Bounds {
                         }
                     }
                 }
-                case java.lang.classfile.Instruction _ -> stack.clear();
+                case Instruction _ -> stack.clear();
                 default -> {
                 }
             }
@@ -281,7 +285,7 @@ final class Bounds {
                     return false;
                 }
             }
-            if (elements.get(i) instanceof java.lang.classfile.instruction.ReturnInstruction) {
+            if (elements.get(i) instanceof ReturnInstruction) {
                 return null;
             }
         }

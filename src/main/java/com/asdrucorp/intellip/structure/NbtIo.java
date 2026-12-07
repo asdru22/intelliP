@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -13,11 +14,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import java.util.zip.InflaterInputStream;
+import java.util.zip.ZipException;
 
 /**
  * Reads and writes Minecraft's binary NBT files (Java edition: big endian, modified UTF-8 strings, a named compound at
@@ -48,7 +51,7 @@ public final class NbtIo {
 
     public static boolean isNbt(Path file) {
         Path name = file.getFileName();
-        return name != null && name.toString().toLowerCase(java.util.Locale.ROOT).endsWith(".nbt");
+        return name != null && name.toString().toLowerCase(Locale.ROOT).endsWith(".nbt");
     }
 
     public static NbtFile read(Path file) throws IOException {
@@ -77,7 +80,7 @@ public final class NbtIo {
             String name = in.readUTF();
             NbtTag.CompoundTag root = (NbtTag.CompoundTag) new Reader(in).payload(type, 0);
             return new NbtFile(name, root, compression);
-        } catch (java.io.EOFException e) {
+        } catch (EOFException e) {
             throw new IOException("the file ends in the middle of a tag", e);
         } catch (UTFDataFormatException e) {
             throw new IOException("bad string: " + e.getMessage(), e);
@@ -125,7 +128,7 @@ public final class NbtIo {
                 out.write(buffer, 0, n);
             }
             return out.toByteArray();
-        } catch (java.util.zip.ZipException e) {
+        } catch (ZipException e) {
             throw new IOException("broken compressed data: " + e.getMessage(), e);
         }
     }

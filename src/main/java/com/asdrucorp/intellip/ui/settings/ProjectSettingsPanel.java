@@ -16,6 +16,7 @@ import javax.swing.JComboBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.UIManager;
 import java.awt.CardLayout;
@@ -296,7 +297,7 @@ public final class ProjectSettingsPanel extends JPanel implements ProjectSetting
 
     @Override
     public void showWarning(String title, String message) {
-        javax.swing.JOptionPane.showMessageDialog(this, message, title, javax.swing.JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, title, JOptionPane.WARNING_MESSAGE);
     }
 
     @Override

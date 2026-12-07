@@ -49,9 +49,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
@@ -507,15 +511,15 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
      */
     static Map<String, Map<String, CodecType>> registered(Map<String, Map<String, CodecType>> variants,
                                                           RegistryData registries) {
-        Map<String, Map<String, CodecType>> kept = new java.util.LinkedHashMap<>();
+        Map<String, Map<String, CodecType>> kept = new LinkedHashMap<>();
         variants.forEach((registry, types) -> {
             List<String> entries = registries.entries(registry);
             if (entries.isEmpty()) {
                 kept.put(registry, types);
                 return;
             }
-            java.util.Set<String> known = new java.util.HashSet<>(entries.stream().map(RegistryData::normalize).toList());
-            Map<String, CodecType> filtered = new java.util.LinkedHashMap<>();
+            Set<String> known = new HashSet<>(entries.stream().map(RegistryData::normalize).toList());
+            Map<String, CodecType> filtered = new LinkedHashMap<>();
             types.forEach((id, type) -> {
                 if (known.contains(RegistryData.normalize(id))) {
                     filtered.put(id, type);
@@ -537,7 +541,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
         JsonSchemaBuilder builder = new JsonSchemaBuilder(resources.layout());
         // codecs first: the keys their dispatches use split the vanilla objects learned below into types
         GameCodecs.Result codecs = GameCodecs.read(classes);
-        Map<String, String> argumentKinds = new java.util.HashMap<>();
+        Map<String, String> argumentKinds = new HashMap<>();
         builder.addCodecs(codecs.records(), argumentRoots(classes, codecs.roots(), argumentKinds),
                 registered(codecs.variants(), registries), codecs.folders());
         builder.addArgumentKinds(argumentKinds);
@@ -579,10 +583,10 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
      * ({@code LootItemFunctions.DIRECT_CODEC}: one function or a list), that codec under
      * {@link JsonSchema#argumentKind}.
      */
-    static Map<String, com.asdrucorp.intellip.language.json.CodecType> argumentRoots(
-            ClassIndex classes, Map<String, com.asdrucorp.intellip.language.json.CodecType> roots,
+    static Map<String, CodecType> argumentRoots(
+            ClassIndex classes, Map<String, CodecType> roots,
             Map<String, String> kinds) {
-        Map<String, com.asdrucorp.intellip.language.json.CodecType> all = new java.util.HashMap<>(roots);
+        Map<String, CodecType> all = new HashMap<>(roots);
         try {
             for (GameArgumentInfo info : GameArguments.read(classes).values()) {
                 // a parser with no registry reads no inline value of a kind (component, style: SNBT arguments)
@@ -590,7 +594,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
                     continue;
                 }
                 var codec = GameCodecs.describeField(classes, info.codecOwner(), info.codecField());
-                if (codec != null && !(codec instanceof com.asdrucorp.intellip.language.json.CodecType.Unknown)) {
+                if (codec != null && !(codec instanceof CodecType.Unknown)) {
                     all.put(JsonSchema.argumentKind(info.parser()), codec);
                     kinds.put(info.parser(), info.registry());
                 }

@@ -8,6 +8,7 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -77,7 +78,7 @@ final class ColorWheel extends JComponent {
             double angle = Math.toDegrees(Math.atan2(centerY() - e.getY(), e.getX() - centerX()));
             hue = Colors.normalizeHue(angle);
         } else if (dragging == 2) {
-            java.awt.Rectangle box = squareBounds();
+            Rectangle box = squareBounds();
             saturation = Math.clamp((e.getX() - box.x) / (double) Math.max(1, box.width - 1), 0, 1);
             value = Math.clamp(1 - (e.getY() - box.y) / (double) Math.max(1, box.height - 1), 0, 1);
         } else {
@@ -106,10 +107,10 @@ final class ColorWheel extends JComponent {
         return Math.min(getWidth(), getHeight()) / 2.0 - 2;
     }
 
-    private java.awt.Rectangle squareBounds() {
+    private Rectangle squareBounds() {
         double inner = radius() - RING - 3;
         int side = (int) Math.floor(inner * Math.sqrt(2)) - 2;
-        return new java.awt.Rectangle((int) Math.round(centerX() - side / 2.0), (int) Math.round(centerY() - side / 2.0),
+        return new Rectangle((int) Math.round(centerX() - side / 2.0), (int) Math.round(centerY() - side / 2.0),
                 side, side);
     }
 
@@ -129,7 +130,7 @@ final class ColorWheel extends JComponent {
             int y0 = (int) Math.round(centerY() - size / 2.0);
             g.drawImage(ring, x0, y0, size, size, null);
 
-            java.awt.Rectangle box = squareBounds();
+            Rectangle box = squareBounds();
             if (box.width > 0) {
                 int squarePixels = (int) Math.ceil(box.width * scale);
                 if (square == null || squareHue != hue || squareSize != squarePixels) {

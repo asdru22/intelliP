@@ -16,7 +16,9 @@ import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -314,7 +316,7 @@ class GitPresenterTest {
             return "+x";
         }
 
-        final java.util.Map<String, String> committed = new java.util.HashMap<>();
+        final Map<String, String> committed = new HashMap<>();
 
         @Override
         public Optional<String> headText(Path root, String path) {
@@ -466,7 +468,7 @@ class GitPresenterTest {
 
         GitStatus gitStatus;
         final List<Path> openFiles = new ArrayList<>();
-        final java.util.Map<Path, String> baseTexts = new java.util.HashMap<>();
+        final Map<Path, String> baseTexts = new HashMap<>();
 
         @Override
         public void statusChanged(GitStatus status) {

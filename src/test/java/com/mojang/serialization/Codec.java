@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 public interface Codec<A> {
 
@@ -16,7 +18,7 @@ public interface Codec<A> {
     Codec<Boolean> BOOL = new Codec<>() { };
     Codec<Float> FLOAT = new Codec<>() { };
     Codec<Long> LONG = new Codec<>() { };
-    Codec<java.util.stream.IntStream> INT_STREAM = new Codec<>() { };
+    Codec<IntStream> INT_STREAM = new Codec<>() { };
 
     static Codec<String> string(int minLength, int maxLength) {
         return STRING;
@@ -79,7 +81,7 @@ public interface Codec<A> {
         return new Codec<>() { };
     }
 
-    static <A> Codec<A> lazyInitialized(java.util.function.Supplier<Codec<A>> delegate) {
+    static <A> Codec<A> lazyInitialized(Supplier<Codec<A>> delegate) {
         return new Codec<>() { };
     }
 

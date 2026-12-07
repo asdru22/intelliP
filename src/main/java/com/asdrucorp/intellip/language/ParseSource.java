@@ -2,7 +2,9 @@ package com.asdrucorp.intellip.language;
 
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The Brigadier "source" type. The IDE only parses commands and never executes them, so the source carries no game
@@ -74,7 +76,7 @@ public final class ParseSource {
         if (symbols.translations().isEmpty()) {
             return translations;
         }
-        java.util.Set<String> all = new java.util.LinkedHashSet<>(symbols.translations());
+        Set<String> all = new LinkedHashSet<>(symbols.translations());
         all.addAll(translations);
         return List.copyOf(all);
     }

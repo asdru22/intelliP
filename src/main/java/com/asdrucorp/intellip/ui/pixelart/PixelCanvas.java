@@ -11,18 +11,23 @@ import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.TexturePaint;
 import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
@@ -30,6 +35,8 @@ import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.OptionalInt;
 
 /**
  * The drawing surface: the image zoomed with sharp pixels over a checkerboard, a pixel grid, the selection's marching
@@ -70,7 +77,7 @@ final class PixelCanvas extends JComponent {
     private int tileSize = 16;
     /** The slice tool is active: the tile grid and slices show whatever the toggles say. */
     private boolean slicing;
-    private java.util.List<SliceRow> slices = java.util.List.of();
+    private List<SliceRow> slices = List.of();
     private int selectedSlice = -1;
     /** Whether slice outlines and names are drawn over the image. */
     private boolean slicesShown = true;
@@ -208,9 +215,9 @@ final class PixelCanvas extends JComponent {
                 }
             }
         });
-        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_EQUALS, InputEvent.CTRL_DOWN_MASK),
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_EQUALS, InputEvent.CTRL_DOWN_MASK),
                 "zoom-in");
-        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_MINUS, InputEvent.CTRL_DOWN_MASK),
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_MINUS, InputEvent.CTRL_DOWN_MASK),
                 "zoom-out");
         getActionMap().put("zoom-in", new AbstractAction() {
             @Override
@@ -261,11 +268,11 @@ final class PixelCanvas extends JComponent {
     }
 
     /** The color of pixel {@code (x, y)}, or empty outside the image. */
-    java.util.OptionalInt colorAt(int x, int y) {
+    OptionalInt colorAt(int x, int y) {
         if (image == null || x < 0 || y < 0 || x >= imageWidth || y >= imageHeight) {
-            return java.util.OptionalInt.empty();
+            return OptionalInt.empty();
         }
-        return java.util.OptionalInt.of(image.getRGB(x, y));
+        return OptionalInt.of(image.getRGB(x, y));
     }
 
     int imageWidth() {
@@ -328,7 +335,7 @@ final class PixelCanvas extends JComponent {
     }
 
     /** The sprite sheet's slices, drawn over the image with their names; the selected one stands out. */
-    void showSlices(java.util.List<SliceRow> newSlices, int selected, int grid, boolean slicingTool) {
+    void showSlices(List<SliceRow> newSlices, int selected, int grid, boolean slicingTool) {
         slices = newSlices;
         selectedSlice = selected;
         tileSize = Math.max(1, grid);
@@ -485,7 +492,7 @@ final class PixelCanvas extends JComponent {
             paintSlices(g);
 
             if (outline != null) {
-                java.awt.Shape shape = toScreen.createTransformedShape(outline);
+                Shape shape = toScreen.createTransformedShape(outline);
                 g.setColor(Color.WHITE);
                 g.setStroke(new BasicStroke(1f));
                 g.draw(shape);
@@ -503,13 +510,13 @@ final class PixelCanvas extends JComponent {
         if (slices.isEmpty() || !slicesShown) {
             return;
         }
-        Color accent = javax.swing.UIManager.getColor("Component.focusColor");
+        Color accent = UIManager.getColor("Component.focusColor");
         Color normal = accent != null ? accent : new Color(0x3592C4);
         Color chosen = new Color(0xE8A33D);
         Color problem = new Color(0xDB5C5C);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        g.setFont(getFont().deriveFont(java.awt.Font.PLAIN, 11f));
-        java.awt.FontMetrics metrics = g.getFontMetrics();
+        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        FontMetrics metrics = g.getFontMetrics();
         for (int i = 0; i < slices.size(); i++) {
             SliceRow slice = slices.get(i);
             boolean selected = i == selectedSlice;
@@ -530,7 +537,7 @@ final class PixelCanvas extends JComponent {
             String name = slice.name().isEmpty() ? "?" : slice.name();
             int textWidth = metrics.stringWidth(name);
             if (w >= 24 && h >= metrics.getHeight() + 2) {
-                java.awt.Shape clipBefore = g.getClip();
+                Shape clipBefore = g.getClip();
                 g.clip(new Rectangle2D.Double(x, y, w, h));
                 g.setColor(new Color(0, 0, 0, 150));
                 g.fill(new Rectangle2D.Double(x + 1, y + 1, Math.min(textWidth + 6, w - 2), metrics.getHeight()));

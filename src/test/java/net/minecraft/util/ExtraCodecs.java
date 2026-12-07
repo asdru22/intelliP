@@ -6,7 +6,9 @@ package net.minecraft.util;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
+import com.mojang.serialization.MapCodec;
 
+import java.util.Optional;
 import java.util.function.Function;
 
 public final class ExtraCodecs {
@@ -43,9 +45,9 @@ public final class ExtraCodecs {
     }
 
     /** Like the game's: a field always written, read through DataFixerUpper's static {@code Codec.optionalField}. */
-    public static <A> com.mojang.serialization.MapCodec<A> optionalAlwaysPresentFieldOf(Codec<A> codec, String name,
+    public static <A> MapCodec<A> optionalAlwaysPresentFieldOf(Codec<A> codec, String name,
                                                                                          A defaultValue) {
-        return Codec.optionalField(name, codec, false).xmap(value -> value.orElse(defaultValue), java.util.Optional::of);
+        return Codec.optionalField(name, codec, false).xmap(value -> value.orElse(defaultValue), Optional::of);
     }
 
     /** Written the other way round: the failing comparison first. */

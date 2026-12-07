@@ -182,7 +182,7 @@ class TextComponentSchemaTest {
         JsonLanguageSupport keys = (JsonLanguageSupport) new McFunctionLanguageSupport(FallbackGrammar.grammar(),
                 VanillaSample.RESOURCES, new JsonResources(VanillaSample.REGISTRIES, schema)
                 .withTranslationKeys(List.of("item.minecraft.diamond")))
-                .withSymbols(com.asdrucorp.intellip.language.symbol.ProjectSymbols.of(List.of())
+                .withSymbols(ProjectSymbols.of(List.of())
                         .withTranslations(List.of("item.demo.wand")))
                 .forFile(ADVANCEMENT);
         String text = TITLE + "{\"translate\": \"|\"}}}";

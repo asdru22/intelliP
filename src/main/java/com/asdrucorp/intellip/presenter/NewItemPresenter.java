@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -288,7 +289,7 @@ public class NewItemPresenter implements NewItemView.Listener {
      * of the game, as ids.
      */
     private List<String> knownModifiers() {
-        Set<String> ids = new java.util.TreeSet<>();
+        Set<String> ids = new TreeSet<>();
         String folder = host.language().dataPackLayout().kind("minecraft:item_modifier").folder();
         Optional<Path> data = host.dataFolder();
         if (folder != null && data.isPresent() && Files.isDirectory(data.get())) {

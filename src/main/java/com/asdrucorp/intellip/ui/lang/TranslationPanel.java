@@ -41,6 +41,7 @@ import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.EnumMap;
+import java.util.EventObject;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -482,7 +483,7 @@ public final class TranslationPanel extends JPanel implements TranslationView {
         }
 
         @Override
-        public boolean editCellAt(int row, int column, java.util.EventObject event) {
+        public boolean editCellAt(int row, int column, EventObject event) {
             // A Ctrl+click on a missing cell asks to fill it; it does not start editing.
             if (event instanceof MouseEvent mouse && (mouse.isControlDown() || mouse.isMetaDown())) {
                 return false;
