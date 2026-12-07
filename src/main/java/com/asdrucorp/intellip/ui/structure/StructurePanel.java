@@ -59,6 +59,7 @@ public final class StructurePanel extends JPanel implements StructureView {
     private final JSlider layers = new JSlider(0, 0, 0);
     private final JToggleButton outline = toolButton(new JToggleButton("Outline", true), "Show the structure's bounds");
     private final JButton reset = toolButton(new JButton("Reset View"), "Look at the whole structure again (double-click)");
+    private final JButton copyFromWorld = toolButton(new JButton("Copy from World"), null);
     private Listener listener = new Listener() {
         @Override
         public void onPaletteChanged(int palette) {
@@ -70,6 +71,10 @@ public final class StructurePanel extends JPanel implements StructureView {
 
         @Override
         public void onBlockHovered(int block) {
+        }
+
+        @Override
+        public void onCopyFromWorldRequested() {
         }
     };
     /** Set while the view itself moves a control, so it is not reported back. */
@@ -111,6 +116,8 @@ public final class StructurePanel extends JPanel implements StructureView {
         });
         outline.addActionListener(_ -> canvas.redraw());
         reset.addActionListener(_ -> canvas.resetCamera());
+        copyFromWorld.addActionListener(_ -> listener.onCopyFromWorldRequested());
+        copyFromWorld.setVisible(false);
         setPalettes(1, 0);
         setLayers(1, 0);
         showLoading("");
@@ -136,6 +143,7 @@ public final class StructurePanel extends JPanel implements StructureView {
         layers.setMaximumSize(size);
         bar.add(layers);
         bar.add(Box.createHorizontalGlue());
+        bar.add(copyFromWorld);
         bar.add(outline);
         bar.add(reset);
         return bar;
@@ -156,6 +164,13 @@ public final class StructurePanel extends JPanel implements StructureView {
     @Override
     public void setListener(Listener listener) {
         this.listener = listener;
+    }
+
+    @Override
+    public void setWorldCopy(String description, boolean enabled) {
+        copyFromWorld.setVisible(description != null);
+        copyFromWorld.setToolTipText(description);
+        copyFromWorld.setEnabled(enabled);
     }
 
     @Override

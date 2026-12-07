@@ -17,6 +17,7 @@ public enum KeyAction {
     SETTINGS(Scope.MAIN_MENU, "Settings…", "ctrl alt S"),
     PROJECT_SETTINGS(Scope.MAIN_MENU, "Project Settings…", "ctrl alt shift S"),
     NEW_ITEM(Scope.MAIN_MENU, "New Item…"),
+    COPY_STRUCTURES(Scope.MAIN_MENU, "Copy Structures from World…"),
     EXIT(Scope.MAIN_MENU, "Exit", "ctrl Q"),
     FIND_IN_FILES(Scope.MAIN_MENU, "Find in Files…", "ctrl shift F"),
     GO_TO_FILE(Scope.MAIN_MENU, "Go to File…", "ctrl shift N"),

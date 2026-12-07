@@ -27,6 +27,7 @@ public final class ProjectSettingsStore {
     private static final Logger log = LoggerFactory.getLogger(ProjectSettingsStore.class);
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String ITEM_MODIFIERS = "itemModifiers";
+    private static final String STRUCTURE_COPIES = "structureCopies";
 
     private ProjectSettingsStore() {
     }
@@ -93,6 +94,49 @@ public final class ProjectSettingsStore {
             JsonArray array = new JsonArray();
             functions.forEach(function -> array.add(function.deepCopy()));
             json.add(ITEM_MODIFIERS, array);
+        }
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The rules Tools → Copy Structures from World… copies with ({@code "structureCopies": [{"sourceNamespace": "",
+     * "sourceFolder": "rooms", "pack": "datapack", "namespace": "brt", "folder": "dungeon/rooms"}]}), empty when none
+     * were saved.
+     */
+    public static List<WorldStructures.Rule> structureRules(Path root) {
+        JsonElement value = read(file(root)).get(STRUCTURE_COPIES);
+        List<WorldStructures.Rule> rules = new ArrayList<>();
+        if (value != null && value.isJsonArray()) {
+            for (JsonElement element : value.getAsJsonArray()) {
+                if (element.isJsonObject()) {
+                    JsonObject rule = element.getAsJsonObject();
+                    rules.add(new WorldStructures.Rule(string(rule, "sourceNamespace"), string(rule, "sourceFolder"),
+                            string(rule, "pack"), string(rule, "namespace"), string(rule, "folder")));
+                }
+            }
+        }
+        return rules;
+    }
+
+    /** Saves the rules of Copy Structures from World…, keeping every other setting. */
+    public static void saveStructureRules(Path root, List<WorldStructures.Rule> rules) throws IOException {
+        Path file = file(root);
+        JsonObject json = read(file);
+        if (rules.isEmpty()) {
+            json.remove(STRUCTURE_COPIES);
+        } else {
+            JsonArray array = new JsonArray();
+            for (WorldStructures.Rule rule : rules) {
+                JsonObject object = new JsonObject();
+                object.addProperty("sourceNamespace", rule.sourceNamespace());
+                object.addProperty("sourceFolder", rule.sourceFolder());
+                object.addProperty("pack", rule.pack());
+                object.addProperty("namespace", rule.namespace());
+                object.addProperty("folder", rule.folder());
+                array.add(object);
+            }
+            json.add(STRUCTURE_COPIES, array);
         }
         Files.createDirectories(file.getParent());
         Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);

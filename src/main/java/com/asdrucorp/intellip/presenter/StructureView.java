@@ -18,6 +18,9 @@ public interface StructureView extends TabView {
 
         /** The mouse is over the block with this index in the structure's block list, or -1 over none. */
         void onBlockHovered(int block);
+
+        /** The user asked to copy the world's saved structure over this file. */
+        void onCopyFromWorldRequested();
     }
 
     void setListener(Listener listener);
@@ -42,4 +45,10 @@ public interface StructureView extends TabView {
 
     /** What the block under the mouse is, or empty. */
     void showHovered(String text);
+
+    /**
+     * The Copy from World button: hidden when {@code description} is null (no world structure copies onto this file),
+     * else shown with {@code description} as its tooltip, enabled when copying would change the file.
+     */
+    void setWorldCopy(String description, boolean enabled);
 }

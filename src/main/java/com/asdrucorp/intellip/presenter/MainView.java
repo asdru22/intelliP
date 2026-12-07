@@ -39,6 +39,9 @@ public interface MainView {
 
         /** Tools → New Item…: the files of a new custom item (loot table, model, texture, name). */
         void onNewItemRequested();
+
+        /** Tools → Copy Structures from World…: structures saved in the test world into the data packs. */
+        void onCopyStructuresRequested();
     }
 
     void setListener(Listener listener);
@@ -109,6 +112,9 @@ public interface MainView {
 
     /** A new, unopened New Item dialog owned by this window. */
     NewItemView createNewItemView();
+
+    /** A new, unopened Copy Structures from World window owned by this window. */
+    StructureCopyView createStructureCopyView();
 
     void setCaretPosition(int line, int column);
 

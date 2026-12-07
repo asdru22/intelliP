@@ -4,6 +4,7 @@ import com.asdrucorp.intellip.presenter.BlockbenchView;
 import com.asdrucorp.intellip.presenter.ConsoleView;
 import com.asdrucorp.intellip.presenter.EditorTabsView;
 import com.asdrucorp.intellip.presenter.NewItemView;
+import com.asdrucorp.intellip.presenter.StructureCopyView;
 import com.asdrucorp.intellip.presenter.GitView;
 import com.asdrucorp.intellip.presenter.MainView;
 import com.asdrucorp.intellip.presenter.MisodeView;
@@ -364,6 +365,8 @@ public final class MainFrame extends JFrame implements MainView {
         JMenu tools = new JMenu("Tools");
         tools.setMnemonic('T');
         tools.add(keyed(new JMenuItem("New Item…"), KeyAction.NEW_ITEM, () -> listener.onNewItemRequested()));
+        tools.add(keyed(new JMenuItem("Copy Structures from World…"), KeyAction.COPY_STRUCTURES,
+                () -> listener.onCopyStructuresRequested()));
 
         JMenu window = new JMenu("Window");
         window.setMnemonic('W');
@@ -779,6 +782,11 @@ public final class MainFrame extends JFrame implements MainView {
     @Override
     public NewItemView createNewItemView() {
         return new NewItemDialog(this);
+    }
+
+    @Override
+    public StructureCopyView createStructureCopyView() {
+        return new StructureCopyDialog(this);
     }
 
     @Override

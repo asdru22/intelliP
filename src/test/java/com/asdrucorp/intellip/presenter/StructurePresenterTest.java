@@ -33,6 +33,14 @@ class StructurePresenterTest {
         int maxY;
         String details;
         String hovered;
+        String worldCopy;
+        boolean worldCopyEnabled;
+
+        @Override
+        public void setWorldCopy(String description, boolean enabled) {
+            worldCopy = description;
+            worldCopyEnabled = enabled;
+        }
 
         @Override
         public void setListener(Listener listener) {
@@ -196,5 +204,44 @@ class StructurePresenterTest {
         presenter().open(file);
 
         assertThat(view.error).startsWith("Cannot show broken.nbt");
+    }
+
+    @Test
+    void copyFromWorldReplacesTheFileWithTheWorldsStructure() throws IOException {
+        Path datapack = folder.resolve("project/datapack");
+        Path target = datapack.resolve("data/brt/structure/tower.nbt");
+        Files.createDirectories(target.getParent());
+        Files.copy(write(true), target);
+        Path saved = folder.resolve("saves/Test/generated/brt/structures/tower.nbt");
+        Files.createDirectories(saved.getParent());
+        Files.write(saved, Files.readAllBytes(target));
+        StructurePresenter presenter = presenter();
+        presenter.setWorldSource(() -> java.util.Optional.of(new com.asdrucorp.intellip.project.WorldStructures.Setup(
+                folder.resolve("saves/Test"), folder.resolve("project"), List.of(datapack), "structure", List.of())));
+
+        presenter.open(target);
+        assertThat(view.worldCopy).startsWith("Same as brt:tower");
+        assertThat(view.worldCopyEnabled).isFalse();
+
+        Files.write(saved, new byte[]{1, 2, 3});
+        presenter.reloadIfChanged(target);
+        assertThat(view.worldCopy).startsWith("Replace this file with brt:tower");
+        assertThat(view.worldCopyEnabled).isTrue();
+
+        view.listener.onCopyFromWorldRequested();
+        assertThat(target).hasBinaryContent(new byte[]{1, 2, 3});
+        assertThat(messages).contains("Copied brt:tower from the world");
+        assertThat(view.worldCopyEnabled).isFalse();
+    }
+
+    @Test
+    void noWorldStructureHidesTheButton() throws IOException {
+        StructurePresenter presenter = presenter();
+        presenter.setWorldSource(() -> java.util.Optional.of(new com.asdrucorp.intellip.project.WorldStructures.Setup(
+                folder.resolve("saves/Test"), folder, List.of(), "structure", List.of())));
+
+        presenter.open(write(true));
+
+        assertThat(view.worldCopy).isNull();
     }
 }

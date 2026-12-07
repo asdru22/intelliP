@@ -13,6 +13,8 @@ import com.asdrucorp.intellip.project.CreatedProject;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
 import com.asdrucorp.intellip.project.MinecraftWorlds;
 import com.asdrucorp.intellip.project.ProjectSettingsStore;
+import com.asdrucorp.intellip.project.WorldStructures;
+import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.project.RecentFolders;
 import com.asdrucorp.intellip.settings.Keymap;
 import com.asdrucorp.intellip.settings.SidebarWidths;
@@ -55,6 +57,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final OutlinePresenter outlinePresenter;
     private final UpdatePresenter updatePresenter;
     private final NewItemPresenter newItemPresenter;
+    private final StructureCopyPresenter structureCopyPresenter;
     /** The Minecraft cache: files below it (vanilla files read out of the jars) open read-only. */
     private final Path minecraftCache;
     private final RecentFolders recentFolders;
@@ -79,6 +82,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          SymbolIndexer symbolIndexer, VanillaPresenter vanillaPresenter,
                          OutlinePresenter outlinePresenter,
                          UpdatePresenter updatePresenter, NewItemPresenter newItemPresenter,
+                         StructureCopyPresenter structureCopyPresenter,
                          RecentFolders recentFolders,
                          LanguageSupportProvider languages, UiExecutor ui,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
@@ -101,6 +105,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.outlinePresenter = outlinePresenter;
         this.updatePresenter = updatePresenter;
         this.newItemPresenter = newItemPresenter;
+        this.structureCopyPresenter = structureCopyPresenter;
         this.minecraftCache = properties.minecraft().resolvedCacheDir().toAbsolutePath().normalize();
         this.recentFolders = recentFolders;
         this.languages = languages;
@@ -352,6 +357,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
             return AssetSource.chain(sources);
         });
+        editorPresenter.setStructureWorld(() -> worldStructures(structureRules()));
         outlinePresenter.attach(view.outline(), new OutlinePresenter.Host() {
             @Override
             public Optional<LanguageSupport> activeLanguage() {
@@ -555,6 +561,77 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                         + (files.itemDefinition() == null ? "; no resource pack, so no model" : "") + ")", false);
             }
         });
+    }
+
+    @Override
+    public void onCopyStructuresRequested() {
+        structureCopyPresenter.attach(view::createStructureCopyView, new StructureCopyPresenter.Host() {
+            @Override
+            public Optional<Path> projectRoot() {
+                return projectTreePresenter.root();
+            }
+
+            @Override
+            public Optional<Path> world() {
+                return testWorld();
+            }
+
+            @Override
+            public List<Path> dataPacks() {
+                return dataPackIndexer.dataPacks();
+            }
+
+            @Override
+            public String structureFolder() {
+                return MainPresenter.this.structureFolder();
+            }
+
+            @Override
+            public List<WorldStructures.Rule> rules() {
+                return structureRules();
+            }
+
+            @Override
+            public void saveRules(List<WorldStructures.Rule> rules) throws IOException {
+                Optional<Path> root = projectTreePresenter.root();
+                if (root.isPresent()) {
+                    ProjectSettingsStore.saveStructureRules(root.get(), rules);
+                }
+            }
+
+            @Override
+            public void copied(List<Path> files) {
+                dataPackIndexer.refresh();
+                view.setBackgroundStatus("Copied " + files.size() + (files.size() == 1 ? " structure" : " structures")
+                        + " from the world", false);
+            }
+        });
+    }
+
+    /** The open project's test world, as saved in its settings. */
+    private Optional<Path> testWorld() {
+        return projectTreePresenter.root().flatMap(root -> ProjectSettingsStore.load(root).world());
+    }
+
+    private List<WorldStructures.Rule> structureRules() {
+        return projectTreePresenter.root().map(ProjectSettingsStore::structureRules).orElse(List.of());
+    }
+
+    /** The folder below {@code data/<ns>/} that holds structures in the project's version. */
+    private String structureFolder() {
+        String folder = editorPresenter.projectLanguage().dataPackLayout().kind(DataPackLayout.STRUCTURE).folder();
+        return folder == null ? DataPackLayout.STRUCTURE : folder;
+    }
+
+    /** Where the test world's structures go; empty without project or world. UI thread. */
+    private Optional<WorldStructures.Setup> worldStructures(List<WorldStructures.Rule> rules) {
+        Optional<Path> root = projectTreePresenter.root();
+        Optional<Path> world = testWorld();
+        if (root.isEmpty() || world.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new WorldStructures.Setup(world.get(), root.get(), dataPackIndexer.dataPacks(),
+                structureFolder(), rules));
     }
 
     @Override

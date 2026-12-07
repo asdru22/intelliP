@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.pixelart.PngCodec;
+import com.asdrucorp.intellip.project.WorldStructures;
 import com.asdrucorp.intellip.structure.AssetSource;
 import com.asdrucorp.intellip.structure.BlockLibrary;
 import com.asdrucorp.intellip.structure.NbtTag;
@@ -14,8 +15,10 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 
 /**
  * Drives one structure tab ({@link StructureView}): reads its {@code .nbt} file ({@link StructureTemplate}) off the UI
@@ -54,6 +57,13 @@ public final class StructurePresenter implements StructureView.Listener {
     /** Counts loads and re-meshes, so a slow result of an older one is dropped. */
     private int generation;
     private boolean disposed;
+    /** Where structures saved in the test world go, asked on the UI thread; empty without project or world. */
+    private Supplier<Optional<WorldStructures.Setup>> world = Optional::empty;
+    /** The world structure that copies onto the open file, if any. */
+    private WorldStructures.Copy worldCopy;
+    private Path file;
+    /** Counts world lookups, so a slow one of an older file is dropped. */
+    private int worldGeneration;
 
     public StructurePresenter(StructureView view, Assets assets, PngCodec codec, Executor background, UiExecutor ui,
                               Host host) {
@@ -79,8 +89,18 @@ public final class StructurePresenter implements StructureView.Listener {
     private record Loaded(StructureTemplate structure, BlockLibrary library, StructureScene scene) {
     }
 
+    /**
+     * Where the test world's saved structures go (Tools → Copy Structures from World…), so the tab offers Copy from
+     * World for the one that copies onto its file. Asked on the UI thread whenever the tab opens or shows.
+     */
+    public void setWorldSource(Supplier<Optional<WorldStructures.Setup>> world) {
+        this.world = world;
+    }
+
     /** Reads {@code file} (off the UI thread) and shows it from the usual angle. */
     public void open(Path file) {
+        this.file = file;
+        checkWorld(file);
         int current = ++generation;
         stamp = Stamp.of(file);
         view.showLoading("Reading " + file.getFileName() + "…");
@@ -162,11 +182,84 @@ public final class StructurePresenter implements StructureView.Listener {
         return n + " " + (n == 1 ? one : many);
     }
 
-    /** Reads the file again if it changed on disk since it was read (saved again by the game, say). */
+    /**
+     * Reads the file again if it changed on disk since it was read (saved again by the game, say); else looks again
+     * whether the world's copy changed.
+     */
     public void reloadIfChanged(Path file) {
         if (!Objects.equals(stamp, Stamp.of(file))) {
             open(file);
+        } else {
+            this.file = file;
+            checkWorld(file);
         }
+    }
+
+    /** Finds, off the UI thread, the world structure that copies onto {@code file} and shows the button for it. */
+    private void checkWorld(Path file) {
+        int current = ++worldGeneration;
+        Optional<WorldStructures.Setup> setup = world.get();
+        if (setup.isEmpty()) {
+            worldCopy = null;
+            view.setWorldCopy(null, false);
+            return;
+        }
+        background.execute(() -> {
+            Optional<WorldStructures.Copy> found;
+            try {
+                found = setup.get().onto(file);
+            } catch (RuntimeException e) {
+                found = Optional.empty();
+            }
+            WorldStructures.Copy copy = found.orElse(null);
+            ui.execute(() -> {
+                if (current != worldGeneration || disposed) {
+                    return;
+                }
+                worldCopy = copy;
+                if (copy == null) {
+                    view.setWorldCopy(null, false);
+                } else {
+                    String world = setup.get().world().getFileName().toString();
+                    view.setWorldCopy(copy.status() == WorldStructures.Status.UP_TO_DATE
+                                    ? "Same as " + copy.source().id() + " saved in world " + world
+                                    : "Replace this file with " + copy.source().id() + " saved in world " + world,
+                            copy.status() != WorldStructures.Status.UP_TO_DATE);
+                }
+            });
+        });
+    }
+
+    @Override
+    public void onCopyFromWorldRequested() {
+        WorldStructures.Copy copy = worldCopy;
+        Path target = file;
+        if (copy == null || target == null) {
+            return;
+        }
+        view.setWorldCopy("Copying…", false);
+        background.execute(() -> {
+            String problem;
+            try {
+                WorldStructures.copy(copy);
+                problem = null;
+            } catch (IOException | RuntimeException e) {
+                problem = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+            }
+            String failure = problem;
+            ui.execute(() -> {
+                if (disposed) {
+                    return;
+                }
+                if (failure != null) {
+                    host.showMessage("Cannot copy " + copy.source().id() + " from the world: " + failure);
+                    checkWorld(target);
+                    return;
+                }
+                host.showMessage("Copied " + copy.source().id() + " from the world");
+                open(target);
+            });
+        });
     }
 
     /** The tab is closing: results still on their way are dropped. */

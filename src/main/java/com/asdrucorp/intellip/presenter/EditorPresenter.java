@@ -408,6 +408,8 @@ public class EditorPresenter implements EditorTabsView.Listener {
     private Supplier<Optional<Path>> projectRoot = Optional::empty;
     /** Where structure previews read block models and textures. */
     private StructurePresenter.Assets structureAssets = () -> com.asdrucorp.intellip.structure.AssetSource.NONE;
+    private java.util.function.Supplier<Optional<com.asdrucorp.intellip.project.WorldStructures.Setup>> structureWorld =
+            Optional::empty;
     /** Files opened read-only (vanilla files read out of the game's jars). */
     private Predicate<Path> readOnlyFiles = file -> false;
 
@@ -1062,6 +1064,15 @@ public class EditorPresenter implements EditorTabsView.Listener {
         this.structureAssets = assets;
     }
 
+    /**
+     * Where the test world's saved structures go, so structure tabs offer Copy from World for the file one copies onto.
+     * Asked on the UI thread each time a structure tab opens or shows.
+     */
+    public void setStructureWorld(
+            java.util.function.Supplier<Optional<com.asdrucorp.intellip.project.WorldStructures.Setup>> world) {
+        this.structureWorld = world;
+    }
+
     /** Opens a structure preview tab for the {@code .nbt} {@code file} at {@code index} without selecting it. */
     private Document addStructure(int index, Path file) throws IOException {
         if (pixelArt == null) {
@@ -1070,6 +1081,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         StructureView preview = view.addStructureTab(index, nameOf(file), null);
         StructurePresenter structure = new StructurePresenter(preview, structureAssets, pixelArt.codec(),
                 soundDecoding, ui, message -> messageObserver.accept(message));
+        structure.setWorldSource(() -> structureWorld.get());
         structure.open(file);
         Document document = new Document(preview, null, null, null, file, "");
         document.structure = structure;
