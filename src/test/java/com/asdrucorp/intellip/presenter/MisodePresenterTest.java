@@ -32,7 +32,7 @@ class MisodePresenterTest {
     static final class FakeView implements MisodeView {
         Listener listener;
         boolean switchVisible;
-        Mode mode;
+        EditorMode mode;
         String progress;
         int percent;
         boolean progressShown;
@@ -54,7 +54,7 @@ class MisodePresenterTest {
         }
 
         @Override
-        public void showMode(Mode mode) {
+        public void showMode(EditorMode mode) {
             this.mode = mode;
         }
 
@@ -199,7 +199,7 @@ class MisodePresenterTest {
     /** Opens a loot table in Split mode with the engine started and the page loaded and ready. */
     private void readySplit(String fileText, String pageText) {
         open(LOOT, fileText);
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         runtime.future.complete(null);
         view.listener.onPageReady(pageText);
     }
@@ -210,7 +210,7 @@ class MisodePresenterTest {
         assertThat(view.switchVisible).isFalse();
         open(LOOT, "{}");
         assertThat(view.switchVisible).isTrue();
-        assertThat(view.mode).isEqualTo(MisodeView.Mode.TEXT);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         assertThat(runtime.starts).isZero();
     }
 
@@ -226,7 +226,7 @@ class MisodePresenterTest {
     @Test
     void firstUseShowsInstallProgressThenLoadsTheGenerator() {
         open(LOOT, "{\"pools\": []}");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         assertThat(runtime.starts).isEqualTo(1);
         assertThat(view.progressShown).isTrue();
 
@@ -246,7 +246,7 @@ class MisodePresenterTest {
     @Test
     void anEngineThatCannotRunShowsWhy() {
         open(LOOT, "{}");
-        presenter.onModeSelected(MisodeView.Mode.MISODE);
+        presenter.onModeSelected(EditorMode.VIEW);
         runtime.future.completeExceptionally(new IllegalStateException("unsupported platform"));
         assertThat(view.message).contains("unsupported platform");
         assertThat(view.loaded).isEmpty();
@@ -304,10 +304,10 @@ class MisodePresenterTest {
     @Test
     void textModeStopsSyncing() {
         readySplit("{}", "{}");
-        presenter.onModeSelected(MisodeView.Mode.TEXT);
+        presenter.onModeSelected(EditorMode.TEXT);
         edit("{\"a\": 1}");
         assertThat(view.sent).isEmpty();
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         assertThat(view.sent).containsExactly("{\"a\": 1}");
         assertThat(view.loaded).hasSize(1);
     }
@@ -334,9 +334,9 @@ class MisodePresenterTest {
     void filesWithoutAGeneratorFallBackToTextAndKeepThePreference() {
         readySplit("{}", "{}");
         open(FUNCTION, "say hi");
-        assertThat(view.mode).isEqualTo(MisodeView.Mode.TEXT);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         open(LOOT, "{}");
-        assertThat(view.mode).isEqualTo(MisodeView.Mode.SPLIT);
+        assertThat(view.mode).isEqualTo(EditorMode.SPLIT);
     }
 
     @Test
@@ -346,7 +346,7 @@ class MisodePresenterTest {
         view.listener.onPageTextChanged("{\"other\": true}");
         assertThat(document.replacements).isZero();
         assertThat(view.notice).contains("Not synced");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         assertThat(view.loaded).hasSize(2);
     }
 
@@ -360,7 +360,7 @@ class MisodePresenterTest {
     @Test
     void withoutAProjectThePageIsReleasedAtOnce() {
         open(LOOT, "{}");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         runtime.future.complete(null);
         assertThat(view.mirrorRoots).containsExactly((String) null);
 
@@ -377,7 +377,7 @@ class MisodePresenterTest {
     void eachPageLoadMirrorsTheProjectBeforeItIsReady() {
         presenter.setProject(PROJECT);
         open(LOOT, "{}");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         runtime.future.complete(null);
         assertThat(view.mirrorRoots).containsExactly(PackMirror.rootUri(PROJECT));
 
@@ -401,7 +401,7 @@ class MisodePresenterTest {
     void anUpToDateMirrorStillReleasesThePage() {
         presenter.setProject(PROJECT);
         open(LOOT, "{}");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         runtime.future.complete(null);
         view.listener.onMirrorState(Map.of());
         planner.last().result().complete(plan(false));
@@ -416,7 +416,7 @@ class MisodePresenterTest {
     private void readyMirrored() {
         presenter.setProject(PROJECT);
         open(LOOT, "{}");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         runtime.future.complete(null);
         view.listener.onMirrorState(Map.of());
         planner.last().result().complete(plan(false, "a.json"));
@@ -458,7 +458,7 @@ class MisodePresenterTest {
     void aPlanForAnEarlierPageIsDropped() {
         presenter.setProject(PROJECT);
         open(LOOT, "{}");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         runtime.future.complete(null);
         view.listener.onMirrorState(Map.of());
         PlanCall stale = planner.last();
@@ -482,7 +482,7 @@ class MisodePresenterTest {
         readySplit("{}", "{}");
         view.listener.onPageFailed("ERR_INTERNET_DISCONNECTED");
         assertThat(view.message).contains("ERR_INTERNET_DISCONNECTED");
-        presenter.onModeSelected(MisodeView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         assertThat(view.loaded).hasSize(2);
     }
 }

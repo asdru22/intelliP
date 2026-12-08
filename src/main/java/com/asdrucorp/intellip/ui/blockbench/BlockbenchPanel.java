@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.ui.blockbench;
 
+import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.BlockbenchView;
 import com.asdrucorp.intellip.presenter.Theme;
 import com.asdrucorp.intellip.ui.browser.BrowserPane;
@@ -35,11 +36,11 @@ public final class BlockbenchPanel extends JPanel implements BlockbenchView {
 
     private final BrowserPane pane = new BrowserPane("Blockbench", "Setting up Blockbench",
             "Model editor by blockbench.net");
-    private final ModeSwitch<Mode> modeSwitch;
+    private final ModeSwitch<EditorMode> modeSwitch;
 
     private Listener listener = new Listener() {
         @Override
-        public void onModeSelected(Mode mode) {
+        public void onModeSelected(EditorMode mode) {
         }
 
         @Override
@@ -70,15 +71,15 @@ public final class BlockbenchPanel extends JPanel implements BlockbenchView {
         public void onSaveRequested() {
         }
     };
-    private Consumer<Mode> layoutHandler = mode -> { };
+    private Consumer<EditorMode> layoutHandler = mode -> { };
 
     public BlockbenchPanel() {
         super(new BorderLayout());
         add(pane, BorderLayout.CENTER);
-        modeSwitch = new ModeSwitch<>(Mode.class, mode -> listener.onModeSelected(mode))
-                .add(Mode.TEXT, EditorModeIcons.text(), "Text", "Editor only")
-                .add(Mode.SPLIT, EditorModeIcons.split(), "Split", "Editor and Blockbench side by side, synced as you edit")
-                .add(Mode.BLOCKBENCH, EditorModeIcons.blockbench(), "Blockbench", "Blockbench only");
+        modeSwitch = new ModeSwitch<>(EditorMode.class, mode -> listener.onModeSelected(mode))
+                .add(EditorMode.TEXT, EditorModeIcons.text(), "Text", "Editor only")
+                .add(EditorMode.SPLIT, EditorModeIcons.split(), "Split", "Editor and Blockbench side by side, synced as you edit")
+                .add(EditorMode.VIEW, EditorModeIcons.blockbench(), "Blockbench", "Blockbench only");
         pane.setBridge(() -> BRIDGE);
         pane.setMessageHandler(this::receive);
         pane.setFailureHandler(error -> listener.onPageFailed(error));
@@ -90,7 +91,7 @@ public final class BlockbenchPanel extends JPanel implements BlockbenchView {
     }
 
     /** Receives the mode to lay out; the window owns the editor area. */
-    public void setLayoutHandler(Consumer<Mode> handler) {
+    public void setLayoutHandler(Consumer<EditorMode> handler) {
         this.layoutHandler = handler;
     }
 
@@ -103,11 +104,11 @@ public final class BlockbenchPanel extends JPanel implements BlockbenchView {
     public void setModeSwitch(boolean visible, String description) {
         modeSwitch.setVisible(visible);
         modeSwitch.setToolTipText(description);
-        modeSwitch.setTooltip(Mode.BLOCKBENCH, description == null ? "Blockbench only" : description);
+        modeSwitch.setTooltip(EditorMode.VIEW, description == null ? "Blockbench only" : description);
     }
 
     @Override
-    public void showMode(Mode mode) {
+    public void showMode(EditorMode mode) {
         modeSwitch.select(mode);
         layoutHandler.accept(mode);
     }

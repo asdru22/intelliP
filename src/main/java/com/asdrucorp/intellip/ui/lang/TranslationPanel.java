@@ -2,7 +2,9 @@ package com.asdrucorp.intellip.ui.lang;
 
 import com.asdrucorp.intellip.language.lang.TranslationTable;
 import com.asdrucorp.intellip.presenter.Theme;
+import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.TranslationView;
+import com.asdrucorp.intellip.ui.browser.ModeSwitch;
 import com.asdrucorp.intellip.ui.editor.EditorModeIcons;
 import com.asdrucorp.intellip.ui.editor.EditorTheme;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -10,9 +12,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
 import javax.swing.BorderFactory;
-import javax.swing.ButtonGroup;
 import javax.swing.DefaultCellEditor;
-import javax.swing.Icon;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -40,10 +40,8 @@ import java.awt.Font;
 import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
-import java.util.EnumMap;
 import java.util.EventObject;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -61,8 +59,7 @@ public final class TranslationPanel extends JPanel implements TranslationView {
     private static final int KEY_COLUMN_WIDTH = 280;
     private static final int LANGUAGE_COLUMN_WIDTH = 240;
 
-    private final JPanel modeSwitch = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-    private final Map<Mode, JToggleButton> modeButtons = new EnumMap<>(Mode.class);
+    private final ModeSwitch<EditorMode> modeSwitch;
     private final Model model = new Model();
     private final TableRowSorter<Model> sorter = new TableRowSorter<>(model);
     private final JTable table = new FittingTable(model);
@@ -74,7 +71,7 @@ public final class TranslationPanel extends JPanel implements TranslationView {
 
     private Listener listener = new Listener() {
         @Override
-        public void onModeSelected(Mode mode) {
+        public void onModeSelected(EditorMode mode) {
         }
 
         @Override
@@ -85,11 +82,13 @@ public final class TranslationPanel extends JPanel implements TranslationView {
         public void onMissingActivated(String key, String language) {
         }
     };
-    private Consumer<Mode> layoutHandler = mode -> { };
+    private Consumer<EditorMode> layoutHandler = mode -> { };
 
     public TranslationPanel() {
         super(new BorderLayout());
-        createModeSwitch();
+        modeSwitch = new ModeSwitch<>(EditorMode.class, mode -> listener.onModeSelected(mode))
+                .add(EditorMode.TEXT, EditorModeIcons.text(), "Raw", "The file's JSON")
+                .add(EditorMode.VIEW, EditorModeIcons.table(), "Table", "Every language of the folder side by side");
         add(createToolbar(), BorderLayout.NORTH);
 
         table.setRowSorter(sorter);
@@ -170,35 +169,13 @@ public final class TranslationPanel extends JPanel implements TranslationView {
         return bar;
     }
 
-    private void createModeSwitch() {
-        modeSwitch.setOpaque(false);
-        ButtonGroup group = new ButtonGroup();
-        addModeButton(group, Mode.RAW, EditorModeIcons.text(), "Raw", "The file's JSON");
-        addModeButton(group, Mode.TABLE, EditorModeIcons.table(), "Table",
-                "Every language of the folder side by side");
-        modeSwitch.setVisible(false);
-    }
-
-    private void addModeButton(ButtonGroup group, Mode mode, Icon icon, String label, String tooltip) {
-        JToggleButton button = new JToggleButton(icon);
-        button.getAccessibleContext().setAccessibleName(label);
-        button.setToolTipText(tooltip);
-        button.setFocusable(false);
-        button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        button.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
-        button.addActionListener(_ -> listener.onModeSelected(mode));
-        group.add(button);
-        modeButtons.put(mode, button);
-        modeSwitch.add(button);
-    }
-
     /** The Raw / Table switch, for the window to place in the editor tab's header. */
     public JComponent modeSwitch() {
         return modeSwitch;
     }
 
     /** Receives the mode to lay out; the window owns the editor area. */
-    public void setLayoutHandler(Consumer<Mode> handler) {
+    public void setLayoutHandler(Consumer<EditorMode> handler) {
         this.layoutHandler = handler;
     }
 
@@ -210,13 +187,13 @@ public final class TranslationPanel extends JPanel implements TranslationView {
     @Override
     public void setModeSwitch(boolean visible, String description) {
         modeSwitch.setVisible(visible);
-        modeButtons.get(Mode.TABLE).setToolTipText(description == null
+        modeSwitch.setTooltip(EditorMode.VIEW, description == null
                 ? "Every language of the folder side by side" : description);
     }
 
     @Override
-    public void showMode(Mode mode) {
-        modeButtons.get(mode).setSelected(true);
+    public void showMode(EditorMode mode) {
+        modeSwitch.select(mode);
         layoutHandler.accept(mode);
     }
 

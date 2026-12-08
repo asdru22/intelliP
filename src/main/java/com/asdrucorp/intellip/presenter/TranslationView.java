@@ -11,11 +11,8 @@ import java.util.Optional;
  */
 public interface TranslationView {
 
-    /** How a language file is shown: its raw JSON in the editor, or the table of its whole folder. */
-    enum Mode { RAW, TABLE }
-
     interface Listener {
-        void onModeSelected(Mode mode);
+        void onModeSelected(EditorMode mode);
 
         /** The user typed {@code value} into the cell of {@code key} and {@code language} (it may have been missing). */
         void onValueEdited(String key, String language, String value);
@@ -29,8 +26,11 @@ public interface TranslationView {
     /** Shows or hides the Raw / Table switch; {@code description} names the folder, for its tooltip. */
     void setModeSwitch(boolean visible, String description);
 
-    /** Lays out the editor area and selects {@code mode} in the switch. */
-    void showMode(Mode mode);
+    /**
+     * Lays out the editor area and selects {@code mode} in the switch: {@link EditorMode#TEXT} the raw JSON in the
+     * editor, {@link EditorMode#VIEW} the table of the whole folder.
+     */
+    void showMode(EditorMode mode);
 
     /**
      * Shows {@code table}, keeping the selection and scroll position on the same key and language where they still

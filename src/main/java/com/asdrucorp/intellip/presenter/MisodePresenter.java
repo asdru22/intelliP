@@ -8,7 +8,6 @@ import com.asdrucorp.intellip.misode.MisodeGeneratorSource;
 import com.asdrucorp.intellip.misode.MisodeGenerators;
 import com.asdrucorp.intellip.misode.PackMirror;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,7 +20,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CompletionException;
 import java.util.function.Predicate;
 
 /**
@@ -41,10 +39,8 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
 
     private static final Logger log = LoggerFactory.getLogger(MisodePresenter.class);
 
-    private enum Engine { STOPPED, STARTING, READY, FAILED }
-
     private final MisodeGeneratorSource catalog;
-    private final BrowserRuntime runtime;
+    private final BrowserEngine engine;
     private final PackMirror.Planner mirror;
     private final UiExecutor ui;
     /** Progress and problems for the status bar. */
@@ -62,9 +58,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     private DataPackLayout layout = DataPackLayout.DEFAULT;
     private String filePath;
     private MisodeGenerators.Generator generator;
-    private MisodeView.Mode mode = MisodeView.Mode.TEXT;
-    private Engine engine = Engine.STOPPED;
-    private String engineFailure;
+    private EditorMode mode = EditorMode.TEXT;
     private String loadedUrl;
     private boolean pageReady;
     /** The JSON value both sides show, as far as we know; null before the first sync. */
@@ -78,10 +72,6 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     /** Files another editor (Blockbench) owns: misode offers no generator for them. */
     private Predicate<Path> claimed = file -> false;
 
-    // Progress throttling, touched on the engine's thread.
-    private BrowserRuntime.Stage lastStage;
-    private int lastPercent = Integer.MIN_VALUE;
-
     @Autowired
     public MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror,
                            UiExecutor ui, StatusSink status, IntelliPProperties properties) {
@@ -92,10 +82,10 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror, UiExecutor ui,
                     StatusSink status, Debouncer push, String baseUrl, boolean enabled) {
         this.catalog = catalog;
-        this.runtime = runtime;
         this.mirror = mirror;
         this.ui = ui;
         this.status = status;
+        this.engine = new BrowserEngine(runtime, ui, status, "misode");
         this.push = push;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.enabled = enabled;
@@ -107,7 +97,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         this.document = document;
         view.setListener(this);
         view.setModeSwitch(false, null);
-        view.showMode(MisodeView.Mode.TEXT);
+        view.showMode(EditorMode.TEXT);
         if (enabled) {
             catalog.generators().thenAccept(loaded -> ui.execute(() -> {
                 generators = loaded;
@@ -129,7 +119,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         projectFolder = folder;
         // The next page mirrors the new project; reload the one on screen.
         loadedUrl = null;
-        if (view != null && generator != null && mode != MisodeView.Mode.TEXT && engine == Engine.READY) {
+        if (view != null && generator != null && mode != EditorMode.TEXT && engine.ready()) {
             load();
         }
     }
@@ -142,7 +132,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
 
     @Override
     public void textChanged(String text) {
-        if (pageReady && mode != MisodeView.Mode.TEXT) {
+        if (pageReady && mode != EditorMode.TEXT) {
             push.submit(() -> ui.execute(this::pushText));
         }
     }
@@ -159,10 +149,10 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     }
 
     @Override
-    public void onModeSelected(MisodeView.Mode selected) {
+    public void onModeSelected(EditorMode selected) {
         mode = selected;
         view.showMode(selected);
-        if (selected != MisodeView.Mode.TEXT && generator != null) {
+        if (selected != EditorMode.TEXT && generator != null) {
             show();
         }
     }
@@ -276,65 +266,22 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
                 ? null : generators.find(filePath, version, layout).orElse(null);
         if (generator == null) {
             view.setModeSwitch(false, null);
-            view.showMode(MisodeView.Mode.TEXT);
+            view.showMode(EditorMode.TEXT);
             return;
         }
         view.setModeSwitch(true, "misode " + generator.id() + " generator");
         view.showMode(mode);
-        if (mode != MisodeView.Mode.TEXT) {
+        if (mode != EditorMode.TEXT) {
             show();
         }
     }
 
     /** Gets the generator page on screen: starts the engine first if needed. */
     private void show() {
-        switch (engine) {
-            case STOPPED -> startEngine();
-            case STARTING -> { }
-            case FAILED -> view.showMessage(engineFailure);
-            case READY -> load();
-        }
-    }
-
-    private void startEngine() {
-        engine = Engine.STARTING;
-        view.showProgress("Preparing misode…", -1);
-        runtime.start(this::progress).whenComplete((ignored, error) -> ui.execute(() -> {
-            if (error != null) {
-                Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-                engine = Engine.FAILED;
-                engineFailure = "The browser engine for misode cannot run here: " + cause.getMessage();
-                view.showMessage(engineFailure);
-                status.show(engineFailure, false);
-                return;
-            }
-            engine = Engine.READY;
-            status.show("Browser engine ready", false);
-            if (generator != null && mode != MisodeView.Mode.TEXT) {
+        engine.whenReady(view, () -> {
+            if (generator != null && mode != EditorMode.TEXT) {
                 load();
             }
-        }));
-    }
-
-    private void progress(BrowserRuntime.Stage stage, float percent) {
-        int rounded = percent < 0 ? -1 : Math.round(Math.min(percent, 100));
-        synchronized (this) {
-            if (stage == lastStage && rounded == lastPercent) {
-                return;
-            }
-            lastStage = stage;
-            lastPercent = rounded;
-        }
-        String message = switch (stage) {
-            case LOCATING -> "Looking for the browser engine…";
-            case DOWNLOADING -> "Downloading the browser engine (first use only)…";
-            case EXTRACTING -> "Unpacking the browser engine…";
-            case INSTALLING -> "Installing the browser engine…";
-            case STARTING -> "Starting the browser engine…";
-        };
-        ui.execute(() -> {
-            view.showProgress(message, rounded);
-            status.show(rounded >= 0 ? message + " " + rounded + "%" : message, true);
         });
     }
 
@@ -365,21 +312,19 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
 
     /** Sends the editor's text to the page unless it is invalid or already there. A blank file is an empty object. */
     private void pushText() {
-        if (!pageReady || generator == null || mode == MisodeView.Mode.TEXT) {
+        if (!pageReady || generator == null || mode == EditorMode.TEXT) {
             return;
         }
-        String text = document.text();
-        boolean blank = text.isBlank();
-        Optional<JsonElement> value = blank ? Optional.of(new JsonObject()) : JsonSync.parse(text);
-        if (value.isEmpty()) {
-            view.setNotice("The JSON has errors: misode shows the last valid version");
+        Optional<PageJson> json = PageJson.fromEditor(document.text());
+        if (json.isEmpty()) {
+            view.setNotice(PageJson.invalidNotice("misode"));
             return;
         }
         view.setNotice(null);
-        if (value.get().equals(synced)) {
+        if (json.get().value().equals(synced)) {
             return;
         }
-        synced = value.get();
-        view.sendText(blank ? "{}" : text);
+        synced = json.get().value();
+        view.sendText(json.get().text());
     }
 }

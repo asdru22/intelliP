@@ -21,7 +21,7 @@ class TranslationPresenterTest {
     static final class FakeView implements TranslationView {
         Listener listener;
         boolean switchVisible;
-        Mode mode;
+        EditorMode mode;
         TranslationTable table;
         String openLanguage;
         String notice;
@@ -39,7 +39,7 @@ class TranslationPresenterTest {
         }
 
         @Override
-        public void showMode(Mode mode) {
+        public void showMode(EditorMode mode) {
             this.mode = mode;
         }
 
@@ -121,7 +121,7 @@ class TranslationPresenterTest {
     private void openTable(Path file) throws IOException {
         documents.open.put(file, Files.readString(file));
         presenter.documentOpened(file, documents.open.get(file));
-        view.listener.onModeSelected(TranslationView.Mode.TABLE);
+        view.listener.onModeSelected(EditorMode.VIEW);
     }
 
     @Test
@@ -130,19 +130,19 @@ class TranslationPresenterTest {
 
         presenter.documentOpened(english, "{}");
         assertThat(view.switchVisible).isTrue();
-        assertThat(view.mode).isEqualTo(TranslationView.Mode.RAW);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         assertThat(view.table).isNull();
 
         presenter.documentOpened(function, "say hi");
         assertThat(view.switchVisible).isFalse();
-        assertThat(view.mode).isEqualTo(TranslationView.Mode.RAW);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
     }
 
     @Test
     void tableModeShowsEveryLanguageOfTheFolderAndStaysAcrossFiles() throws IOException {
         openTable(italian);
 
-        assertThat(view.mode).isEqualTo(TranslationView.Mode.TABLE);
+        assertThat(view.mode).isEqualTo(EditorMode.VIEW);
         assertThat(view.openLanguage).isEqualTo("it_it");
         assertThat(view.table.languages()).containsExactly("en_us", "it_it");
         assertThat(view.table.keys()).containsExactly("item.wand", "item.ore");
@@ -150,9 +150,9 @@ class TranslationPresenterTest {
         assertThat(view.notice).isNull();
 
         presenter.documentOpened(Path.of("other.mcfunction"), "");
-        assertThat(view.mode).isEqualTo(TranslationView.Mode.RAW);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         presenter.documentOpened(english, Files.readString(english));
-        assertThat(view.mode).isEqualTo(TranslationView.Mode.TABLE);
+        assertThat(view.mode).isEqualTo(EditorMode.VIEW);
         assertThat(view.openLanguage).isEqualTo("en_us");
     }
 

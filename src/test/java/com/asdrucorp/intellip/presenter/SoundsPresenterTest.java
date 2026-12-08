@@ -30,7 +30,7 @@ class SoundsPresenterTest {
     static final class FakeView implements SoundsView {
         Listener listener;
         boolean switchVisible;
-        Mode mode;
+        EditorMode mode;
         List<SoundEvent> events;
         boolean editable;
         String selected;
@@ -53,7 +53,7 @@ class SoundsPresenterTest {
         }
 
         @Override
-        public void showMode(Mode mode) {
+        public void showMode(EditorMode mode) {
             this.mode = mode;
         }
 
@@ -201,24 +201,24 @@ class SoundsPresenterTest {
 
     private void openStructured(String text) {
         open(text);
-        view.listener.onModeSelected(SoundsView.Mode.STRUCTURED);
+        view.listener.onModeSelected(EditorMode.VIEW);
     }
 
     @Test
     void soundsJsonGetsTheSwitchOtherFilesDoNot() {
         open("{}");
         assertThat(view.switchVisible).isTrue();
-        assertThat(view.mode).isEqualTo(SoundsView.Mode.RAW);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         assertThat(presenter.claims(sounds)).isTrue();
 
-        view.listener.onModeSelected(SoundsView.Mode.STRUCTURED);
+        view.listener.onModeSelected(EditorMode.VIEW);
         presenter.documentOpened(pack.resolve("assets/demo/lang/en_us.json"), "{}");
 
         assertThat(view.switchVisible).isFalse();
-        assertThat(view.mode).isEqualTo(SoundsView.Mode.RAW);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
 
         presenter.documentOpened(sounds, "{}");
-        assertThat(view.mode).as("the mode stays as picked").isEqualTo(SoundsView.Mode.STRUCTURED);
+        assertThat(view.mode).as("the mode stays as picked").isEqualTo(EditorMode.VIEW);
     }
 
     @Test
@@ -366,7 +366,7 @@ class SoundsPresenterTest {
         view.listener.onShowInRaw("b");
 
         assertThat(host.translations).containsExactly("subtitles.demo.a");
-        assertThat(view.mode).isEqualTo(SoundsView.Mode.RAW);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         assertThat(host.line).isEqualTo(3);
     }
 }

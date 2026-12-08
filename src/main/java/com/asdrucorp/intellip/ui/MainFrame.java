@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.ui;
 
 import com.asdrucorp.intellip.presenter.BlockbenchView;
 import com.asdrucorp.intellip.presenter.ConsoleView;
+import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.EditorTabsView;
 import com.asdrucorp.intellip.presenter.NewItemView;
 import com.asdrucorp.intellip.presenter.StructureCopyView;
@@ -133,8 +134,8 @@ public final class MainFrame extends JFrame implements MainView {
     /** The editors and the side cards side by side; one of them is hidden in the Text and site-only modes. */
     private final JSplitPane editorSplit;
     /** The modes misode and Blockbench ask for; at most one of them is not Text, as no file has both. */
-    private MisodeView.Mode misodeMode = MisodeView.Mode.TEXT;
-    private BlockbenchView.Mode blockbenchMode = BlockbenchView.Mode.TEXT;
+    private EditorMode misodeMode = EditorMode.TEXT;
+    private EditorMode blockbenchMode = EditorMode.TEXT;
     /** The layout on screen: which card, side by side, or the site only. */
     private String shownCard = MISODE_CARD;
     private boolean shownSplit;
@@ -143,10 +144,12 @@ public final class MainFrame extends JFrame implements MainView {
     private final TranslationPanel translations;
     private final CardLayout editorCards = new CardLayout();
     private final JPanel editorCardPanel = new JPanel(editorCards);
-    private TranslationView.Mode translationMode = TranslationView.Mode.RAW;
+    private EditorMode translationMode = EditorMode.TEXT;
     /** The structured view of sounds.json files, shown instead of {@link #editorSplit} in Structured mode. */
     private final SoundsPanel sounds;
-    private SoundsView.Mode soundsMode = SoundsView.Mode.RAW;
+    private EditorMode soundsMode = EditorMode.TEXT;
+    private static final String EDITORS_CARD = "EDITORS";
+    private static final String TABLE_CARD = "TABLE";
     private static final String SOUNDS_CARD = "SOUNDS";
     /** The Settings tab's content, shown instead of the editors while its tab is selected. */
     private final SettingsPanel settings;
@@ -246,8 +249,8 @@ public final class MainFrame extends JFrame implements MainView {
         switches.add(blockbench.modeSwitch());
         tabStrip.putClientProperty(FlatClientProperties.TABBED_PANE_TRAILING_COMPONENT, switches);
         modeSwitches = switches;
-        editorCardPanel.add(editorSplit, TranslationView.Mode.RAW.name());
-        editorCardPanel.add(translations, TranslationView.Mode.TABLE.name());
+        editorCardPanel.add(editorSplit, EDITORS_CARD);
+        editorCardPanel.add(translations, TABLE_CARD);
         editorCardPanel.add(sounds, SOUNDS_CARD);
         editorCardPanel.add(settings, SETTINGS_PAGE);
         settings.setOpenHandler(() -> editors.openPage(SETTINGS_PAGE, "Settings", SettingsIcons.gear()));
@@ -561,9 +564,9 @@ public final class MainFrame extends JFrame implements MainView {
     @Override
     public void focusEditor() {
         editors.showEditor();
-        if (translationMode == TranslationView.Mode.TABLE) {
+        if (translationMode == EditorMode.VIEW) {
             translations.requestFocusInWindow();
-        } else if (soundsMode == SoundsView.Mode.STRUCTURED) {
+        } else if (soundsMode == EditorMode.VIEW) {
             sounds.requestFocusInWindow();
         } else {
             editors.requestFocusInWindow();
@@ -571,7 +574,7 @@ public final class MainFrame extends JFrame implements MainView {
     }
 
     /** Shows the translation table instead of the editors (and misode), or the editors again. Presentation only. */
-    private void showTranslationMode(TranslationView.Mode mode) {
+    private void showTranslationMode(EditorMode mode) {
         if (mode == translationMode) {
             return;
         }
@@ -583,7 +586,7 @@ public final class MainFrame extends JFrame implements MainView {
     }
 
     /** Shows the structured view of sounds.json instead of the editors (and misode), or the editors again. */
-    private void showSoundsMode(SoundsView.Mode mode) {
+    private void showSoundsMode(EditorMode mode) {
         if (mode == soundsMode) {
             return;
         }
@@ -599,10 +602,10 @@ public final class MainFrame extends JFrame implements MainView {
      * asks for its raw mode when the open file is not its kind, so at most one of them asks for another.
      */
     private String editorCard() {
-        if (translationMode == TranslationView.Mode.TABLE) {
-            return TranslationView.Mode.TABLE.name();
+        if (translationMode == EditorMode.VIEW) {
+            return TABLE_CARD;
         }
-        return soundsMode == SoundsView.Mode.STRUCTURED ? SOUNDS_CARD : TranslationView.Mode.RAW.name();
+        return soundsMode == EditorMode.VIEW ? SOUNDS_CARD : EDITORS_CARD;
     }
 
     /** Shows a page tab's content (Settings) instead of the editors, or the editors again for {@code null}. */
@@ -615,12 +618,12 @@ public final class MainFrame extends JFrame implements MainView {
         }
     }
 
-    private void showMisodeMode(MisodeView.Mode mode) {
+    private void showMisodeMode(EditorMode mode) {
         misodeMode = mode;
         layoutEditors();
     }
 
-    private void showBlockbenchMode(BlockbenchView.Mode mode) {
+    private void showBlockbenchMode(EditorMode mode) {
         blockbenchMode = mode;
         layoutEditors();
     }
@@ -630,10 +633,11 @@ public final class MainFrame extends JFrame implements MainView {
      * Blockbench wins when both ask for more than Text (they never should). Presentation only.
      */
     private void layoutEditors() {
-        boolean model = blockbenchMode != BlockbenchView.Mode.TEXT;
+        boolean model = blockbenchMode != EditorMode.TEXT;
         String card = model ? BLOCKBENCH_CARD : MISODE_CARD;
-        boolean splitMode = model ? blockbenchMode == BlockbenchView.Mode.SPLIT : misodeMode == MisodeView.Mode.SPLIT;
-        boolean only = model ? blockbenchMode == BlockbenchView.Mode.BLOCKBENCH : misodeMode == MisodeView.Mode.MISODE;
+        EditorMode mode = model ? blockbenchMode : misodeMode;
+        boolean splitMode = mode == EditorMode.SPLIT;
+        boolean only = mode == EditorMode.VIEW;
         if (card.equals(shownCard) && splitMode == shownSplit && only == shownOnly) {
             return;
         }

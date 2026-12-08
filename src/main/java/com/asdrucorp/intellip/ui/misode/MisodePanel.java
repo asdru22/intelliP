@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.ui.misode;
 
 import com.asdrucorp.intellip.misode.PackMirror;
+import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.MisodeView;
 import com.asdrucorp.intellip.presenter.Theme;
 import com.asdrucorp.intellip.ui.browser.BrowserPane;
@@ -38,11 +39,11 @@ public final class MisodePanel extends JPanel implements MisodeView {
     private static final Gson GSON = new Gson();
 
     private final BrowserPane pane = new BrowserPane("misode", "Setting up misode", "Generators by misode.github.io");
-    private final ModeSwitch<Mode> modeSwitch;
+    private final ModeSwitch<EditorMode> modeSwitch;
 
     private Listener listener = new Listener() {
         @Override
-        public void onModeSelected(Mode mode) {
+        public void onModeSelected(EditorMode mode) {
         }
 
         @Override
@@ -65,7 +66,7 @@ public final class MisodePanel extends JPanel implements MisodeView {
         public void onMirrorState(Map<String, String> stamps) {
         }
     };
-    private Consumer<Mode> layoutHandler = mode -> { };
+    private Consumer<EditorMode> layoutHandler = mode -> { };
     /** Read on the browser's thread when the bridge is injected. */
     private volatile String theme = "dark";
     /** Read on the browser's thread when the bridge is injected. */
@@ -74,10 +75,10 @@ public final class MisodePanel extends JPanel implements MisodeView {
     public MisodePanel() {
         super(new BorderLayout());
         add(pane, BorderLayout.CENTER);
-        modeSwitch = new ModeSwitch<>(Mode.class, mode -> listener.onModeSelected(mode))
-                .add(Mode.TEXT, EditorModeIcons.text(), "Text", "Editor only")
-                .add(Mode.SPLIT, EditorModeIcons.split(), "Split", "Editor and misode side by side, synced as you type")
-                .add(Mode.MISODE, EditorModeIcons.misode(), "misode", "misode only");
+        modeSwitch = new ModeSwitch<>(EditorMode.class, mode -> listener.onModeSelected(mode))
+                .add(EditorMode.TEXT, EditorModeIcons.text(), "Text", "Editor only")
+                .add(EditorMode.SPLIT, EditorModeIcons.split(), "Split", "Editor and misode side by side, synced as you type")
+                .add(EditorMode.VIEW, EditorModeIcons.misode(), "misode", "misode only");
         pane.setBridge(() -> BRIDGE.replace("%THEME%", theme).replace("'%MIRROR_ROOT%'", GSON.toJson(mirrorRoot)));
         pane.setMessageHandler(this::receive);
         pane.setFailureHandler(error -> listener.onPageFailed(error));
@@ -89,7 +90,7 @@ public final class MisodePanel extends JPanel implements MisodeView {
     }
 
     /** Receives the mode to lay out; the window owns the editor area. */
-    public void setLayoutHandler(Consumer<Mode> handler) {
+    public void setLayoutHandler(Consumer<EditorMode> handler) {
         this.layoutHandler = handler;
     }
 
@@ -102,11 +103,11 @@ public final class MisodePanel extends JPanel implements MisodeView {
     public void setModeSwitch(boolean visible, String description) {
         modeSwitch.setVisible(visible);
         modeSwitch.setToolTipText(description);
-        modeSwitch.setTooltip(Mode.MISODE, description == null ? "misode only" : description);
+        modeSwitch.setTooltip(EditorMode.VIEW, description == null ? "misode only" : description);
     }
 
     @Override
-    public void showMode(Mode mode) {
+    public void showMode(EditorMode mode) {
         modeSwitch.select(mode);
         layoutHandler.accept(mode);
     }

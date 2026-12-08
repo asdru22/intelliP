@@ -4,7 +4,6 @@ import com.asdrucorp.intellip.IntelliPProperties;
 import com.asdrucorp.intellip.blockbench.ModelTextures;
 import com.asdrucorp.intellip.misode.JsonSync;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,9 +42,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         void save();
     }
 
-    private enum Engine { STOPPED, STARTING, READY, FAILED }
-
-    private final BrowserRuntime runtime;
+    private final BrowserEngine engine;
     private final ModelTextures.Store textures;
     private final UiExecutor ui;
     /** Progress and problems for the status bar. */
@@ -60,9 +57,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
     private Host host;
     private Path file;
     private boolean applies;
-    private BlockbenchView.Mode mode = BlockbenchView.Mode.TEXT;
-    private Engine engine = Engine.STOPPED;
-    private String engineFailure;
+    private EditorMode mode = EditorMode.TEXT;
     private boolean pageLoaded;
     private boolean pageReady;
     /** The model file Blockbench shows (or is loading), or null. */
@@ -74,10 +69,6 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
     /** Counts loads, so textures read for an earlier one are dropped. */
     private int loadGeneration;
 
-    // Progress throttling, touched on the engine's thread.
-    private BrowserRuntime.Stage lastStage;
-    private int lastPercent = Integer.MIN_VALUE;
-
     @Autowired
     public BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
                                IntelliPProperties properties) {
@@ -87,10 +78,10 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
 
     BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
                         Debouncer push, String url, boolean enabled) {
-        this.runtime = runtime;
         this.textures = textures;
         this.ui = ui;
         this.status = status;
+        this.engine = new BrowserEngine(runtime, ui, status, "Blockbench");
         this.push = push;
         this.url = url;
         this.enabled = enabled;
@@ -103,7 +94,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         this.host = host;
         view.setListener(this);
         view.setModeSwitch(false, null);
-        view.showMode(BlockbenchView.Mode.TEXT);
+        view.showMode(EditorMode.TEXT);
     }
 
     /** Whether Blockbench edits {@code path}; other editors (misode) then leave it alone. */
@@ -119,16 +110,16 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
 
     @Override
     public void textChanged(String text) {
-        if (pageReady && applies && mode != BlockbenchView.Mode.TEXT) {
+        if (pageReady && applies && mode != EditorMode.TEXT) {
             push.submit(() -> ui.execute(() -> pushModel(false)));
         }
     }
 
     @Override
-    public void onModeSelected(BlockbenchView.Mode selected) {
+    public void onModeSelected(EditorMode selected) {
         mode = selected;
         view.showMode(selected);
-        if (selected != BlockbenchView.Mode.TEXT && applies) {
+        if (selected != EditorMode.TEXT && applies) {
             show();
         }
     }
@@ -138,7 +129,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         pageReady = true;
         view.hideProgress();
         shown = null;
-        if (applies && mode != BlockbenchView.Mode.TEXT) {
+        if (applies && mode != EditorMode.TEXT) {
             pushModel(true);
         }
     }
@@ -204,30 +195,28 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         applies = claims(file);
         if (!applies) {
             view.setModeSwitch(false, null);
-            view.showMode(BlockbenchView.Mode.TEXT);
+            view.showMode(EditorMode.TEXT);
             return;
         }
         view.setModeSwitch(true, "Blockbench: " + file.getFileName());
         view.showMode(mode);
-        if (mode != BlockbenchView.Mode.TEXT) {
+        if (mode != EditorMode.TEXT) {
             show();
         }
     }
 
     /** Gets the model on screen: starts the engine and loads Blockbench first if needed. */
     private void show() {
-        switch (engine) {
-            case STOPPED -> startEngine();
-            case STARTING -> { }
-            case FAILED -> view.showMessage(engineFailure);
-            case READY -> {
-                if (!pageLoaded) {
-                    loadPage();
-                } else if (pageReady) {
-                    pushModel(false);
-                }
+        engine.whenReady(view, () -> {
+            if (!applies || mode == EditorMode.TEXT) {
+                return;
             }
-        }
+            if (!pageLoaded) {
+                loadPage();
+            } else if (pageReady) {
+                pushModel(false);
+            }
+        });
     }
 
     private void loadPage() {
@@ -238,73 +227,30 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         view.loadPage(url);
     }
 
-    private void startEngine() {
-        engine = Engine.STARTING;
-        view.showProgress("Preparing Blockbench…", -1);
-        runtime.start(this::progress).whenComplete((ignored, error) -> ui.execute(() -> {
-            if (error != null) {
-                Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-                engine = Engine.FAILED;
-                engineFailure = "The browser engine for Blockbench cannot run here: " + cause.getMessage();
-                view.showMessage(engineFailure);
-                status.show(engineFailure, false);
-                return;
-            }
-            engine = Engine.READY;
-            status.show("Browser engine ready", false);
-            if (applies && mode != BlockbenchView.Mode.TEXT) {
-                loadPage();
-            }
-        }));
-    }
-
-    private void progress(BrowserRuntime.Stage stage, float percent) {
-        int rounded = percent < 0 ? -1 : Math.round(Math.min(percent, 100));
-        synchronized (this) {
-            if (stage == lastStage && rounded == lastPercent) {
-                return;
-            }
-            lastStage = stage;
-            lastPercent = rounded;
-        }
-        String message = switch (stage) {
-            case LOCATING -> "Looking for the browser engine…";
-            case DOWNLOADING -> "Downloading the browser engine (first use only)…";
-            case EXTRACTING -> "Unpacking the browser engine…";
-            case INSTALLING -> "Installing the browser engine…";
-            case STARTING -> "Starting the browser engine…";
-        };
-        ui.execute(() -> {
-            view.showProgress(message, rounded);
-            status.show(rounded >= 0 ? message + " " + rounded + "%" : message, true);
-        });
-    }
-
     /**
      * Opens the editor's model in Blockbench, with its textures, unless Blockbench already shows it ({@code force}
      * reloads anyway). A blank file is an empty model; invalid JSON keeps the last valid model on screen.
      */
     private void pushModel(boolean force) {
-        if (!pageReady || !applies || mode == BlockbenchView.Mode.TEXT) {
+        if (!pageReady || !applies || mode == EditorMode.TEXT) {
             return;
         }
-        String text = document.text();
-        boolean blank = text.isBlank();
-        Optional<JsonElement> value = blank ? Optional.of(new JsonObject()) : JsonSync.parse(text);
-        if (value.isEmpty()) {
-            view.setNotice("The JSON has errors: Blockbench shows the last valid version");
+        Optional<PageJson> json = PageJson.fromEditor(document.text());
+        if (json.isEmpty()) {
+            view.setNotice(PageJson.invalidNotice("Blockbench"));
             return;
         }
         view.setNotice(null);
+        JsonElement value = json.get().value();
         boolean same = Objects.equals(shown, file);
-        if (!force && same && (value.get().equals(sent) || value.get().equals(page))) {
+        if (!force && same && (value.equals(sent) || value.equals(page))) {
             return;
         }
         Path model = file;
-        String modelText = blank ? "{}" : text;
+        String modelText = json.get().text();
         String name = model.getFileName().toString();
         shown = model;
-        sent = value.get();
+        sent = value;
         page = null;
         int generation = ++loadGeneration;
         textures.load(model, modelText, host.resourcePacks()).whenComplete((found, error) -> ui.execute(() -> {

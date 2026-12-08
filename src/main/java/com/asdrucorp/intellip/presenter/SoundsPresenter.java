@@ -87,12 +87,12 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     private SoundsView view;
     private OpenDocuments documents;
     private Host host;
-    private SoundsView.Mode mode = SoundsView.Mode.RAW;
+    private EditorMode mode = EditorMode.TEXT;
     /** The open sound definitions, or null when the active document is not one. */
     private SoundsFile file;
     private SoundsDocument document;
-    /** Set while an edit from the view is applied, whose text change needs no second reload. */
-    private boolean applying;
+    /** Up while an edit from the view is applied, whose text change needs no second reload. */
+    private final ApplyGuard applying = new ApplyGuard();
     /** The game version whose sounds {@link #launcher} holds; null for the bundled grammar. */
     private String version;
     private LauncherSounds launcher;
@@ -124,7 +124,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         this.host = host;
         view.setListener(this);
         view.setModeSwitch(false, null);
-        view.showMode(SoundsView.Mode.RAW);
+        view.showMode(EditorMode.TEXT);
     }
 
     /** Whether the structured view takes care of {@code path}, so misode's generator for it is not offered. */
@@ -153,7 +153,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         if (file == null) {
             stopPreview();
             view.setModeSwitch(false, null);
-            view.showMode(SoundsView.Mode.RAW);
+            view.showMode(EditorMode.TEXT);
             return;
         }
         view.setModeSwitch(true, "Sound events of " + file.namespace() + " as a list and forms");
@@ -168,7 +168,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
 
     @Override
     public void textChanged(String text) {
-        if (!applying && showsStructure()) {
+        if (!applying.active() && showsStructure()) {
             reload();
         }
     }
@@ -182,7 +182,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     }
 
     @Override
-    public void onModeSelected(SoundsView.Mode selected) {
+    public void onModeSelected(EditorMode selected) {
         mode = selected;
         view.showMode(selected);
         if (showsStructure()) {
@@ -266,26 +266,19 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     @Override
     public void onShowInRaw(String name) {
         int line = document == null ? 0 : document.lineOf(name);
-        onModeSelected(SoundsView.Mode.RAW);
+        onModeSelected(EditorMode.TEXT);
         if (line > 0) {
             host.showLine(line);
         }
     }
 
     private boolean showsStructure() {
-        return file != null && mode == SoundsView.Mode.STRUCTURED;
+        return file != null && mode == EditorMode.VIEW;
     }
 
     /** Puts {@code text} into the file's tab; false (with a notice) if it has no tab. */
     private boolean write(String text) {
-        applying = true;
-        boolean written;
-        try {
-            written = documents.replaceText(file.file(), text);
-        } finally {
-            applying = false;
-        }
-        if (!written) {
+        if (!applying.apply(() -> documents.replaceText(file.file(), text))) {
             view.setNotice("sounds.json is not open in a tab, so it cannot be edited");
             return false;
         }

@@ -3,8 +3,10 @@ package com.asdrucorp.intellip.ui.sound;
 import com.asdrucorp.intellip.language.sounds.SoundEntry;
 import com.asdrucorp.intellip.language.sounds.SoundEvent;
 import com.asdrucorp.intellip.language.sounds.SoundsDocument;
+import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.SoundsView;
 import com.asdrucorp.intellip.presenter.Theme;
+import com.asdrucorp.intellip.ui.browser.ModeSwitch;
 import com.asdrucorp.intellip.ui.editor.EditorModeIcons;
 import com.asdrucorp.intellip.ui.editor.EditorTheme;
 import com.formdev.flatlaf.FlatClientProperties;
@@ -14,9 +16,7 @@ import org.springframework.stereotype.Component;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.ButtonGroup;
 import javax.swing.DefaultListModel;
-import javax.swing.Icon;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
@@ -28,7 +28,6 @@ import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
-import javax.swing.JToggleButton;
 import javax.swing.KeyStroke;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
@@ -49,10 +48,8 @@ import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -69,8 +66,7 @@ public final class SoundsPanel extends JPanel implements SoundsView {
     private static final String EMPTY_CARD = "empty";
     private static final String NONE_CARD = "none";
 
-    private final JPanel modeSwitch = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-    private final Map<Mode, JToggleButton> modeButtons = new EnumMap<>(Mode.class);
+    private final ModeSwitch<EditorMode> modeSwitch;
     private final DefaultListModel<SoundEvent> shown = new DefaultListModel<>();
     private final JList<SoundEvent> list = new JList<>(shown);
     private final JTextField filter = new JTextField(16);
@@ -86,7 +82,7 @@ public final class SoundsPanel extends JPanel implements SoundsView {
 
     private Listener listener = new Listener() {
         @Override
-        public void onModeSelected(Mode mode) {
+        public void onModeSelected(EditorMode mode) {
         }
 
         @Override
@@ -122,7 +118,7 @@ public final class SoundsPanel extends JPanel implements SoundsView {
         public void onShowInRaw(String name) {
         }
     };
-    private Consumer<Mode> layoutHandler = mode -> { };
+    private Consumer<EditorMode> layoutHandler = mode -> { };
     private List<SoundEvent> events = List.of();
     private boolean editable = true;
     private Suggestions suggestions = Suggestions.EMPTY;
@@ -140,7 +136,9 @@ public final class SoundsPanel extends JPanel implements SoundsView {
 
     public SoundsPanel() {
         super(new BorderLayout());
-        createModeSwitch();
+        modeSwitch = new ModeSwitch<>(EditorMode.class, mode -> listener.onModeSelected(mode))
+                .add(EditorMode.TEXT, EditorModeIcons.text(), "Raw", "The file's JSON")
+                .add(EditorMode.VIEW, EditorModeIcons.structured(), "Structured", "Sound events as a list and forms");
         form = new SoundEventForm(false, new SoundEventForm.Actions() {
             @Override
             public void changed() {
@@ -303,35 +301,13 @@ public final class SoundsPanel extends JPanel implements SoundsView {
         return card;
     }
 
-    private void createModeSwitch() {
-        modeSwitch.setOpaque(false);
-        ButtonGroup group = new ButtonGroup();
-        addModeButton(group, Mode.RAW, EditorModeIcons.text(), "Raw", "The file's JSON");
-        addModeButton(group, Mode.STRUCTURED, EditorModeIcons.structured(), "Structured",
-                "Sound events as a list and forms");
-        modeSwitch.setVisible(false);
-    }
-
-    private void addModeButton(ButtonGroup group, Mode mode, Icon icon, String label, String tooltip) {
-        JToggleButton button = new JToggleButton(icon);
-        button.getAccessibleContext().setAccessibleName(label);
-        button.setToolTipText(tooltip);
-        button.setFocusable(false);
-        button.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        button.putClientProperty(FlatClientProperties.STYLE_CLASS, "small");
-        button.addActionListener(_ -> listener.onModeSelected(mode));
-        group.add(button);
-        modeButtons.put(mode, button);
-        modeSwitch.add(button);
-    }
-
     /** The Raw / Structured switch, for the window to place in the editor tab's header. */
     public JComponent modeSwitch() {
         return modeSwitch;
     }
 
     /** Receives the mode to lay out; the window owns the editor area. */
-    public void setLayoutHandler(Consumer<Mode> handler) {
+    public void setLayoutHandler(Consumer<EditorMode> handler) {
         this.layoutHandler = handler;
     }
 
@@ -343,13 +319,13 @@ public final class SoundsPanel extends JPanel implements SoundsView {
     @Override
     public void setModeSwitch(boolean visible, String description) {
         modeSwitch.setVisible(visible);
-        modeButtons.get(Mode.STRUCTURED).setToolTipText(description == null ? "Sound events as a list and forms"
+        modeSwitch.setTooltip(EditorMode.VIEW, description == null ? "Sound events as a list and forms"
                 : description);
     }
 
     @Override
-    public void showMode(Mode mode) {
-        modeButtons.get(mode).setSelected(true);
+    public void showMode(EditorMode mode) {
+        modeSwitch.select(mode);
         layoutHandler.accept(mode);
     }
 

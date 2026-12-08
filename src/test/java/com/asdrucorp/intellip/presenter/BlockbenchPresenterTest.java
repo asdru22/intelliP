@@ -28,7 +28,7 @@ class BlockbenchPresenterTest {
 
     static final class FakeView implements BlockbenchView {
         boolean switchVisible;
-        Mode mode;
+        EditorMode mode;
         boolean progressShown;
         String message;
         String notice;
@@ -45,7 +45,7 @@ class BlockbenchPresenterTest {
         }
 
         @Override
-        public void showMode(Mode mode) {
+        public void showMode(EditorMode mode) {
             this.mode = mode;
         }
 
@@ -137,7 +137,7 @@ class BlockbenchPresenterTest {
     /** Opens the model in Split mode with the page up and the model loaded. */
     private void openInSplit() {
         presenter.documentOpened(MODEL, text);
-        presenter.onModeSelected(BlockbenchView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         engine.complete(null);
         presenter.onPageReady();
         presenter.onModelLoaded("{\"credit\": \"Made with Blockbench\", \"textures\": {\"0\": \"brt:item/minigun\"}}");
@@ -158,7 +158,7 @@ class BlockbenchPresenterTest {
     @Test
     void textModeStartsNothing() {
         presenter.documentOpened(MODEL, text);
-        assertThat(view.mode).isEqualTo(BlockbenchView.Mode.TEXT);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
         assertThat(view.pages).isEmpty();
         assertThat(view.progressShown).isFalse();
     }
@@ -166,7 +166,7 @@ class BlockbenchPresenterTest {
     @Test
     void splitStartsTheEngineThenLoadsTheModelWithItsTextures() {
         presenter.documentOpened(MODEL, text);
-        presenter.onModeSelected(BlockbenchView.Mode.SPLIT);
+        presenter.onModeSelected(EditorMode.SPLIT);
         assertThat(view.progressShown).isTrue();
         assertThat(view.pages).isEmpty();
 
@@ -231,7 +231,7 @@ class BlockbenchPresenterTest {
 
         presenter.documentOpened(LOOT, "{}");
         assertThat(view.switchVisible).isFalse();
-        assertThat(view.mode).isEqualTo(BlockbenchView.Mode.TEXT);
+        assertThat(view.mode).isEqualTo(EditorMode.TEXT);
     }
 
     @Test
@@ -264,7 +264,7 @@ class BlockbenchPresenterTest {
     @Test
     void engineFailureIsShown() {
         presenter.documentOpened(MODEL, text);
-        presenter.onModeSelected(BlockbenchView.Mode.BLOCKBENCH);
+        presenter.onModeSelected(EditorMode.VIEW);
         engine.completeExceptionally(new IllegalStateException("no GPU"));
         assertThat(view.message).contains("no GPU");
     }

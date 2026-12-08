@@ -50,12 +50,12 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
     private TranslationView view;
     private OpenDocuments documents;
     private Host host;
-    private TranslationView.Mode mode = TranslationView.Mode.RAW;
+    private EditorMode mode = EditorMode.TEXT;
     /** The open language file, or null when the active document is not one. */
     private LangFile file;
     private TranslationTable table = TranslationTable.EMPTY;
-    /** Set while an edit from the table is applied, whose text change needs no second reload. */
-    private boolean applying;
+    /** Up while an edit from the table is applied, whose text change needs no second reload. */
+    private final ApplyGuard applying = new ApplyGuard();
 
     public TranslationPresenter(StatusSink status) {
         this.status = status;
@@ -68,7 +68,7 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
         this.host = host;
         view.setListener(this);
         view.setModeSwitch(false, null);
-        view.showMode(TranslationView.Mode.RAW);
+        view.showMode(EditorMode.TEXT);
     }
 
     @Override
@@ -76,19 +76,19 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
         file = LangFile.of(opened).orElse(null);
         if (file == null) {
             view.setModeSwitch(false, null);
-            view.showMode(TranslationView.Mode.RAW);
+            view.showMode(EditorMode.TEXT);
             return;
         }
         view.setModeSwitch(true, "Translations of every language in " + file.folder());
         view.showMode(mode);
-        if (mode == TranslationView.Mode.TABLE) {
+        if (mode == EditorMode.VIEW) {
             reload();
         }
     }
 
     @Override
     public void textChanged(String text) {
-        if (!applying && showsTable()) {
+        if (!applying.active() && showsTable()) {
             reload();
         }
     }
@@ -101,7 +101,7 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
     }
 
     @Override
-    public void onModeSelected(TranslationView.Mode selected) {
+    public void onModeSelected(EditorMode selected) {
         mode = selected;
         view.showMode(selected);
         if (showsTable()) {
@@ -201,7 +201,7 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
     }
 
     private boolean showsTable() {
-        return file != null && mode == TranslationView.Mode.TABLE;
+        return file != null && mode == EditorMode.VIEW;
     }
 
     /** Writes {@code value} for {@code key} into {@code language}'s file (created if missing), then shows the result. */
@@ -231,17 +231,17 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
             return name + " has JSON errors: fix them in the Raw view first";
         }
         String changed = document.with(key, value);
-        applying = true;
         try {
-            if (!documents.replaceText(target, changed)) {
-                Files.createDirectories(target.getParent());
-                Files.writeString(target, changed, StandardCharsets.UTF_8);
-            }
+            applying.apply(() -> {
+                if (!documents.replaceText(target, changed)) {
+                    Files.createDirectories(target.getParent());
+                    Files.writeString(target, changed, StandardCharsets.UTF_8);
+                }
+                return null;
+            });
         } catch (IOException e) {
             log.warn("Cannot write {}", target, e);
             return "Cannot write " + name + ": " + e.getMessage();
-        } finally {
-            applying = false;
         }
         return null;
     }

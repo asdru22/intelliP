@@ -13,9 +13,6 @@ import java.util.List;
  */
 public interface SoundsView {
 
-    /** How {@code sounds.json} is shown: its raw JSON in the editor, or the structured view. */
-    enum Mode { RAW, STRUCTURED }
-
     /** A sound the picker offers. */
     record SoundChoice(String name, Source source, String detail) {
 
@@ -61,7 +58,7 @@ public interface SoundsView {
     }
 
     interface Listener {
-        void onModeSelected(Mode mode);
+        void onModeSelected(EditorMode mode);
 
         /** What is wrong with {@code name} as the name of an event that was {@code original} (null: a new one), or null. */
         String nameProblem(String name, String original);
@@ -92,8 +89,11 @@ public interface SoundsView {
     /** Shows or hides the Raw / Structured switch; {@code description} names the file, for its tooltip. */
     void setModeSwitch(boolean visible, String description);
 
-    /** Lays out the editor area and selects {@code mode} in the switch. */
-    void showMode(Mode mode);
+    /**
+     * Lays out the editor area and selects {@code mode} in the switch: {@link EditorMode#TEXT} the raw JSON in the
+     * editor, {@link EditorMode#VIEW} the structured view.
+     */
+    void showMode(EditorMode mode);
 
     /**
      * Shows the file's events, keeping the selection on the same event where it still exists.
