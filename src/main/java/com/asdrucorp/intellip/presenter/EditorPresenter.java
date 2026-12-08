@@ -18,7 +18,6 @@ import com.asdrucorp.intellip.pixelart.PixelArtFiles;
 import com.asdrucorp.intellip.project.WorldStructures;
 import com.asdrucorp.intellip.settings.SidebarWidths;
 import com.asdrucorp.intellip.sound.OggVorbis;
-import com.asdrucorp.intellip.sound.SoundOutput;
 import com.asdrucorp.intellip.structure.AssetSource;
 import com.asdrucorp.intellip.structure.NbtIo;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +38,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -564,12 +562,10 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     private final Debouncer breadcrumbs;
     /** The status bar: problems such as a file that could not be saved when its tab was left. */
     private final StatusSink status;
-    /** Opens and saves images; null when images cannot be edited (tests). */
-    private final PixelArtFiles pixelArt;
-    /** Plays sounds; null when sounds cannot be played (tests). */
-    private final SoundOutput soundOutput;
-    /** Decodes sounds and reads structures off the UI thread. */
-    private final Executor soundDecoding;
+    /** Makes the presenters of image, sound and structure tabs. */
+    private final PixelEditorPresenter.Factory images;
+    private final SoundPresenter.Factory sounds;
+    private final StructurePresenter.Factory structures;
     private Supplier<Optional<Path>> projectRoot = Optional::empty;
     /** Where structure previews read block models and textures. */
     private StructurePresenter.Assets structureAssets = () -> AssetSource.NONE;
@@ -604,33 +600,36 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     private final List<DocumentObserver> documentObservers = new CopyOnWriteArrayList<>();
 
     @Autowired
-    public EditorPresenter(LanguagesProvider languages, UiExecutor ui, StatusSink status, PixelArtFiles pixelArt,
-                           SoundOutput soundOutput) {
+    public EditorPresenter(LanguagesProvider languages, UiExecutor ui, StatusSink status,
+                           PixelEditorPresenter.Factory images, SoundPresenter.Factory sounds,
+                           StructurePresenter.Factory structures) {
         this(languages, ui, Debouncer.delayed(Duration.ofMillis(250), "editor-analysis"),
-                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), status, pixelArt, soundOutput,
-                task -> Thread.ofVirtual().name("sound-decoding").start(task));
+                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), status, images, sounds, structures);
     }
 
     /** Text tabs only: images, sounds and structures cannot be opened. */
     EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status) {
-        this(languages, ui, analysis, status, null, null, Runnable::run);
+        this(languages, ui, analysis, status, PixelEditorPresenter.Factory.NONE, SoundPresenter.Factory.NONE,
+                StructurePresenter.Factory.NONE);
     }
 
     EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status,
-                    PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
-        this(languages, ui, analysis, analysis, status, pixelArt, soundOutput, soundDecoding);
+                    PixelEditorPresenter.Factory images, SoundPresenter.Factory sounds,
+                    StructurePresenter.Factory structures) {
+        this(languages, ui, analysis, analysis, status, images, sounds, structures);
     }
 
     private EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
-                            StatusSink status, PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
+                            StatusSink status, PixelEditorPresenter.Factory images, SoundPresenter.Factory sounds,
+                            StructurePresenter.Factory structures) {
         this.languages = languages;
         this.ui = ui;
         this.analysis = analysis;
         this.breadcrumbs = breadcrumbs;
         this.status = status;
-        this.pixelArt = pixelArt;
-        this.soundOutput = soundOutput;
-        this.soundDecoding = soundDecoding;
+        this.images = images;
+        this.sounds = sounds;
+        this.structures = structures;
     }
 
     /** Tells where the open project is: images keep their layers and palette in its {@code .intellip} folder. */
@@ -821,9 +820,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
      * Follows a rename or move of open files, or of a folder above them. Returns whether an open file was affected.
      */
     public boolean fileMoved(Path from, Path to) {
-        if (pixelArt != null) {
-            pixelArt.moved(projectRoot.get().orElse(null), from, to);
-        }
+        images.moved(projectRoot.get().orElse(null), from, to);
         boolean affected = false;
         for (Document document : documents) {
             Path current = document.file;
@@ -1134,48 +1131,52 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
 
     /** Opens a pixel editor tab for the PNG {@code file} at {@code index} without selecting it. */
     private ImageDocument addImage(int index, Path file) throws IOException {
-        if (pixelArt == null) {
-            throw new IOException("images cannot be edited");
-        }
         PixelEditorView editor = view.addImageTab(index, nameOf(file), null);
-        PixelEditorPresenter image = new PixelEditorPresenter(editor, pixelArt, new PixelEditorPresenter.Host() {
-            @Override
-            public Optional<Path> root() {
-                return projectRoot.get();
-            }
-
-            @Override
-            public void showMessage(String message) {
-                status.show(message);
-            }
-
-            @Override
-            public void sidebarsResized(int paletteWidth, int sideWidth) {
-                setSidebars(new SidebarWidths(paletteWidth, sideWidth));
-                sidebarsObserver.accept(sidebars);
-            }
-        });
-        image.setSidebarWidths(sidebars.palette(), sidebars.side());
-        image.setReadOnly(readOnlyFiles.test(file));
+        PixelEditorPresenter image;
         try {
+            image = images.create(editor, new PixelEditorPresenter.Host() {
+                @Override
+                public Optional<Path> root() {
+                    return projectRoot.get();
+                }
+
+                @Override
+                public void showMessage(String message) {
+                    status.show(message);
+                }
+
+                @Override
+                public void sidebarsResized(int paletteWidth, int sideWidth) {
+                    setSidebars(new SidebarWidths(paletteWidth, sideWidth));
+                    sidebarsObserver.accept(sidebars);
+                }
+            });
+            image.setSidebarWidths(sidebars.palette(), sidebars.side());
+            image.setReadOnly(readOnlyFiles.test(file));
             image.open(file);
         } catch (IOException | RuntimeException e) {
-            view.closeTab(editor);
-            throw e instanceof IOException io ? io : new IOException(e.getMessage(), e);
+            throw openFailed(editor, e);
         }
         return register(index, new ImageDocument(editor, image, file));
     }
 
     /** Opens a sound player tab for the {@code .ogg} {@code file} at {@code index} without selecting it. */
     private SoundDocument addSound(int index, Path file) throws IOException {
-        if (soundOutput == null) {
-            throw new IOException("sounds cannot be played");
-        }
         SoundView player = view.addSoundTab(index, nameOf(file), null);
-        SoundPresenter sound = new SoundPresenter(player, soundOutput, soundDecoding, ui,
-                status::show);
+        SoundPresenter sound;
+        try {
+            sound = sounds.create(player, status::show);
+        } catch (IOException | RuntimeException e) {
+            throw openFailed(player, e);
+        }
         sound.open(file);
         return register(index, new SoundDocument(player, sound, file));
+    }
+
+    /** Closes the tab of a file that could not be opened and gives the reason as an {@link IOException}. */
+    private IOException openFailed(TabView tab, Exception e) {
+        view.closeTab(tab);
+        return e instanceof IOException io ? io : new IOException(e.getMessage(), e);
     }
 
     /** Whether {@code file} opens in a structure preview: a binary NBT file ({@code .nbt}). */
@@ -1202,12 +1203,13 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
 
     /** Opens a structure preview tab for the {@code .nbt} {@code file} at {@code index} without selecting it. */
     private StructureDocument addStructure(int index, Path file) throws IOException {
-        if (pixelArt == null) {
-            throw new IOException("structures cannot be shown");
-        }
         StructureView preview = view.addStructureTab(index, nameOf(file), null);
-        StructurePresenter structure = new StructurePresenter(preview, structureAssets, pixelArt.codec(),
-                soundDecoding, ui, status::show);
+        StructurePresenter structure;
+        try {
+            structure = structures.create(preview, structureAssets, status::show);
+        } catch (IOException | RuntimeException e) {
+            throw openFailed(preview, e);
+        }
         structure.setWorldSource(() -> structureWorld.get());
         structure.open(file);
         return register(index, new StructureDocument(preview, structure, file));

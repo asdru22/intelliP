@@ -10,6 +10,7 @@ import com.asdrucorp.intellip.project.ProjectNames;
 import com.asdrucorp.intellip.project.ProjectSpec;
 import com.asdrucorp.intellip.project.VersionCatalog;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -25,7 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
@@ -60,8 +60,8 @@ public class NewProjectPresenter implements NewProjectView.Listener {
 
     @Autowired
     public NewProjectPresenter(VersionCatalog catalog, ProjectCreator creator, MinecraftWorlds worlds, UiExecutor ui,
-                               IntelliPProperties properties) {
-        this(catalog, creator, worlds, ui, Executors.newVirtualThreadPerTaskExecutor(),
+                               IntelliPProperties properties, @Qualifier(Workers.BACKGROUND) Executor background) {
+        this(catalog, creator, worlds, ui, background,
                 properties.projects().resolvedLocation());
     }
 

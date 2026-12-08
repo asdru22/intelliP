@@ -11,6 +11,7 @@ import com.asdrucorp.intellip.project.MinecraftWorlds;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -32,7 +33,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Pattern;
@@ -94,8 +94,8 @@ public class ConsolePresenter implements ConsoleView.Listener, AutoCloseable {
 
     @Autowired
     public ConsolePresenter(LogTailer.Factory tailers, GameKeyboard keyboard, MinecraftWorlds worlds, UiExecutor ui,
-                            IntelliPProperties properties) {
-        this(tailers, keyboard, Executors.newVirtualThreadPerTaskExecutor(), ui,
+                            IntelliPProperties properties, @Qualifier(Workers.BACKGROUND) Executor background) {
+        this(tailers, keyboard, background, ui,
                 Debouncer.delayed(Duration.ofMillis(150), "console-filter"), Clock.systemDefaultZone(),
                 properties.console().enabled() ? properties.console().resolvedLogFile(worlds.gameDirectory()) : null,
                 properties.console().maxEntries(), properties.console().revealOnSession(), properties.console().idleAfter());

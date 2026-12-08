@@ -14,6 +14,7 @@ import com.asdrucorp.intellip.project.ProjectSettingsStore;
 import com.asdrucorp.intellip.project.VersionCatalog;
 import com.asdrucorp.intellip.project.WorldLinker;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -27,7 +28,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 /**
  * Drives the Project page of the Settings tab, and owns the open project's {@link ProjectSettings}
@@ -79,8 +79,9 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
 
     @Autowired
     public ProjectSettingsPresenter(VersionCatalog catalog, MinecraftWorlds worlds, WorldLinker linker,
-                                    GameVersionSelector versions, UiExecutor ui, IntelliPProperties properties) {
-        this(catalog, worlds, linker, versions, ui, Executors.newVirtualThreadPerTaskExecutor(),
+                                    GameVersionSelector versions, UiExecutor ui, IntelliPProperties properties,
+                                    @Qualifier(Workers.BACKGROUND) Executor background) {
+        this(catalog, worlds, linker, versions, ui, background,
                 properties.minecraft().version());
     }
 

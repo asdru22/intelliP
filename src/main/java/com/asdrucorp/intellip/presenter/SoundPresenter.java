@@ -26,6 +26,22 @@ public final class SoundPresenter implements SoundView.Listener {
         void showMessage(String message);
     }
 
+    /** Makes the presenter of each sound tab. */
+    @FunctionalInterface
+    public interface Factory {
+        /** No sound player: every sound tab is refused (text-only editors in tests). */
+        Factory NONE = (view, host) -> {
+            throw new IOException("sounds cannot be played");
+        };
+
+        /** Sounds decoded on {@code background}, played through {@code output}. */
+        static Factory of(SoundOutput output, Executor background, UiExecutor ui) {
+            return (view, host) -> new SoundPresenter(view, output, background, ui, host);
+        }
+
+        SoundPresenter create(SoundView view, Host host) throws IOException;
+    }
+
     /** How many slices of time the waveform has; the view draws them at whatever width it has. */
     static final int WAVEFORM_SLICES = 4096;
 

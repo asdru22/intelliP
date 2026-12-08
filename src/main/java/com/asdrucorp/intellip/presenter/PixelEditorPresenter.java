@@ -60,6 +60,41 @@ public final class PixelEditorPresenter implements PixelEditorView.Listener {
         }
     }
 
+    /** Makes the presenter of each image tab, and keeps images' sidecars with them when files move. */
+    public interface Factory {
+        /** No image editing: every image tab is refused (text-only editors in tests). */
+        Factory NONE = new Factory() {
+            @Override
+            public PixelEditorPresenter create(PixelEditorView view, Host host) throws IOException {
+                throw new IOException("images cannot be edited");
+            }
+
+            @Override
+            public void moved(Path root, Path from, Path to) {
+            }
+        };
+
+        /** Images opened and saved through {@code files}. */
+        static Factory of(PixelArtFiles files) {
+            return new Factory() {
+                @Override
+                public PixelEditorPresenter create(PixelEditorView view, Host host) {
+                    return new PixelEditorPresenter(view, files, host);
+                }
+
+                @Override
+                public void moved(Path root, Path from, Path to) {
+                    files.moved(root, from, to);
+                }
+            };
+        }
+
+        PixelEditorPresenter create(PixelEditorView view, Host host) throws IOException;
+
+        /** Follows a rename or move made in the IDE ({@link PixelArtFiles#moved}); {@code root} null without project. */
+        void moved(Path root, Path from, Path to);
+    }
+
     /** The largest brush. */
     public static final int MAX_BRUSH = 8;
     /** The largest canvas side. */

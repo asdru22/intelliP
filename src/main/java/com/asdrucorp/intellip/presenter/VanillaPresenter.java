@@ -2,7 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.minecraft.VanillaFiles;
 import com.asdrucorp.intellip.minecraft.VanillaFilesChangedEvent;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +15,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 /**
  * Drives the {@link VanillaView}: browses the active Minecraft version's vanilla packs ({@link VanillaFiles}, from
@@ -52,12 +51,7 @@ public class VanillaPresenter implements VanillaView.Listener {
     private Host host;
     private String query = "";
 
-    @Autowired
-    public VanillaPresenter(UiExecutor ui, StatusSink status) {
-        this(ui, status, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("vanilla-files").daemon(true).factory()));
-    }
-
-    VanillaPresenter(UiExecutor ui, StatusSink status, Executor worker) {
+    public VanillaPresenter(UiExecutor ui, StatusSink status, @Qualifier(Workers.VANILLA_FILES) Executor worker) {
         this.ui = ui;
         this.status = status;
         this.worker = worker;

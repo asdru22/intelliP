@@ -900,7 +900,9 @@ class EditorPresenterTest {
 
     private EditorPresenter withImages(Path dir) {
         EditorPresenter images = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, StatusSink.NONE,
-                new PixelArtFiles(new ImageIoPngCodec(), dir.resolve("fallback")), null, Runnable::run);
+                PixelEditorPresenter.Factory.of(new PixelArtFiles(new ImageIoPngCodec(), dir.resolve("fallback"))),
+                SoundPresenter.Factory.NONE,
+                StructurePresenter.Factory.of(new ImageIoPngCodec(), Runnable::run, Runnable::run));
         images.setProjectRoot(() -> Optional.of(dir));
         images.attach(tabs);
         return images;
@@ -989,7 +991,8 @@ class EditorPresenterTest {
     void oggOpensInASoundPlayerThatStopsWhenItsTabCloses(@TempDir Path dir) throws IOException {
         SoundPresenterTest.FakeOutput output = new SoundPresenterTest.FakeOutput();
         EditorPresenter sounds = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, StatusSink.NONE,
-                null, output, Runnable::run);
+                PixelEditorPresenter.Factory.NONE, SoundPresenter.Factory.of(output, Runnable::run, Runnable::run),
+                StructurePresenter.Factory.NONE);
         sounds.attach(tabs);
         Path beep = SoundPresenterTest.copy("beep.ogg", dir.resolve("sounds/beep.ogg"));
         byte[] bytes = Files.readAllBytes(beep);

@@ -15,7 +15,7 @@ import com.asdrucorp.intellip.sound.SoundOutput;
 import com.asdrucorp.intellip.sound.SoundOutput.Playback;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -33,7 +33,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -109,12 +108,8 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     /** Counts previews, so a slow decode of an older one does not play. */
     private int previewGeneration;
 
-    @Autowired
-    public SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status) {
-        this(output, ui, status, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("sounds-json").daemon(true).factory()));
-    }
-
-    SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status, Executor background) {
+    public SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status,
+                           @Qualifier(Workers.SOUNDS) Executor background) {
         this.output = output;
         this.ui = ui;
         this.status = status;

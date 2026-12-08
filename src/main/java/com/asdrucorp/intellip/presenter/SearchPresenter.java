@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.project.ProjectSearch;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -16,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.PatternSyntaxException;
 
@@ -57,8 +57,9 @@ public class SearchPresenter implements SearchView.Listener {
     private final AtomicInteger generation = new AtomicInteger();
 
     @Autowired
-    public SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status) {
-        this(search, ui, status, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("project-search").daemon(true).factory()),
+    public SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status,
+                           @Qualifier(Workers.SEARCH) Executor background) {
+        this(search, ui, status, background,
                 Debouncer.delayed(Duration.ofMillis(250), "project-search-debounce"));
     }
 

@@ -41,6 +41,22 @@ public final class StructurePresenter implements StructureView.Listener {
         void showMessage(String message);
     }
 
+    /** Makes the presenter of each structure tab. */
+    @FunctionalInterface
+    public interface Factory {
+        /** No structure preview: every structure tab is refused (text-only editors in tests). */
+        Factory NONE = (view, assets, host) -> {
+            throw new IOException("structures cannot be shown");
+        };
+
+        /** Structures read and meshed on {@code background}, textures decoded by {@code codec}. */
+        static Factory of(PngCodec codec, Executor background, UiExecutor ui) {
+            return (view, assets, host) -> new StructurePresenter(view, assets, codec, background, ui, host);
+        }
+
+        StructurePresenter create(StructureView view, Assets assets, Host host) throws IOException;
+    }
+
     private final StructureView view;
     private final Assets assets;
     private final PngCodec codec;

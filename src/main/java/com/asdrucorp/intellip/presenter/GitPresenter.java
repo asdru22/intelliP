@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.git.GitCommit;
 import com.asdrucorp.intellip.git.GitStatus;
 import com.asdrucorp.intellip.git.ReleaseWorkflow;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -21,7 +22,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 
 /**
  * Drives the Git tool window for the open project folder: commit, push, pull, branches, and releases. A release is an
@@ -81,9 +81,9 @@ public class GitPresenter implements GitView.Listener {
     private final Map<Path, String> baseKeys = new HashMap<>();
 
     @Autowired
-    public GitPresenter(GitClient git, UiExecutor ui, StatusSink statusBar) {
-        this(git, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("git").daemon(true).factory()), ui,
-                statusBar, Debouncer.delayed(Duration.ofMillis(400), "git-refresh"));
+    public GitPresenter(GitClient git, UiExecutor ui, StatusSink statusBar,
+                        @Qualifier(Workers.GIT) Executor worker) {
+        this(git, worker, ui, statusBar, Debouncer.delayed(Duration.ofMillis(400), "git-refresh"));
     }
 
     GitPresenter(GitClient git, Executor worker, UiExecutor ui, StatusSink statusBar, Debouncer refreshing) {

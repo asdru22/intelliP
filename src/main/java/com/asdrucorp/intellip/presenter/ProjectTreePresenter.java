@@ -14,6 +14,7 @@ import com.asdrucorp.intellip.project.ProjectFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
@@ -29,7 +30,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
@@ -85,9 +85,9 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
 
     @Autowired
     public ProjectTreePresenter(ProjectFiles files, FileWatcher.Factory watchers, FileManager fileManager, UiExecutor ui,
-                                IntelliPProperties properties) {
+                                IntelliPProperties properties, @Qualifier(Workers.PROJECT_FILES) Executor background) {
         this(files, watchers, fileManager, ui,
-                Executors.newSingleThreadExecutor(Thread.ofPlatform().name("project-files").daemon(true).factory()),
+                background,
                 properties.explorer().packTabs());
     }
 
