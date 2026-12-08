@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.minecraft.VanillaFiles;
 import com.asdrucorp.intellip.minecraft.VanillaFilesChangedEvent;
+import com.asdrucorp.intellip.project.PackFilter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.IntStream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -98,13 +100,13 @@ class VanillaPresenterTest {
         final Map<Path, String> tabs = new LinkedHashMap<>();
 
         @Override
-        public java.util.Optional<Path> packFor(boolean data) {
-            return java.util.Optional.ofNullable(data ? dataPack : resourcePack);
+        public Optional<Path> packFor(boolean data) {
+            return Optional.ofNullable(data ? dataPack : resourcePack);
         }
 
         @Override
-        public java.util.Optional<String> openText(Path file) {
-            return java.util.Optional.ofNullable(tabs.get(file));
+        public Optional<String> openText(Path file) {
+            return Optional.ofNullable(tabs.get(file));
         }
 
         @Override
@@ -223,8 +225,8 @@ class VanillaPresenterTest {
 
         assertThat(view.asked).contains("minecraft:recipe/stick.json");
         String written = Files.readString(pack.resolve("pack.mcmeta"));
-        assertThat(com.asdrucorp.intellip.project.PackFilter.patterns(written)).containsExactly(
-                new com.asdrucorp.intellip.project.PackFilter.Pattern("^minecraft$", "^recipe/stick\\.json$"));
+        assertThat(PackFilter.patterns(written)).containsExactly(
+                new PackFilter.Pattern("^minecraft$", "^recipe/stick\\.json$"));
         assertThat(host.status).startsWith("Removed minecraft:recipe/stick.json");
 
         view.asked = null;
@@ -246,8 +248,8 @@ class VanillaPresenterTest {
 
         view.answer = true;
         view.listener.onRemoveRequested("assets/minecraft/textures/block", true);
-        assertThat(com.asdrucorp.intellip.project.PackFilter.patterns(host.tabs.get(pack.resolve("pack.mcmeta"))))
-                .containsExactly(new com.asdrucorp.intellip.project.PackFilter.Pattern("^minecraft$", "^textures/block/"));
+        assertThat(PackFilter.patterns(host.tabs.get(pack.resolve("pack.mcmeta"))))
+                .containsExactly(new PackFilter.Pattern("^minecraft$", "^textures/block/"));
     }
 
     @Test
