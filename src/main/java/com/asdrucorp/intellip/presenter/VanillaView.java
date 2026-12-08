@@ -21,6 +21,12 @@ public interface VanillaView {
 
         /** The filter text changed; blank shows the tree again. */
         void onFilterChanged(String query);
+
+        /**
+         * The user asked to remove the vanilla file or folder {@code path} from the game, through the project pack's
+         * {@code pack.mcmeta} filter.
+         */
+        void onRemoveRequested(String path, boolean folder);
     }
 
     void setListener(Listener listener);
@@ -39,4 +45,7 @@ public interface VanillaView {
 
     /** Shows the files matching the filter instead of the tree, with a line saying how many. */
     void showResults(List<VanillaFiles.Entry> results, String summary);
+
+    /** Asks the user to go ahead with {@code message}; true when confirmed. */
+    boolean confirm(String title, String message);
 }

@@ -380,6 +380,27 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             public void showStatus(String message, boolean busy) {
                 view.setBackgroundStatus(message, busy);
             }
+
+            @Override
+            public Optional<Path> packFor(boolean data) {
+                Path near = editorPresenter.currentFile().map(file -> file.toAbsolutePath().normalize()).orElse(null);
+                if (data) {
+                    return dataPackIndexer.dataFolderFor(near).map(Path::getParent);
+                }
+                List<Path> packs = dataPackIndexer.resourcePacks();
+                return packs.stream().filter(pack -> near != null && near.startsWith(pack)).findFirst()
+                        .or(() -> packs.stream().findFirst());
+            }
+
+            @Override
+            public Optional<String> openText(Path file) {
+                return editorPresenter.text(file);
+            }
+
+            @Override
+            public boolean replaceText(Path file, String text) {
+                return editorPresenter.replaceText(file, text);
+            }
         });
         dataPackIndexer.setListener(files -> {
             editorPresenter.setDataPackFiles(files);

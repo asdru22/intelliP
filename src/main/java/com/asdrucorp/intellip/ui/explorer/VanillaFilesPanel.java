@@ -14,6 +14,9 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JMenuItem;
+import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
@@ -219,6 +222,16 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
         });
         tree.addMouseListener(new MouseAdapter() {
             @Override
+            public void mousePressed(MouseEvent e) {
+                treePopup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                treePopup(e);
+            }
+
+            @Override
             public void mouseClicked(MouseEvent e) {
                 if (!SwingUtilities.isLeftMouseButton(e) || e.getClickCount() != 1) {
                     return;
@@ -248,6 +261,16 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
         });
         resultList.addMouseListener(new MouseAdapter() {
             @Override
+            public void mousePressed(MouseEvent e) {
+                resultPopup(e);
+            }
+
+            @Override
+            public void mouseReleased(MouseEvent e) {
+                resultPopup(e);
+            }
+
+            @Override
             public void mouseClicked(MouseEvent e) {
                 int index = resultList.locationToIndex(e.getPoint());
                 if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == 1 && index >= 0
@@ -265,6 +288,55 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
         panel.add(summary, BorderLayout.NORTH);
         panel.add(scroll, BorderLayout.CENTER);
         return panel;
+    }
+
+    private void treePopup(MouseEvent e) {
+        if (!e.isPopupTrigger()) {
+            return;
+        }
+        int row = tree.getRowForLocation(e.getX(), e.getY());
+        if (row < 0) {
+            return;
+        }
+        tree.setSelectionRow(row);
+        Node node = (Node) tree.getPathForRow(row).getLastPathComponent();
+        if (!node.loading && node.path != null) {
+            showMenu(e, node.path, node.folder);
+        }
+    }
+
+    private void resultPopup(MouseEvent e) {
+        if (!e.isPopupTrigger()) {
+            return;
+        }
+        int index = resultList.locationToIndex(e.getPoint());
+        if (index >= 0 && resultList.getCellBounds(index, index).contains(e.getPoint())) {
+            resultList.setSelectedIndex(index);
+            showMenu(e, results.get(index).path(), false);
+        }
+    }
+
+    /** The row menu: open (files), and remove from the game through the pack's filter (below a namespace). */
+    private void showMenu(MouseEvent e, String path, boolean folder) {
+        JPopupMenu menu = new JPopupMenu();
+        if (!folder) {
+            JMenuItem open = new JMenuItem("Open");
+            open.addActionListener(_ -> fire(l -> l.onOpenRequested(path)));
+            menu.add(open);
+        }
+        if (path.indexOf('/') > 0) {
+            if (menu.getComponentCount() > 0) {
+                menu.addSeparator();
+            }
+            JMenuItem remove = new JMenuItem(path.startsWith("data/") ? "Remove from Data Pack…"
+                    : "Remove from Resource Pack…");
+            remove.setToolTipText("Adds a filter pattern to pack.mcmeta, so the game leaves this out");
+            remove.addActionListener(_ -> fire(l -> l.onRemoveRequested(path, folder)));
+            menu.add(remove);
+        }
+        if (menu.getComponentCount() > 0) {
+            menu.show(e.getComponent(), e.getX(), e.getY());
+        }
     }
 
     private void activate(Node node) {
@@ -387,6 +459,12 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
         results.addAll(entries);
         summary.setText(text);
         cards.show(body, RESULTS_CARD);
+    }
+
+    @Override
+    public boolean confirm(String dialogTitle, String message) {
+        return JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(this), message, dialogTitle,
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.QUESTION_MESSAGE) == JOptionPane.OK_OPTION;
     }
 
     /** The folders above {@code path}, outermost first ({@code data}, {@code minecraft} …). */

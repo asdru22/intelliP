@@ -68,6 +68,15 @@ class VanillaPresenterTest {
             results = entries;
             summary = text;
         }
+
+        boolean answer = true;
+        String asked;
+
+        @Override
+        public boolean confirm(String title, String message) {
+            asked = message;
+            return answer;
+        }
     }
 
     static final class FakeHost implements VanillaPresenter.Host {
@@ -82,6 +91,29 @@ class VanillaPresenterTest {
         @Override
         public void showStatus(String message, boolean busy) {
             status = message;
+        }
+
+        Path dataPack;
+        Path resourcePack;
+        final Map<Path, String> tabs = new LinkedHashMap<>();
+
+        @Override
+        public java.util.Optional<Path> packFor(boolean data) {
+            return java.util.Optional.ofNullable(data ? dataPack : resourcePack);
+        }
+
+        @Override
+        public java.util.Optional<String> openText(Path file) {
+            return java.util.Optional.ofNullable(tabs.get(file));
+        }
+
+        @Override
+        public boolean replaceText(Path file, String text) {
+            if (!tabs.containsKey(file)) {
+                return false;
+            }
+            tabs.put(file, text);
+            return true;
         }
     }
 
@@ -169,5 +201,62 @@ class VanillaPresenterTest {
         view.listener.onOpenRequested("assets/minecraft/lang/missing.json");
         assertThat(host.opened).hasSize(1);
         assertThat(host.status).startsWith("Cannot open assets/minecraft/lang/missing.json");
+    }
+
+    private static final String MCMETA = """
+            {
+              "pack": {
+                "pack_format": 48,
+                "description": "x"
+              }
+            }
+            """;
+
+    @Test
+    void removingAFileAddsAFilterPatternToTheDataPack(@TempDir Path project) throws IOException {
+        Path pack = Files.createDirectories(project.resolve("datapack"));
+        Files.writeString(pack.resolve("pack.mcmeta"), MCMETA);
+        host.dataPack = pack;
+        presenter.attach(view, host);
+
+        view.listener.onRemoveRequested("data/minecraft/recipe/stick.json", false);
+
+        assertThat(view.asked).contains("minecraft:recipe/stick.json");
+        String written = Files.readString(pack.resolve("pack.mcmeta"));
+        assertThat(com.asdrucorp.intellip.project.PackFilter.patterns(written)).containsExactly(
+                new com.asdrucorp.intellip.project.PackFilter.Pattern("^minecraft$", "^recipe/stick\\.json$"));
+        assertThat(host.status).startsWith("Removed minecraft:recipe/stick.json");
+
+        view.asked = null;
+        view.listener.onRemoveRequested("data/minecraft/recipe/stick.json", false);
+        assertThat(view.asked).isNull();
+        assertThat(host.status).contains("already removed");
+    }
+
+    @Test
+    void openPackMcmetaIsChangedThroughItsTabAndCancellingChangesNothing(@TempDir Path project) {
+        Path pack = project.resolve("resourcepack");
+        host.resourcePack = pack;
+        host.tabs.put(pack.resolve("pack.mcmeta"), MCMETA);
+        presenter.attach(view, host);
+
+        view.answer = false;
+        view.listener.onRemoveRequested("assets/minecraft/textures/block", true);
+        assertThat(host.tabs.get(pack.resolve("pack.mcmeta"))).isEqualTo(MCMETA);
+
+        view.answer = true;
+        view.listener.onRemoveRequested("assets/minecraft/textures/block", true);
+        assertThat(com.asdrucorp.intellip.project.PackFilter.patterns(host.tabs.get(pack.resolve("pack.mcmeta"))))
+                .containsExactly(new com.asdrucorp.intellip.project.PackFilter.Pattern("^minecraft$", "^textures/block/"));
+    }
+
+    @Test
+    void withoutAPackNothingIsRemoved() {
+        presenter.attach(view, host);
+
+        view.listener.onRemoveRequested("data/minecraft/recipe/stick.json", false);
+
+        assertThat(view.asked).isNull();
+        assertThat(host.status).contains("no data pack");
     }
 }

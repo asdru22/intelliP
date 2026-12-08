@@ -6,9 +6,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
+import com.asdrucorp.intellip.project.PackFilter;
+
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -26,6 +31,18 @@ public class VanillaPresenter implements VanillaView.Listener {
         void openFile(Path file);
 
         void showStatus(String message, boolean busy);
+
+        /**
+         * The project pack whose {@code pack.mcmeta} filters vanilla files out: a data pack for {@code data/}, a
+         * resource pack for {@code assets/} (the one holding the open file, else the first). Empty when it has none.
+         */
+        Optional<Path> packFor(boolean data);
+
+        /** The text of {@code file}'s tab, or empty when it is not open. */
+        Optional<String> openText(Path file);
+
+        /** Replaces the text of {@code file}'s tab and saves it; false when it is not open. */
+        boolean replaceText(Path file, String text);
     }
 
     /** The most files a filter lists. */
@@ -130,5 +147,61 @@ public class VanillaPresenter implements VanillaView.Listener {
                 ui.execute(() -> host.showStatus("Cannot open " + path + ": " + e.getMessage(), false));
             }
         });
+    }
+
+    @Override
+    public void onRemoveRequested(String path, boolean folder) {
+        Optional<PackFilter.Target> found = PackFilter.target(path, folder);
+        if (found.isEmpty()) {
+            host.showStatus("Only files and folders inside a namespace can be removed", false);
+            return;
+        }
+        PackFilter.Target target = found.get();
+        String kind = target.data() ? "data pack" : "resource pack";
+        Optional<Path> pack = host.packFor(target.data());
+        if (pack.isEmpty()) {
+            host.showStatus("Cannot remove " + target.display() + ": the project has no " + kind, false);
+            return;
+        }
+        Path mcmeta = pack.get().resolve("pack.mcmeta");
+        String text;
+        try {
+            Optional<String> open = host.openText(mcmeta);
+            text = open.isPresent() ? open.get() : Files.readString(mcmeta, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            host.showStatus("Cannot read " + mcmeta + ": " + e.getMessage(), false);
+            return;
+        }
+        if (target.removedBy(PackFilter.patterns(text))) {
+            host.showStatus(target.display() + " is already removed by the filter of " + mcmeta, false);
+            return;
+        }
+        PackFilter.Pattern pattern = target.pattern();
+        String what = target.path().isEmpty() ? "every file of namespace " + target.namespace()
+                : target.folder() ? "every file below " + target.display() : target.display();
+        if (!view.confirm("Remove from " + kind,
+                "Remove " + what + " from the game?\n\nThis adds a filter pattern to "
+                        + pack.get().getFileName() + "/pack.mcmeta:\n  namespace: " + pattern.namespace()
+                        + (pattern.path() == null ? "" : "\n  path: " + pattern.path())
+                        + "\n\nPacks below this one, vanilla included, then lose matching files.")) {
+            return;
+        }
+        String changed;
+        try {
+            changed = PackFilter.withPattern(text, pattern);
+        } catch (RuntimeException e) {
+            host.showStatus("Cannot change " + mcmeta + ": " + e.getMessage(), false);
+            return;
+        }
+        if (!host.replaceText(mcmeta, changed)) {
+            try {
+                Files.writeString(mcmeta, changed, StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                host.showStatus("Cannot write " + mcmeta + ": " + e.getMessage(), false);
+                return;
+            }
+        }
+        host.showStatus("Removed " + target.display() + " through the filter of " + pack.get().getFileName()
+                + "/pack.mcmeta", false);
     }
 }
