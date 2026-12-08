@@ -168,7 +168,7 @@ class EntityNbtAuditTest {
                 DataPackContents.EMPTY);
         ComponentInfo components = GameComponents.read(new ClassIndex(VanillaDataPack.gameClasses(version)));
         return MinecraftDataService.load(json(reports.resolve("commands.json")), registries, resources, JsonSchema.EMPTY,
-                Map.of(), DataPackContents.EMPTY, blocks, components, nbt, "test");
+                Map.of(), DataPackContents.EMPTY, blocks, components, nbt, "test").functions();
     }
 
     private static JsonObject json(Path file) throws IOException {

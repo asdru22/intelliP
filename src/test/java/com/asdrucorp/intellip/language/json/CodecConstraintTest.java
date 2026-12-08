@@ -4,7 +4,7 @@ import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.FallbackGrammar;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.BlockStates;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -67,7 +67,7 @@ class CodecConstraintTest {
     }
 
     private static JsonLanguageSupport support(JsonResources resources, String path) {
-        return (JsonLanguageSupport) new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        return (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 resources).forFile(path);
     }
 

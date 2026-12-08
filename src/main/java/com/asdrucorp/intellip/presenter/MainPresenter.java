@@ -4,7 +4,9 @@ import com.asdrucorp.intellip.IntelliPProperties;
 import com.asdrucorp.intellip.git.GitStatus;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.LanguageSupportProvider;
+import com.asdrucorp.intellip.language.GameData;
+import com.asdrucorp.intellip.language.LanguagesProvider;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolIndex;
 import com.asdrucorp.intellip.language.symbol.SymbolKey;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
@@ -61,7 +63,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     /** The Minecraft cache: files below it (vanilla files read out of the jars) open read-only. */
     private final Path minecraftCache;
     private final RecentFolders recentFolders;
-    private final LanguageSupportProvider languages;
+    private final LanguagesProvider languages;
     private final UiExecutor ui;
     /** The status bar line presenters report to; bound to the view on {@link #attach}. */
     private final StatusLine statusLine;
@@ -86,7 +88,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          UpdatePresenter updatePresenter, NewItemPresenter newItemPresenter,
                          StructureCopyPresenter structureCopyPresenter,
                          RecentFolders recentFolders,
-                         LanguageSupportProvider languages, UiExecutor ui, StatusLine statusLine,
+                         LanguagesProvider languages, UiExecutor ui, StatusLine statusLine,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
         this.editorPresenter = editorPresenter;
         this.newProjectPresenter = newProjectPresenter;
@@ -167,7 +169,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                 openFileAt(file, line);
             }
         });
-        view.setGrammarDescription(languages.languageSupport().description());
+        view.setGrammarDescription(languages.languages().game().description());
         view.setCaretPosition(1, 1);
         editorPresenter.setCaretObserver((line, column) -> {
             view.setCaretPosition(line, column);
@@ -213,8 +215,13 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
 
             @Override
-            public LanguageSupport language() {
-                return editorPresenter.projectLanguage();
+            public GameData game() {
+                return editorPresenter.projectLanguages().game();
+            }
+
+            @Override
+            public ProjectSymbols projectSymbols() {
+                return editorPresenter.projectLanguages().projectSymbols();
             }
 
             @Override
@@ -444,8 +451,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
 
             @Override
-            public LanguageSupport language() {
-                return editorPresenter.projectLanguage();
+            public GameData game() {
+                return editorPresenter.projectLanguages().game();
             }
 
             @Override
@@ -527,7 +534,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** The folder below {@code data/<ns>/} that holds structures in the project's version. */
     private String structureFolder() {
-        String folder = editorPresenter.projectLanguage().dataPackLayout().kind(DataPackLayout.STRUCTURE).folder();
+        String folder = editorPresenter.projectLanguages().game().dataPackLayout().kind(DataPackLayout.STRUCTURE).folder();
         return folder == null ? DataPackLayout.STRUCTURE : folder;
     }
 
@@ -801,7 +808,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     public void onMinecraftDataChanged(MinecraftDataChangedEvent event) {
         MainView current = view;
         if (current != null) {
-            ui.execute(() -> current.setGrammarDescription(event.languageSupport().description()));
+            ui.execute(() -> current.setGrammarDescription(event.languages().game().description()));
         }
     }
 }

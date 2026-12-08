@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language.json;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.DocumentLink;
+import com.asdrucorp.intellip.language.LanguageContext;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.component.ComponentReferences;
@@ -33,23 +34,22 @@ final class JsonLinks {
     private final DataPackContents project;
     private final DataPackContents assets;
     private final JsonAssetFolders folders;
-    private final LanguageSupport home;
+    private final LanguageSupport commands;
     private final JsonDocumentCache documents;
 
     /**
-     * @param project the project's data pack files alone: links only point at files the IDE can open
-     * @param assets  the project's resource pack files, relative to {@code assets/}
-     * @param home    reads a click event's command like a function line
+     * @param context  links only point at files the IDE can open: the project's data and resource packs, else vanilla's
+     * @param commands reads a click event's command like a function line
      */
-    JsonLinks(JsonShapeResolver shapes, JsonResources json, DataResources resources, DataPackContents project,
-              DataPackContents assets, JsonAssetFolders folders, LanguageSupport home, JsonDocumentCache documents) {
+    JsonLinks(JsonShapeResolver shapes, LanguageContext context, JsonAssetFolders folders, LanguageSupport commands,
+              JsonDocumentCache documents) {
         this.shapes = shapes;
-        this.json = json;
-        this.resources = resources;
-        this.project = project;
-        this.assets = assets;
+        this.json = context.json();
+        this.resources = context.resources();
+        this.project = context.project();
+        this.assets = context.assets();
         this.folders = folders;
-        this.home = home;
+        this.commands = commands;
         this.documents = documents;
     }
 
@@ -221,7 +221,7 @@ final class JsonLinks {
             if (use != null) {
                 uses.add(use);
             } else if (ComponentReferences.COMMAND.equals(found.key()) && value.indexOf('\n') < 0) {
-                home.symbols(value).forEach(nested -> uses.add(nested.shift(start)));
+                commands.symbols(value).forEach(nested -> uses.add(nested.shift(start)));
             }
         }
         return uses;
@@ -241,7 +241,7 @@ final class JsonLinks {
                 return Optional.of(DocumentLink.symbol(use.start(), use.end(), use.key(), false));
             }
             if (ComponentReferences.COMMAND.equals(found.key()) && value.indexOf('\n') < 0) {
-                return home.linkAt(value, offset - start).map(link -> link.shift(start));
+                return commands.linkAt(value, offset - start).map(link -> link.shift(start));
             }
         }
         return Optional.empty();

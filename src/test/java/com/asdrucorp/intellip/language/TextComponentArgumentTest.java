@@ -15,16 +15,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Text components in commands ({@code tellraw}, {@code scoreboard objectives add … <displayName>}). */
 class TextComponentArgumentTest {
 
-    private final LanguageSupport support = commands(true);
+    private final Languages languages = commands(true);
+    private final LanguageSupport support = languages.functions();
 
-    private static McFunctionLanguageSupport commands(boolean withComponents) {
+    private static Languages commands(boolean withComponents) {
         RegistryData registries = RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"));
         ArgumentTypeFactory factory = withComponents
                 ? new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY, ComponentFixtures.info())
                 : new ArgumentTypeFactory(registries);
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new McFunctionLanguageSupport(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
     }
 
     private List<Diagnostic> diagnose(String text) {
@@ -95,7 +96,7 @@ class TextComponentArgumentTest {
 
     @Test
     void withoutTheGamesCodecsComponentsAreNotChecked() {
-        assertThat(commands(false).diagnose("tellraw @a {\"tesdaxt\": adsa}")).isEmpty();
+        assertThat(commands(false).functions().diagnose("tellraw @a {\"tesdaxt\": adsa}")).isEmpty();
     }
 
     @Test
@@ -174,7 +175,8 @@ class TextComponentArgumentTest {
     // --- links -------------------------------------------------------------------------------------------------------
 
     private LanguageSupport withProject() {
-        return support.withDataPackFiles(List.of("my_pack/function/greet.mcfunction", "my_pack/dialog/menu.json"));
+        return languages.withDataPackFiles(List.of("my_pack/function/greet.mcfunction", "my_pack/dialog/menu.json"))
+                .functions();
     }
 
     @Test

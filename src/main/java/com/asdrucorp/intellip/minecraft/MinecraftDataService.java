@@ -7,9 +7,8 @@ import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.DataResources;
-import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.LanguageSupportProvider;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
+import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.json.CodecType;
 import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
@@ -73,7 +72,7 @@ import java.util.stream.Stream;
  * {@code <cacheDir>/<version>/vanilla-data.txt}, {@code <cacheDir>/<version>/vanilla-json-schema.json}.
  */
 @Service
-public class MinecraftDataService implements LanguageSupportProvider, GameVersionSelector {
+public class MinecraftDataService implements LanguagesProvider, GameVersionSelector {
 
     private static final Logger log = LoggerFactory.getLogger(MinecraftDataService.class);
     private static final String FALLBACK = "/minecraft/fallback/";
@@ -87,7 +86,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofPlatform()
             .name("minecraft-data").daemon(true).factory());
 
-    private volatile LanguageSupport current;
+    private volatile Languages current;
     /** The version resolved online for the load in progress; null when offline. */
     private volatile VersionManifestClient.VersionInfo resolved;
     /** The version asked for last ({@code latest-release}, {@code 26.3} …); null until the first {@link #select}. */
@@ -106,7 +105,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
 
     /** The grammar in use right now. Never null. */
     @Override
-    public LanguageSupport languageSupport() {
+    public Languages languages() {
         return current;
     }
 
@@ -155,7 +154,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
             BlockStates blocks = blockStates(reports);
             NbtSchemas nbt = entityNbt(versionDir, classes);
             SchemaHistory history = schemaHistory(versionDir, schema);
-            LanguageSupport generated = load(readJson(reports.resolve("commands.json")), registries, resources,
+            Languages generated = load(readJson(reports.resolve("commands.json")), registries, resources,
                     schema, arguments, vanillaAssets, blocks, components, nbt, history, translations,
                     "Minecraft " + version);
             if (!requestedVersion.equals(requested)) {
@@ -171,7 +170,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
             Thread.currentThread().interrupt();
         } catch (Exception e) {
             log.warn("Could not generate Minecraft data for {}, keeping the current grammar", requestedVersion, e);
-            status("Cannot load Minecraft " + requestedVersion + ", using " + current.description() + ": "
+            status("Cannot load Minecraft " + requestedVersion + ", using " + current.game().description() + ": "
                     + e.getMessage(), false);
         }
     }
@@ -268,7 +267,7 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
         }
     }
 
-    private static LanguageSupport loadBundled() {
+    private static Languages loadBundled() {
         DataResources resources = new DataResources(
                 DataPackLayout.fromReport(readResource(FALLBACK + "datapack.json")), DataPackContents.EMPTY);
         return load(readResource(FALLBACK + "commands.json"),
@@ -276,44 +275,44 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
                 "bundled fallback grammar");
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 String description) {
         return load(commands, registries, resources, schema, Map.of(), description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, String description) {
         return load(commands, registries, resources, schema, arguments, DataPackContents.EMPTY, description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                                 String description) {
         return load(commands, registries, resources, schema, arguments, vanillaAssets, BlockStates.EMPTY, description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                                 BlockStates blocks, String description) {
         return load(commands, registries, resources, schema, arguments, vanillaAssets, blocks, ComponentInfo.EMPTY,
                 description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                                 BlockStates blocks, ComponentInfo components, String description) {
         return load(commands, registries, resources, schema, arguments, vanillaAssets, blocks, components,
                 NbtSchemas.EMPTY, description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                                 BlockStates blocks, ComponentInfo components, NbtSchemas nbt, String description) {
         return load(commands, registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
                 SchemaHistory.NONE, description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                                 BlockStates blocks, ComponentInfo components, NbtSchemas nbt, SchemaHistory history,
                                 String description) {
@@ -321,13 +320,13 @@ public class MinecraftDataService implements LanguageSupportProvider, GameVersio
                 List.of(), description);
     }
 
-    static LanguageSupport load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
+    static Languages load(JsonObject commands, RegistryData registries, DataResources resources, JsonSchema schema,
                                 Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                                 BlockStates blocks, ComponentInfo components, NbtSchemas nbt, SchemaHistory history,
                                 List<String> translations, String description) {
         CommandGrammar grammar = new CommandTreeLoader(
                 new ArgumentTypeFactory(registries, arguments, blocks, components, nbt)).load(commands, description);
-        return new McFunctionLanguageSupport(grammar, resources,
+        return new Languages(grammar, resources,
                 new JsonResources(registries, schema, vanillaAssets, blocks, history).withTranslationKeys(translations));
     }
 

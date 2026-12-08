@@ -21,9 +21,14 @@ public final class FallbackGrammar {
                 .load(read("/minecraft/fallback/commands.json"), "fallback");
     }
 
-    /** The fallback grammar with the fallback data pack layout and no vanilla data. */
-    public static McFunctionLanguageSupport languageSupport() {
-        return new McFunctionLanguageSupport(grammar(), new DataResources(layout(), DataPackContents.EMPTY));
+    /** The languages of the fallback grammar with the fallback data pack layout and no vanilla data. */
+    public static Languages languages() {
+        return new Languages(grammar(), new DataResources(layout(), DataPackContents.EMPTY));
+    }
+
+    /** The function support of {@link #languages()}, for a document without a file. */
+    public static LanguageSupport languageSupport() {
+        return languages().functions();
     }
 
     public static DataPackLayout layout() {

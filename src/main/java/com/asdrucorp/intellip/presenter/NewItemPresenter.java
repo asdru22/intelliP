@@ -1,6 +1,6 @@
 package com.asdrucorp.intellip.presenter;
 
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.GameData;
 import com.asdrucorp.intellip.language.lang.LangDocument;
 import com.asdrucorp.intellip.pixelart.PixelArtFiles;
 import com.asdrucorp.intellip.pixelart.Pixels;
@@ -50,8 +50,8 @@ public class NewItemPresenter implements NewItemView.Listener {
         /** The project's resource packs (folders holding {@code assets/}), first one first. */
         List<Path> resourcePacks();
 
-        /** The active version's language: its items and data pack layout. */
-        LanguageSupport language();
+        /** The active version's data: its items and data pack layout. */
+        GameData game();
 
         /** The loot functions the project applies to new items by default (saved in its settings). */
         List<JsonElement> defaultModifiers();
@@ -89,7 +89,7 @@ public class NewItemPresenter implements NewItemView.Listener {
         this.documents = documents;
         this.host = host;
         view.setListener(this);
-        List<String> registry = host.language().registryEntries("minecraft:item");
+        List<String> registry = host.game().registryEntries("minecraft:item");
         items = new HashSet<>(registry);
         view.setBaseItems(registry);
         view.setModifiers(knownModifiers());
@@ -122,7 +122,7 @@ public class NewItemPresenter implements NewItemView.Listener {
     @Override
     public void onModifierChosen(String id) {
         JsonElement function;
-        if (host.language().registryEntries("minecraft:loot_function_type").contains("minecraft:reference")) {
+        if (host.game().registryEntries("minecraft:loot_function_type").contains("minecraft:reference")) {
             JsonObject reference = new JsonObject();
             reference.addProperty("function", "minecraft:reference");
             reference.addProperty("name", id);
@@ -197,7 +197,7 @@ public class NewItemPresenter implements NewItemView.Listener {
         ItemBoilerplate item = ItemBoilerplate.of(form.id().trim(), base, form.translation().trim(),
                 modifiers.functions());
         ItemBoilerplate.Files files = item.files(data.get(), assetsFor(item.namespace()),
-                host.language().dataPackLayout());
+                host.game().dataPackLayout());
         for (Path file : files.created()) {
             if (Files.exists(file)) {
                 return new Plan(item, files, shown(file) + " already exists");
@@ -287,7 +287,7 @@ public class NewItemPresenter implements NewItemView.Listener {
      */
     private List<String> knownModifiers() {
         Set<String> ids = new TreeSet<>();
-        String folder = host.language().dataPackLayout().kind("minecraft:item_modifier").folder();
+        String folder = host.game().dataPackLayout().kind("minecraft:item_modifier").folder();
         Optional<Path> data = host.dataFolder();
         if (folder != null && data.isPresent() && Files.isDirectory(data.get())) {
             try (Stream<Path> namespaces = Files.list(data.get())) {
@@ -308,7 +308,7 @@ public class NewItemPresenter implements NewItemView.Listener {
             }
         }
         List<String> result = new ArrayList<>(ids);
-        result.addAll(host.language().registryEntries("minecraft:item_modifier"));
+        result.addAll(host.game().registryEntries("minecraft:item_modifier"));
         return result;
     }
 

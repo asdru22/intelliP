@@ -46,11 +46,11 @@ class GameArgumentSupportTest {
               "minecraft:slot_source": {"elements": true, "tags": true},
               "minecraft:worldgen/feature": {"elements": true, "tags": true}}}""").getAsJsonObject());
 
-    private final McFunctionLanguageSupport support = new McFunctionLanguageSupport(
+    private final LanguageSupport support = new Languages(
             new CommandTreeLoader(new ArgumentTypeFactory(RegistryData.EMPTY, GAME)).load(TREE, "test"),
             new DataResources(LAYOUT, DataPackContents.EMPTY))
             .withDataPackFiles(List.of("demo/slot_source/hands.json", "demo/loot_table/chest.json",
-                    "demo/worldgen/feature/tree.json"));
+                    "demo/worldgen/feature/tree.json")).functions();
 
     private List<String> labels(String text) {
         return support.complete(text, text.length()).items().stream().map(CompletionItem::label).toList();

@@ -8,7 +8,8 @@ import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.ExtractFunction;
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.LanguageSupportProvider;
+import com.asdrucorp.intellip.language.Languages;
+import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
 import com.asdrucorp.intellip.minecraft.VanillaFilesChangedEvent;
@@ -51,7 +52,7 @@ import java.util.stream.Stream;
  * the active language support, is re-analyzed off the UI thread after edits, and gets its diagnostics pushed back.
  * The language support handed to an editor is the active Minecraft version's, extended with the open project's data
  * pack files ({@link #setDataPackFiles}) so completion suggests the project's own functions, advancements, loot tables
- * and tags, and chosen for the document's file ({@link LanguageSupport#forFile}): functions, JSON that knows which kind
+ * and tags, and chosen for the document's file ({@link Languages#forFile}): functions, JSON that knows which kind
  * of data pack file it is, or plain text. PNG files open in a pixel editor instead ({@link PixelEditorPresenter}) and
  * {@code .ogg} files in a sound player ({@link SoundPresenter}), which have no text: for them the text methods answer as
  * if no text were open.
@@ -166,6 +167,8 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         /** The text as it is on disk; the document is modified while {@link #text} differs from it. */
         String savedText;
         volatile LanguageSupport language;
+        /** Where data packs of the language's version keep each kind of resource. */
+        volatile DataPackLayout layout = DataPackLayout.DEFAULT;
         /** Needs (re-)analysis. */
         volatile boolean stale;
         /** The text of the last commit its changed lines are marked against, or null for no marks. */
@@ -390,7 +393,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         if (file == null || language == null) {
             return Optional.empty();
         }
-        DataPackLayout layout = language.dataPackLayout();
+        DataPackLayout layout = document.layout;
         Optional<String> dataPath = layout.dataPath(file.toString());
         Optional<DataPackLayout.ResourceFile> own = dataPath.flatMap(layout::locate)
                 .filter(resource -> !resource.tag() && DataPackLayout.FUNCTION.equals(resource.kind().id()));
@@ -481,7 +484,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
             return Optional.empty();
         }
         Optional<LanguageSupport.Word> word = document.language.functionWordAt(text, caret);
-        DataPackLayout layout = document.language.dataPackLayout();
+        DataPackLayout layout = document.layout;
         Optional<DataPackLayout.ResourceFile> own = layout.dataPath(file.toString()).flatMap(layout::locate)
                 .filter(resource -> !resource.tag() && DataPackLayout.FUNCTION.equals(resource.kind().id()));
         if (word.isEmpty() || own.isEmpty()) {
@@ -554,7 +557,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         });
     }
 
-    private final LanguageSupportProvider languages;
+    private final LanguagesProvider languages;
     private final UiExecutor ui;
     private final Debouncer analysis;
     /** Works out the breadcrumbs at the caret. */
@@ -576,13 +579,13 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     private Predicate<Path> readOnlyFiles = file -> false;
 
     private volatile EditorTabsView view;
-    /** The active Minecraft version's language support, without project files. */
-    private volatile LanguageSupport baseSupport;
+    /** The active Minecraft version's languages, without project files. */
+    private volatile Languages baseSupport;
     private volatile Collection<String> dataPackFiles = List.of();
     private volatile Collection<String> assetFiles = List.of();
     private volatile ProjectSymbols symbols = ProjectSymbols.EMPTY;
     /** {@link #baseSupport} with {@link #dataPackFiles}, {@link #assetFiles} and {@link #symbols}. */
-    private volatile LanguageSupport projectSupport;
+    private volatile Languages projectSupport;
     /** The open documents in tab order. Changed on the UI thread, read by the analysis thread too. */
     private final List<Document> documents = new CopyOnWriteArrayList<>();
     /** The selected tab's document, or null when no tab is open. */
@@ -601,7 +604,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     private final List<DocumentObserver> documentObservers = new CopyOnWriteArrayList<>();
 
     @Autowired
-    public EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, StatusSink status, PixelArtFiles pixelArt,
+    public EditorPresenter(LanguagesProvider languages, UiExecutor ui, StatusSink status, PixelArtFiles pixelArt,
                            SoundOutput soundOutput) {
         this(languages, ui, Debouncer.delayed(Duration.ofMillis(250), "editor-analysis"),
                 Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), status, pixelArt, soundOutput,
@@ -609,16 +612,16 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     }
 
     /** Text tabs only: images, sounds and structures cannot be opened. */
-    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status) {
+    EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status) {
         this(languages, ui, analysis, status, null, null, Runnable::run);
     }
 
-    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status,
+    EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status,
                     PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
         this(languages, ui, analysis, analysis, status, pixelArt, soundOutput, soundDecoding);
     }
 
-    private EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
+    private EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
                             StatusSink status, PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
         this.languages = languages;
         this.ui = ui;
@@ -646,7 +649,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     /** Binds the view and opens the sample in its first tab. Must be called on the UI thread. */
     public void attach(EditorTabsView view) {
         this.view = view;
-        this.baseSupport = languages.languageSupport();
+        this.baseSupport = languages.languages();
         this.projectSupport = withProjectFiles(baseSupport);
         view.setListener(this);
         activate(add(0, null, loadSample()));
@@ -958,7 +961,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
      */
     public void setSymbols(ProjectSymbols projectSymbols) {
         symbols = projectSymbols;
-        LanguageSupport base = baseSupport;
+        Languages base = baseSupport;
         if (base == null) {
             return;
         }
@@ -968,12 +971,12 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     }
 
     /**
-     * The active version's language support knowing the project's files and symbols (registries, translation keys), for
-     * other presenters; the bundled one before {@link #attach}.
+     * The active version's languages knowing the project's files and symbols (registries, translation keys), for other
+     * presenters; the bundled ones before {@link #attach}.
      */
-    public LanguageSupport projectLanguage() {
-        LanguageSupport project = projectSupport;
-        return project != null ? project : languages.languageSupport();
+    public Languages projectLanguages() {
+        Languages project = projectSupport;
+        return project != null ? project : languages.languages();
     }
 
     /**
@@ -1275,12 +1278,13 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
 
     /** Re-selects the language for {@code document}'s file and hands it to its editor. */
     private void updateLanguage(TextDocument document) {
-        LanguageSupport project = projectSupport;
+        Languages project = projectSupport;
         if (project == null) {
             return;
         }
         Path file = document.file;
         document.language = project.forFile(file == null ? null : file.toString());
+        document.layout = project.game().dataPackLayout();
         document.view.setLanguageSupport(document.language);
         updateBreadcrumbs(document);
     }
@@ -1295,7 +1299,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
      */
     public void setDataPackFiles(Collection<String> files) {
         dataPackFiles = List.copyOf(files);
-        LanguageSupport base = baseSupport;
+        Languages base = baseSupport;
         if (base == null) {
             return;
         }
@@ -1315,7 +1319,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
      */
     public void setResourcePackFiles(Collection<String> files) {
         assetFiles = List.copyOf(files);
-        LanguageSupport base = baseSupport;
+        Languages base = baseSupport;
         if (base == null) {
             return;
         }
@@ -1323,13 +1327,13 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         updateLanguages();
     }
 
-    private LanguageSupport withProjectFiles(LanguageSupport base) {
+    private Languages withProjectFiles(Languages base) {
         return base.withDataPackFiles(dataPackFiles).withResourcePackFiles(assetFiles).withSymbols(symbols);
     }
 
     @EventListener
     public void onMinecraftDataChanged(MinecraftDataChangedEvent event) {
-        baseSupport = event.languageSupport();
+        baseSupport = event.languages();
         if (view == null) {
             return;
         }

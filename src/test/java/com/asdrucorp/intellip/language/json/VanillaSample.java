@@ -4,7 +4,7 @@ import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.google.gson.JsonParser;
 
@@ -83,8 +83,8 @@ final class VanillaSample {
     }
 
     /** The version's root language support, as {@code MinecraftDataService} builds it. */
-    static McFunctionLanguageSupport languages() {
-        return new McFunctionLanguageSupport(FallbackGrammar.grammar(), RESOURCES,
+    static Languages languages() {
+        return new Languages(FallbackGrammar.grammar(), RESOURCES,
                 new JsonResources(REGISTRIES, schema()));
     }
 

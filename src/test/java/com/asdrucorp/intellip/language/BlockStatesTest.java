@@ -24,16 +24,17 @@ class BlockStatesTest {
               "minecraft:oak_log": {"properties": {"axis": ["x", "y", "z"]}, "states": []}
             }""").getAsJsonObject());
 
-    private final LanguageSupport support = commands();
+    private final Languages languages = commands();
+    private final LanguageSupport support = languages.functions();
 
-    private static McFunctionLanguageSupport commands() {
+    private static Languages commands() {
         RegistryData registries = RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"));
         RegistryData withStairs = new RegistryData(Map.of("minecraft:block",
                 List.of("minecraft:stone", "minecraft:oak_stairs", "minecraft:oak_log"),
                 "minecraft:item", registries.entries("minecraft:item")));
         CommandGrammar grammar = new CommandTreeLoader(new ArgumentTypeFactory(withStairs, Map.of(), BLOCKS))
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new McFunctionLanguageSupport(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
+        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
                 new JsonResources(withStairs, JsonSchema.EMPTY, DataPackContents.EMPTY, BLOCKS));
     }
 
@@ -124,7 +125,7 @@ class BlockStatesTest {
     // ---- JSON ----
 
     private LanguageSupport json() {
-        return support.forFile("/p/data/demo/function/x.json");
+        return languages.forFile("/p/data/demo/function/x.json");
     }
 
     private List<Diagnostic> jsonProblems(String text) {

@@ -1,15 +1,15 @@
 package com.asdrucorp.intellip.language;
 
-import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolUse;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * The language port that presenters hand to editor views. Implementations are pure, thread-safe
- * function objects: no UI types and no mutable shared state visible to callers.
+ * The language port that presenters hand to editor views: what the editor of one file asks (highlighting, problems,
+ * completion, links, folds, outline). Implementations are pure, thread-safe function objects: no UI types and no mutable
+ * shared state visible to callers. {@link Languages} picks the one for each file and knows the project; the version's
+ * registries and layout are {@link GameData}.
  */
 public interface LanguageSupport {
 
@@ -21,9 +21,6 @@ public interface LanguageSupport {
 
     /** Completion proposals at {@code caret} (absolute document offset). */
     CompletionResult complete(String text, int caret);
-
-    /** Short human-readable description of the grammar in use, e.g. "Minecraft 1.21.10". */
-    String description();
 
     /** What starts a line comment ({@code #} in functions), or null if the language has none (JSON). */
     default String lineComment() {
@@ -91,71 +88,10 @@ public interface LanguageSupport {
     }
 
     /**
-     * This language support, also suggesting the resources of the open project's data packs.
-     *
-     * @param dataPackFiles every file in the project's {@code data/} folders, relative to {@code data/} with {@code /}
-     *                      separators ({@code my_pack/function/tick.mcfunction}); replaces the previous project files
-     */
-    default LanguageSupport withDataPackFiles(Collection<String> dataPackFiles) {
-        return this;
-    }
-
-    /**
-     * This language support, also knowing the files of the open project's resource packs, so references to item models,
-     * textures and other assets can be suggested and linked.
-     *
-     * @param assetFiles every file in the project's {@code assets/} folders, relative to {@code assets/}
-     *                   ({@code my_pack/items/wand.json}); replaces the previous ones
-     */
-    default LanguageSupport withResourcePackFiles(Collection<String> assetFiles) {
-        return this;
-    }
-
-    /**
-     * This language support, also knowing the objectives, tags, storages and macro parameters the project's functions
-     * name: they are completed, and an objective nobody creates is worth a weak warning.
-     */
-    default LanguageSupport withSymbols(ProjectSymbols symbols) {
-        return this;
-    }
-
-    /**
      * The objectives, tags, storages, storage paths and macro parameters {@code text} names, offsets absolute. Empty for
      * languages other than functions.
      */
     default List<SymbolUse> symbols(String text) {
         return List.of();
-    }
-
-    /** The project's symbols this support was given ({@link #withSymbols}); empty when none. */
-    default ProjectSymbols projectSymbols() {
-        return ProjectSymbols.EMPTY;
-    }
-
-    /**
-     * The language support of the same Minecraft version for the file at {@code path}: functions for
-     * {@code .mcfunction}, JSON for {@code .json} and {@code .mcmeta} (knowing, from the path, whether the file is an
-     * advancement, a loot table, a block tag …), plain text for anything else. The project files given to
-     * {@link #withDataPackFiles} and the symbols of {@link #withSymbols} carry over.
-     *
-     * @param path the file's path, absolute or relative, either separator; null for a document without a file (functions)
-     */
-    default LanguageSupport forFile(String path) {
-        return this;
-    }
-
-    /** Every entry of a registry of this Minecraft version ({@code minecraft:sound_event}), as ids; empty if unknown. */
-    default List<String> registryEntries(String registry) {
-        return List.of();
-    }
-
-    /** The game's own translation keys (from the client jar's {@code en_us.json}), sorted; empty without it. */
-    default List<String> vanillaTranslationKeys() {
-        return List.of();
-    }
-
-    /** Where data packs of this Minecraft version keep each kind of resource. */
-    default DataPackLayout dataPackLayout() {
-        return DataPackLayout.DEFAULT;
     }
 }

@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.presenter;
 
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.GameData;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.sounds.SoundEntry;
 import com.asdrucorp.intellip.language.sounds.SoundEvent;
 import com.asdrucorp.intellip.language.sounds.SoundsDocument;
@@ -64,8 +65,11 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         /** The open project's resource pack folders (each holding {@code assets/}). */
         List<Path> resourcePacks();
 
-        /** The active version's language support with the project's symbols: registries and translation keys. */
-        LanguageSupport language();
+        /** The active version's registries and translation keys. */
+        GameData game();
+
+        /** The project's symbols: its translation keys. */
+        ProjectSymbols projectSymbols();
 
         /** The Minecraft game directory, whose launcher assets hold the game's sounds; null if unknown. */
         Path gameDirectory();
@@ -297,19 +301,19 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     }
 
     private SoundsView.Suggestions suggestions() {
-        LanguageSupport language = host.language();
+        GameData game = host.game();
         List<String> eventNames = List.of();
         if (file.namespace().equals("minecraft")) {
             Set<String> names = new TreeSet<>();
-            language.registryEntries("minecraft:sound_event")
+            game.registryEntries("minecraft:sound_event")
                     .forEach(id -> names.add(id.startsWith("minecraft:") ? id.substring(10) : id));
             if (launcher != null) {
                 launcher.events().forEach(event -> names.add(event.name()));
             }
             eventNames = List.copyOf(names);
         }
-        List<String> project = language.projectSymbols().translations().stream().sorted().toList();
-        List<String> vanilla = language.vanillaTranslationKeys().stream()
+        List<String> project = host.projectSymbols().translations().stream().sorted().toList();
+        List<String> vanilla = game.vanillaTranslationKeys().stream()
                 .filter(key -> key.startsWith("subtitles.")).toList();
         return new SoundsView.Suggestions(file.namespace(), eventNames, project, vanilla);
     }
@@ -363,7 +367,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         }
         projectChoices.forEach(choice -> put(choices, choice));
         LauncherSounds sounds = launcher == null ? LauncherSounds.EMPTY : launcher;
-        Set<String> vanillaEvents = new TreeSet<>(host.language().registryEntries("minecraft:sound_event"));
+        Set<String> vanillaEvents = new TreeSet<>(host.game().registryEntries("minecraft:sound_event"));
         sounds.events().forEach(event -> vanillaEvents.add("minecraft:" + event.name()));
         for (String id : vanillaEvents) {
             String detail = sounds.event(id).map(SoundsPresenter::subtitleOf).orElse("");

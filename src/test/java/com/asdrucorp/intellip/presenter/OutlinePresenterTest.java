@@ -60,7 +60,7 @@ class OutlinePresenterTest {
     private final FakeView view = new FakeView();
     private final OutlinePresenter presenter = new OutlinePresenter(Runnable::run, Runnable::run);
     private Optional<LanguageSupport> language =
-            Optional.of(FallbackGrammar.languageSupport().forFile("data/demo/loot_table/chest.json"));
+            Optional.of(FallbackGrammar.languages().forFile("data/demo/loot_table/chest.json"));
     private final List<String> moves = new ArrayList<>();
 
     OutlinePresenterTest() {
@@ -137,11 +137,6 @@ class OutlinePresenterTest {
             @Override
             public CompletionResult complete(String text, int caret) {
                 return null;
-            }
-
-            @Override
-            public String description() {
-                return "";
             }
         });
         presenter.textChanged("say hi");

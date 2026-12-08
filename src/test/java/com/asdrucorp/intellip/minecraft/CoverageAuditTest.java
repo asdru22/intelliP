@@ -11,6 +11,7 @@ import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
 import com.asdrucorp.intellip.language.ParseSource;
 import com.asdrucorp.intellip.language.RegistryData;
@@ -199,6 +200,8 @@ class CoverageAuditTest {
         Map<String, GameArgumentInfo> arguments;
         JsonSchema schema;
         CommandGrammar grammar;
+        /** The version's languages knowing every vanilla file as the project's. */
+        Languages audited;
         LanguageSupport support;
         /** File id ({@code minecraft:stone}, {@code #minecraft:logs}, {@code minecraft:font/x.png}) → where it is. */
         final Map<String, Set<String>> fileIds = new HashMap<>();
@@ -254,10 +257,11 @@ class CoverageAuditTest {
             dataFiles = VanillaDataPack.files(version);
             assetFiles = VanillaDataPack.assetFiles(version);
             dataFileSet = new HashSet<>(dataFiles);
-            support = new McFunctionLanguageSupport(grammar, resources,
+            audited = new Languages(grammar, resources,
                     new JsonResources(registries, schema, assets, blocks, SchemaHistory.NONE)
                             .withTranslationKeys(MinecraftDataService.translationKeys(version)))
                     .withDataPackFiles(dataFiles).withResourcePackFiles(assetFiles);
+            support = audited.functions();
             registries.registries().values().forEach(entries -> entries.forEach(
                     entry -> registryEntries.add(RegistryData.normalize(entry))));
             for (String file : dataFiles) {
@@ -343,7 +347,7 @@ class CoverageAuditTest {
             if (root.equals("data") && inlined.size() < INLINE_SAMPLES) {
                 inlined.add(JsonParser.parseString(text).toString());
             }
-            LanguageSupport file = support.forFile("/audit/" + root + "/" + path);
+            LanguageSupport file = audited.forFile("/audit/" + root + "/" + path);
             visit(jsonFiles, new Target() {
                 public CompletionResult complete(String t, int caret) {
                     return file.complete(t, caret);
@@ -1178,7 +1182,7 @@ class CoverageAuditTest {
             String kind = root + "/" + folder + " " + extension;
             counts.computeIfAbsent(kind, k -> new long[1])[0]++;
             languages.computeIfAbsent(kind, k -> {
-                LanguageSupport language = support.forFile("/audit/" + root + "/" + file);
+                LanguageSupport language = audited.forFile("/audit/" + root + "/" + file);
                 String simple = language.getClass().getSimpleName().replace("LanguageSupport", "");
                 if (simple.equals("Json") && !where.startsWith("tags")) {
                     String schemaKind = root.equals("data")

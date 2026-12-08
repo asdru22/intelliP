@@ -6,7 +6,7 @@ import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
@@ -21,7 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class InlineValueCompletionTest {
 
-    private final LanguageSupport support = VanillaSample.languages();
+    private final LanguageSupport support = VanillaSample.languages().functions();
 
     private List<String> inserts(String line) {
         return support.complete(line, line.length()).items().stream().map(CompletionItem::insertText).toList();
@@ -109,8 +109,8 @@ class InlineValueCompletionTest {
         builder.addArgumentKinds(Map.of("minecraft:loot_table", "minecraft:loot_table"));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES);
         assertThat(schema.root(JsonSchema.argumentKind("minecraft:loot_table"))).isNotNull();
-        LanguageSupport lists = new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema));
+        LanguageSupport lists = new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+                new JsonResources(VanillaSample.REGISTRIES, schema)).functions();
         String line = "loot give @s loot [{";
         assertThat(lists.complete(line, line.length()).items()).extracting(CompletionItem::insertText)
                 .contains("pools:", "type:");
@@ -157,8 +157,8 @@ class InlineValueCompletionTest {
         VanillaSample.FILES.forEach((path, json) -> builder.add(path, JsonParser.parseString(json)));
         builder.addCodecs(List.of(table, pool, entry), Map.of("minecraft:loot_table", table));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES);
-        LanguageSupport project = new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema)).withDataPackFiles(List.of("demo/loot_table/chest.json"));
+        LanguageSupport project = new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+                new JsonResources(VanillaSample.REGISTRIES, schema)).withDataPackFiles(List.of("demo/loot_table/chest.json")).functions();
         String line = "loot give @s loot {pools:[{rolls:1,fallback:'demo:chest',entries:[]}]}";
         var link = project.linkAt(line, line.indexOf("demo:chest") + 2);
         assertThat(link).isPresent();

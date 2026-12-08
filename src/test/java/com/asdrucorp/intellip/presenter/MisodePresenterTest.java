@@ -352,7 +352,7 @@ class MisodePresenterTest {
 
     @Test
     void usesTheActiveMinecraftVersionWhenMisodeKnowsIt() {
-        presenter.onMinecraftDataChanged(new MinecraftDataChangedEvent(FallbackGrammar.languageSupport(), "26.3"));
+        presenter.onMinecraftDataChanged(new MinecraftDataChangedEvent(FallbackGrammar.languages(), "26.3"));
         readySplit("{}", "{}");
         assertThat(view.loaded).containsExactly("https://misode.example/loot-table/?version=26.3");
     }

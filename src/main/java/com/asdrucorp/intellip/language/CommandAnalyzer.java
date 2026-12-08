@@ -51,7 +51,9 @@ final class CommandAnalyzer {
     private final CommandDispatcher<ParseSource> dispatcher;
     private final DataResources builtIn;
     private final JsonResources json;
-    /** The support inline values' JSON support goes back to; its project data is not used. */
+    /** The version alone, without a project: what inline values are checked with. */
+    private final LanguageContext context;
+    /** The function support inline values' JSON support reads click commands with; its project data is not used. */
     private final LanguageSupport home;
     private final Map<String, LineAnalysis> cache = Collections.synchronizedMap(
             new LinkedHashMap<>(256, 0.75f, true) {
@@ -61,12 +63,14 @@ final class CommandAnalyzer {
                 }
             });
 
-    CommandAnalyzer(CommandGrammar grammar, DataResources builtIn, JsonResources json, LanguageSupport home) {
-        this.grammar = grammar;
+    /** @param context the version's context; its project data is not used */
+    CommandAnalyzer(LanguageContext context) {
+        this.context = context;
+        this.grammar = context.grammar();
         this.dispatcher = grammar.dispatcher();
-        this.builtIn = builtIn;
-        this.json = json;
-        this.home = home;
+        this.builtIn = context.builtIn();
+        this.json = context.json();
+        this.home = new McFunctionLanguageSupport(context, this, null);
     }
 
     /** The analysis of {@code line}, from the cache when it was seen before. */
@@ -155,8 +159,8 @@ final class CommandAnalyzer {
      */
     private void inlineWarnings(ResourceArgument argument, String line, int start, int end, List<Problem> warnings) {
         String snbt = line.substring(start, end);
-        JsonLanguageSupport inline = JsonLanguageSupport.inline(home, argument.resourceKind(), argument.parser(), json,
-                builtIn, DataPackContents.EMPTY, DataPackContents.EMPTY, snbt);
+        JsonLanguageSupport inline = JsonLanguageSupport.inline(context, home, argument.resourceKind(),
+                argument.parser(), snbt);
         if (inline == null) {
             return;
         }

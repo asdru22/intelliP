@@ -7,7 +7,7 @@ import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
@@ -40,12 +40,12 @@ class AssetSchemaTest {
             "minecraft/textures/item/stick.png", "minecraft/textures/item/diamond.png", "minecraft/textures/font/ascii.png",
             "minecraft/font/default.json"));
 
-    private static McFunctionLanguageSupport languages() {
+    private static Languages languages() {
         return languages("mapper:item_models");
     }
 
     /** @param itemModelTypes where the game keeps item model types: an id mapper, or a client registry since 26.4 */
-    private static McFunctionLanguageSupport languages(String itemModelTypes) {
+    private static Languages languages(String itemModelTypes) {
         CodecType.Dispatch itemModel = new CodecType.Dispatch("type", new CodecType.Ref(itemModelTypes, false));
         CodecType.Record model = new CodecType.Record("model");
         model.fields().put("model", new CodecType.Ref("assets/models", false));
@@ -57,7 +57,7 @@ class AssetSchemaTest {
                 Map.of(itemModelTypes, Map.of("minecraft:model", model, "minecraft:empty", new CodecType.Record("empty"))),
                 Map.of("items", clientItem));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, VANILLA_FILES);
-        return new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        return new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 new JsonResources(VanillaSample.REGISTRIES, schema, VANILLA_FILES));
     }
 
@@ -175,7 +175,7 @@ class AssetSchemaTest {
                         "c", IntStream.range(0, 16).mapToObj(String::valueOf).toList())));
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, VANILLA_FILES);
-        McFunctionLanguageSupport languages = new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        Languages languages = new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 new JsonResources(VanillaSample.REGISTRIES, schema, VANILLA_FILES, blocks));
         LanguageSupport lamp = languages.forFile("/p/assets/demo/blockstates/lamp.json");
 
@@ -214,7 +214,7 @@ class AssetSchemaTest {
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         vanilla.forEach((file, json) -> builder.addAsset(file, JsonParser.parseString(json)));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, files);
-        return new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        return new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 new JsonResources(VanillaSample.REGISTRIES, schema, files))
                 .withResourcePackFiles(List.of(projectAssets)).forFile(path);
     }

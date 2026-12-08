@@ -2,7 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.Diagnostic;
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.GameData;
 import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
@@ -155,23 +155,8 @@ class NewItemPresenterTest {
             }
 
             @Override
-            public LanguageSupport language() {
-                return new LanguageSupport() {
-                    @Override
-                    public List<SemanticToken> highlightLine(String line) {
-                        return List.of();
-                    }
-
-                    @Override
-                    public List<Diagnostic> diagnose(String text) {
-                        return List.of();
-                    }
-
-                    @Override
-                    public CompletionResult complete(String text, int caret) {
-                        return null;
-                    }
-
+            public GameData game() {
+                return new GameData() {
                     @Override
                     public String description() {
                         return "test";

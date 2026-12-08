@@ -5,7 +5,7 @@ import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.DataResources;
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.LanguageContext;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.component.ComponentReferences;
 import com.asdrucorp.intellip.language.json.JsonNode.ArrayNode;
@@ -14,6 +14,7 @@ import com.asdrucorp.intellip.language.json.JsonNode.Member;
 import com.asdrucorp.intellip.language.json.JsonNode.ObjectNode;
 import com.asdrucorp.intellip.language.json.JsonNode.StringNode;
 import com.asdrucorp.intellip.language.json.JsonShapeResolver.Step;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolKind;
 
 import java.util.ArrayList;
@@ -61,27 +62,25 @@ final class JsonCompletion {
     private final DataResources resources;
     private final DataPackContents assets;
     private final JsonAssetFolders folders;
-    private final LanguageSupport home;
+    private final ProjectSymbols symbols;
     private final JsonDocumentCache documents;
     private final String path;
     private final DataPackLayout.ResourceFile file;
 
     /**
-     * @param resources the version's resources plus the project's: what completion suggests
-     * @param assets    the project's resource pack files, relative to {@code assets/}
-     * @param home      gives the project's symbols (objectives, translation keys)
-     * @param path      the open file's path
-     * @param file      what the file is in its data pack, or null
+     * @param context what completion suggests: the version's resources plus the project's, its resource pack files
+     *                ({@code assets/}) and its symbols (objectives, translation keys)
+     * @param path    the open file's path
+     * @param file    what the file is in its data pack, or null
      */
-    JsonCompletion(JsonShapeResolver shapes, JsonResources json, DataResources resources, DataPackContents assets,
-                   JsonAssetFolders folders, LanguageSupport home, JsonDocumentCache documents, String path,
-                   DataPackLayout.ResourceFile file) {
+    JsonCompletion(JsonShapeResolver shapes, LanguageContext context, JsonAssetFolders folders,
+                   JsonDocumentCache documents, String path, DataPackLayout.ResourceFile file) {
         this.shapes = shapes;
-        this.json = json;
-        this.resources = resources;
-        this.assets = assets;
+        this.json = context.json();
+        this.resources = context.resources();
+        this.assets = context.assets();
+        this.symbols = context.symbols();
         this.folders = folders;
-        this.home = home;
         this.documents = documents;
         this.path = path;
         this.file = file;
@@ -480,7 +479,7 @@ final class JsonCompletion {
             addValue(items, value, "block state value", typed, quoted, closed);
         }
         if (ComponentReferences.TRANSLATE.equals(last.key()) && shapes.inText(context.path())) {
-            for (String key : home.projectSymbols().translations()) {
+            for (String key : symbols.translations()) {
                 addValue(items, key, "translation key", typed, quoted, closed);
             }
             for (String key : json.translationKeys()) {
@@ -489,7 +488,7 @@ final class JsonCompletion {
         }
         SymbolKind symbol = last.key() == null ? null : ComponentReferences.namedSymbol(last.key());
         if (symbol != null && shapes.inText(context.path())) {
-            for (String name : home.projectSymbols().names(symbol)) {
+            for (String name : symbols.names(symbol)) {
                 addValue(items, name, symbol.label(), typed, quoted, closed);
             }
         }

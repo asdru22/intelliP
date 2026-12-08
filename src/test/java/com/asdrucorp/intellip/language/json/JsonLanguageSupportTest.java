@@ -406,6 +406,6 @@ class JsonLanguageSupportTest {
     @Test
     void jsonOpensIndentedBlocks() {
         assertThat(VanillaSample.json(LOOT_TABLE).indentsBlocks()).isTrue();
-        assertThat(VanillaSample.languages().indentsBlocks()).isFalse();
+        assertThat(VanillaSample.languages().functions().indentsBlocks()).isFalse();
     }
 }

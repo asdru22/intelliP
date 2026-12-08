@@ -2,7 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.Diagnostic;
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.GameData;
 import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.language.sounds.SoundEntry;
 import com.asdrucorp.intellip.language.sounds.SoundEvent;
@@ -113,23 +113,8 @@ class SoundsPresenterTest {
         }
 
         @Override
-        public LanguageSupport language() {
-            return new LanguageSupport() {
-                @Override
-                public List<SemanticToken> highlightLine(String line) {
-                    return List.of();
-                }
-
-                @Override
-                public List<Diagnostic> diagnose(String text) {
-                    return List.of();
-                }
-
-                @Override
-                public CompletionResult complete(String text, int caret) {
-                    return null;
-                }
-
+        public GameData game() {
+            return new GameData() {
                 @Override
                 public String description() {
                     return "test";
@@ -145,12 +130,12 @@ class SoundsPresenterTest {
                 public List<String> vanillaTranslationKeys() {
                     return List.of("block.minecraft.stone", "subtitles.entity.zombie.ambient");
                 }
-
-                @Override
-                public ProjectSymbols projectSymbols() {
-                    return ProjectSymbols.EMPTY.withTranslations(List.of("subtitles.demo.roar"));
-                }
             };
+        }
+
+        @Override
+        public ProjectSymbols projectSymbols() {
+            return ProjectSymbols.EMPTY.withTranslations(List.of("subtitles.demo.roar"));
         }
 
         @Override

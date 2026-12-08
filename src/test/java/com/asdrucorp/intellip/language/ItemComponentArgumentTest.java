@@ -35,9 +35,9 @@ class ItemComponentArgumentTest {
         USE_COOLDOWN.fields().put("seconds", CodecType.Plain.number(new NumberRange(false, 0.0, true, null, false)));
     }
 
-    private final McFunctionLanguageSupport support = commands(true);
+    private final LanguageSupport support = commands(true).functions();
 
-    private static McFunctionLanguageSupport commands(boolean withItems) {
+    private static Languages commands(boolean withItems) {
         RegistryData registries = RegistryData.fromReport(REPORT);
         var info = ComponentFixtures.info();
         if (withItems) {
@@ -50,7 +50,7 @@ class ItemComponentArgumentTest {
         ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY, info);
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new McFunctionLanguageSupport(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
     }
 
     private static String line(String item) {
@@ -133,10 +133,10 @@ class ItemComponentArgumentTest {
 
     @Test
     void withoutTheGamesComponentsNothingIsChecked() {
-        McFunctionLanguageSupport bare = new McFunctionLanguageSupport(
+        LanguageSupport bare = new Languages(
                 new CommandTreeLoader(new ArgumentTypeFactory(RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"))))
                         .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test"),
-                new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+                new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)).functions();
 
         assertThat(bare.diagnose(line("diamond[whatever=1]"))).isEmpty();
     }
@@ -180,10 +180,10 @@ class ItemComponentArgumentTest {
                 ComponentFixtures.info().withItems(codecs));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        LanguageSupport items = new McFunctionLanguageSupport(grammar,
+        LanguageSupport items = new Languages(grammar,
                 new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
                 new JsonResources(registries, schema))
-                .withDataPackFiles(List.of("demo/loot_table/chest.json"));
+                .withDataPackFiles(List.of("demo/loot_table/chest.json")).functions();
 
         String line = line("diamond[rarity=rare,use_cooldown={");
         assertThat(items.complete(line, line.length()).items()).extracting(CompletionItem::insertText).contains("seconds:");
@@ -210,13 +210,13 @@ class ItemComponentArgumentTest {
                 ComponentFixtures.info().withItems(Map.of("item_name", CodecType.TEXT)));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        LanguageSupport keys = new McFunctionLanguageSupport(grammar,
+        LanguageSupport keys = new Languages(grammar,
                 new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
                 new JsonResources(registries,
                         JsonSchema.EMPTY)
                         .withTranslationKeys(List.of("item.minecraft.diamond")))
                 .withSymbols(ProjectSymbols.of(List.of())
-                        .withTranslations(List.of("item.demo.wand")));
+                        .withTranslations(List.of("item.demo.wand"))).functions();
         for (String line : List.of("tellraw @s {translate:\"", "give @s diamond[item_name={translate:'")) {
             // the word keeps the quote typed before it
             assertThat(keys.complete(line, line.length()).items()).as(line)

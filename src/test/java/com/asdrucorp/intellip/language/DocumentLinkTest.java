@@ -12,13 +12,14 @@ class DocumentLinkTest {
 
     private static final DataPackContents VANILLA = DataPackContents.of(List.of("minecraft/advancement/story/root.json"));
 
-    private final LanguageSupport support = new McFunctionLanguageSupport(FallbackGrammar.grammar(),
+    private final Languages languages = new Languages(FallbackGrammar.grammar(),
             new DataResources(FallbackGrammar.layout(), VANILLA)).withDataPackFiles(List.of(
             "my_pack/function/tick.mcfunction",
             "my_pack/function/util/math.mcfunction",
             "minecraft/function/hello.mcfunction",
             "minecraft/tags/function/load.json",
             "my_pack/loot_table/treasure.json"));
+    private final LanguageSupport support = languages.functions();
 
     private Optional<DocumentLink> linkAt(String text, String fragment) {
         return support.linkAt(text, text.indexOf(fragment));
@@ -49,7 +50,7 @@ class DocumentLinkTest {
 
     @Test
     void componentValuesNamingResourcePackFilesLink() {
-        LanguageSupport withAssets = support.withResourcePackFiles(List.of("demo/font/neon.json"));
+        LanguageSupport withAssets = languages.withResourcePackFiles(List.of("demo/font/neon.json")).functions();
         String snbt = "tellraw @a {text:\"hi\",font:\"demo:neon\"}";
         String json = "tellraw @a {\"text\": \"hi\", \"font\": \"demo:neon\"}";
 

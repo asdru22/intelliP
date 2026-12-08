@@ -4,7 +4,7 @@ import static java.util.Objects.requireNonNull;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.FallbackGrammar;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.component.ComponentFixtures;
 import com.asdrucorp.intellip.language.component.ComponentInfo;
 import com.asdrucorp.intellip.language.DocumentLink;
@@ -58,7 +58,7 @@ class TextComponentSchemaTest {
     }
 
     private final JsonSchema schema = schema();
-    private final JsonLanguageSupport support = (JsonLanguageSupport) new McFunctionLanguageSupport(
+    private final JsonLanguageSupport support = (JsonLanguageSupport) new Languages(
             FallbackGrammar.grammar(), VanillaSample.RESOURCES, new JsonResources(VanillaSample.REGISTRIES, schema))
             .forFile(ADVANCEMENT);
 
@@ -140,7 +140,7 @@ class TextComponentSchemaTest {
             + "\"click_event\": {\"action\": \"run_command\", \"command\": \"scoreboard players add @s deaths 1\"}}]}}";
 
     private LanguageSupport project(ProjectSymbols symbols) {
-        return new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        return new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 new JsonResources(VanillaSample.REGISTRIES, schema))
                 .withDataPackFiles(List.of("demo/function/reward.mcfunction")).withSymbols(symbols).forFile(ADVANCEMENT);
     }
@@ -179,7 +179,7 @@ class TextComponentSchemaTest {
     /** {@code translate} offers the client jar's keys and those of the project's lang files. */
     @Test
     void translateOffersTheTranslationKeys() {
-        JsonLanguageSupport keys = (JsonLanguageSupport) new McFunctionLanguageSupport(FallbackGrammar.grammar(),
+        JsonLanguageSupport keys = (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(),
                 VanillaSample.RESOURCES, new JsonResources(VanillaSample.REGISTRIES, schema)
                 .withTranslationKeys(List.of("item.minecraft.diamond")))
                 .withSymbols(ProjectSymbols.of(List.of())

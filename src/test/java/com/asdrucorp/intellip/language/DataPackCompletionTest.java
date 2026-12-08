@@ -29,8 +29,9 @@ class DataPackCompletionTest {
             "my_pack/recipe/magic_wand.json",
             "my_pack/tags/block/soft.json");
 
-    private final LanguageSupport support = new McFunctionLanguageSupport(FallbackGrammar.grammar(),
+    private final Languages languages = new Languages(FallbackGrammar.grammar(),
             new DataResources(FallbackGrammar.layout(), VANILLA)).withDataPackFiles(PROJECT);
+    private final LanguageSupport support = languages.functions();
 
     private List<String> inserts(String text) {
         return support.complete(text, text.length()).items().stream().map(CompletionItem::insertText).toList();
@@ -69,7 +70,7 @@ class DataPackCompletionTest {
 
     @Test
     void projectFilesReplaceThePreviousOnes() {
-        LanguageSupport updated = support.withDataPackFiles(List.of("my_pack/function/load.mcfunction"));
+        LanguageSupport updated = languages.withDataPackFiles(List.of("my_pack/function/load.mcfunction")).functions();
         String text = "function my_pack:";
 
         assertThat(updated.complete(text, text.length()).items()).extracting(CompletionItem::insertText)
@@ -79,7 +80,7 @@ class DataPackCompletionTest {
     @Test
     void foldersOfAnotherVersionAreNotSuggested() {
         // A 1.20 folder name in a project for a current version: the game ignores it, so does completion.
-        LanguageSupport stale = support.withDataPackFiles(List.of("my_pack/functions/old.mcfunction"));
+        LanguageSupport stale = languages.withDataPackFiles(List.of("my_pack/functions/old.mcfunction")).functions();
         String text = "function my_pack:";
 
         assertThat(stale.complete(text, text.length()).items()).isEmpty();
@@ -99,10 +100,11 @@ class DataPackCompletionTest {
                           "function":{"type":"literal","children":{"name":{"type":"argument",
                             "parser":"minecraft:function","executable":true}}}}}
                         """).getAsJsonObject(), "1.20.4");
-        LanguageSupport old = new McFunctionLanguageSupport(legacy,
+        LanguageSupport old = new Languages(legacy,
                 new DataResources(DataPackLayout.legacy(false), DataPackContents.EMPTY))
                 .withDataPackFiles(List.of("my_pack/advancements/root.json", "my_pack/functions/tick.mcfunction",
-                        "my_pack/function/new_style.mcfunction", "minecraft/tags/functions/load.json"));
+                        "my_pack/function/new_style.mcfunction", "minecraft/tags/functions/load.json"))
+                .functions();
 
         String grant = "advancement grant @s only ";
         assertThat(old.complete(grant, grant.length()).items()).extracting(CompletionItem::insertText)

@@ -2,13 +2,14 @@ package com.asdrucorp.intellip.language.json;
 
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.Diagnostic;
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.LanguageContext;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.Typos;
 import com.asdrucorp.intellip.language.json.JsonNode.ArrayNode;
 import com.asdrucorp.intellip.language.json.JsonNode.Member;
 import com.asdrucorp.intellip.language.json.JsonNode.ObjectNode;
 import com.asdrucorp.intellip.language.json.JsonNode.StringNode;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolKind;
 import com.asdrucorp.intellip.language.symbol.SymbolUse;
 
@@ -33,19 +34,19 @@ final class JsonDiagnostics {
 
     private final JsonShapeResolver shapes;
     private final JsonResources json;
-    private final LanguageSupport home;
+    private final ProjectSymbols project;
     private final JsonDocumentCache documents;
     private final Function<String, List<SymbolUse>> symbols;
 
     /**
-     * @param home    gives the project's symbols, for objectives never created
+     * @param context gives the version's schemas and the project's symbols, for objectives never created
      * @param symbols the symbols a text names (its text components' objectives)
      */
-    JsonDiagnostics(JsonShapeResolver shapes, JsonResources json, LanguageSupport home, JsonDocumentCache documents,
+    JsonDiagnostics(JsonShapeResolver shapes, LanguageContext context, JsonDocumentCache documents,
                     Function<String, List<SymbolUse>> symbols) {
         this.shapes = shapes;
-        this.json = json;
-        this.home = home;
+        this.json = context.json();
+        this.project = context.symbols();
         this.documents = documents;
         this.symbols = symbols;
     }
@@ -61,7 +62,6 @@ final class JsonDiagnostics {
         if (document.root() != null) {
             check(text, document.root(), shapes.rootShapes(), true, lineStarts, diagnostics);
         }
-        var project = home.projectSymbols();
         if (project.indexed()) {
             for (SymbolUse use : symbols.apply(text)) {
                 if (use.key().kind() == SymbolKind.OBJECTIVE && !use.definition()

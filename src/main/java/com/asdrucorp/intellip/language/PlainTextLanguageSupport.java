@@ -1,6 +1,5 @@
 package com.asdrucorp.intellip.language;
 
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -9,16 +8,9 @@ import java.util.List;
  */
 public final class PlainTextLanguageSupport implements LanguageSupport {
 
-    private final LanguageSupport home;
-    private final String path;
+    public static final PlainTextLanguageSupport INSTANCE = new PlainTextLanguageSupport();
 
-    /**
-     * @param home the support of the active Minecraft version that {@link #forFile} and {@link #withDataPackFiles}
-     *             go back to
-     */
-    public PlainTextLanguageSupport(LanguageSupport home, String path) {
-        this.home = home;
-        this.path = path;
+    private PlainTextLanguageSupport() {
     }
 
     @Override
@@ -34,25 +26,5 @@ public final class PlainTextLanguageSupport implements LanguageSupport {
     @Override
     public CompletionResult complete(String text, int caret) {
         return CompletionResult.empty(caret);
-    }
-
-    @Override
-    public String description() {
-        return home.description();
-    }
-
-    @Override
-    public LanguageSupport forFile(String otherPath) {
-        return home.forFile(otherPath);
-    }
-
-    @Override
-    public LanguageSupport withDataPackFiles(Collection<String> dataPackFiles) {
-        return home.withDataPackFiles(dataPackFiles).forFile(path);
-    }
-
-    @Override
-    public LanguageSupport withResourcePackFiles(Collection<String> assetFiles) {
-        return home.withResourcePackFiles(assetFiles).forFile(path);
     }
 }

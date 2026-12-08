@@ -5,7 +5,7 @@ import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
-import com.asdrucorp.intellip.language.McFunctionLanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
@@ -174,7 +174,7 @@ class CodecSchemaTest {
                 Map.of("minecraft:loot_function_type", Map.of(
                         "minecraft:set_count", setCount, "minecraft:enchant_randomly", sequence)));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES);
-        return (JsonLanguageSupport) new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        return (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 new JsonResources(VanillaSample.REGISTRIES, schema)).forFile("/p/data/demo/item_modifier/m.json");
     }
 
@@ -212,7 +212,7 @@ class CodecSchemaTest {
         builder.add("minecraft/item_modifier/a.json", JsonParser.parseString(
                 "{\"rule_type\": \"minecraft:tag_match\", \"tag\": \"minecraft:logs\", \"note\": 1}"));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES);
-        return (JsonLanguageSupport) new McFunctionLanguageSupport(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
+        return (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
                 new JsonResources(VanillaSample.REGISTRIES, schema)).withDataPackFiles(List.of(projectFiles))
                 .forFile("/p/data/demo/item_modifier/m.json");
     }
@@ -346,7 +346,7 @@ class CodecSchemaTest {
 
     @Test
     void rewardFunctionsLinkAndComplete() {
-        JsonLanguageSupport support = (JsonLanguageSupport) new McFunctionLanguageSupport(FallbackGrammar.grammar(),
+        JsonLanguageSupport support = (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(),
                 VanillaSample.RESOURCES, new JsonResources(VanillaSample.REGISTRIES, schema()))
                 .withDataPackFiles(List.of("demo/function/reward.mcfunction")).forFile(ADVANCEMENT);
         String text = "{\"criteria\": {}, \"rewards\": {\"function\": \"demo:reward\"}}";

@@ -18,7 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** {@code summon zombie ~ ~ ~ {NoAI:1b}}, {@code data … entity}, {@code setblock … chest{…}}: entity and block entity NBT. */
 class EntityNbtArgumentTest {
 
-    private final McFunctionLanguageSupport support = commands(schemas());
+    private final Languages languages = commands(schemas());
+    private final LanguageSupport support = languages.functions();
 
     private static NbtSchemas schemas() {
         NbtType.Compound zombie = new NbtType.Compound(true, true);
@@ -48,13 +49,13 @@ class EntityNbtArgumentTest {
                 Map.of("minecraft:chest", "minecraft:chest"));
     }
 
-    private static McFunctionLanguageSupport commands(NbtSchemas nbt) {
+    private static Languages commands(NbtSchemas nbt) {
         RegistryData registries = RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"));
         ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY,
                 ComponentFixtures.info(), nbt);
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new McFunctionLanguageSupport(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
     }
 
     private List<Diagnostic> diagnose(String line) {
@@ -67,7 +68,7 @@ class EntityNbtArgumentTest {
 
     @Test
     void idsTheGameReadsAreLinks() {
-        LanguageSupport project = support.withDataPackFiles(List.of("my_pack/loot_table/boss.json"));
+        LanguageSupport project = languages.withDataPackFiles(List.of("my_pack/loot_table/boss.json")).functions();
         String summon = "summon zombie ~ ~ ~ {DeathLootTable:\"my_pack:boss\"}";
         String block = "setblock ~ ~ ~ chest{LootTable:\"my_pack:boss\"}";
 
@@ -185,7 +186,7 @@ class EntityNbtArgumentTest {
 
     @Test
     void idsTheGameReadsAreCompleted() {
-        LanguageSupport project = support.withDataPackFiles(List.of("my_pack/loot_table/boss.json"));
+        LanguageSupport project = languages.withDataPackFiles(List.of("my_pack/loot_table/boss.json")).functions();
         String summon = "summon zombie ~ ~ ~ {DeathLootTable:";
         String quoted = "summon zombie ~ ~ ~ {DeathLootTable:\"my";
         String block = "setblock ~ ~ ~ chest{LootTable:";
@@ -231,7 +232,7 @@ class EntityNbtArgumentTest {
 
     @Test
     void withoutTheGameNothingIsCheckedOrCompleted() {
-        McFunctionLanguageSupport plain = commands(NbtSchemas.EMPTY);
+        LanguageSupport plain = commands(NbtSchemas.EMPTY).functions();
 
         assertThat(plain.diagnose("summon zombie ~ ~ ~ {NoAi:1b}")).isEmpty();
         String line = "summon zombie ~ ~ ~ ";

@@ -116,7 +116,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
     /** New grammar: the data folders the game reads may have changed. */
     @EventListener
     public void onMinecraftDataChanged(MinecraftDataChangedEvent event) {
-        setDataPackLayout(event.languageSupport().dataPackLayout());
+        setDataPackLayout(event.languages().game().dataPackLayout());
     }
 
     /** Tells the view which folders the active version reads below {@code data/<namespace>/}. */

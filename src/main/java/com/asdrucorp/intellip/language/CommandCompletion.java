@@ -37,35 +37,27 @@ final class CommandCompletion {
 
     private final CommandGrammar grammar;
     private final CommandDispatcher<ParseSource> dispatcher;
+    private final LanguageContext context;
+    /** The support inline values' JSON support reads click commands with. */
     private final LanguageSupport home;
     private final JsonResources json;
-    private final DataPackContents project;
-    private final DataPackContents assets;
     private final ProjectSymbols symbols;
     /** The version's resources plus the project's: what completion suggests from. */
     private final ParseSource source;
 
-    /**
-     * @param resources the version's resources plus the project's data packs
-     * @param project   the project's data pack files alone
-     * @param assets    the project's resource pack files, relative to {@code assets/}
-     */
-    CommandCompletion(CommandGrammar grammar, LanguageSupport home, JsonResources json, DataResources resources,
-                      DataPackContents project, DataPackContents assets, ProjectSymbols symbols) {
-        this.grammar = grammar;
+    CommandCompletion(LanguageContext context, LanguageSupport home) {
+        this.context = context;
+        this.grammar = context.grammar();
         this.dispatcher = grammar.dispatcher();
         this.home = home;
-        this.json = json;
-        this.project = project;
-        this.assets = assets;
-        this.symbols = symbols;
-        this.source = new ParseSource(resources, symbols, this::completeInline, json.translationKeys());
+        this.json = context.json();
+        this.symbols = context.symbols();
+        this.source = new ParseSource(context.resources(), symbols, this::completeInline, json.translationKeys());
     }
 
     /** {@link ParseSource.InlineValues}: a value of {@code kind} in SNBT, completed by the schema of its JSON files. */
     private CompletionResult completeInline(String kind, String parser, String snbt, int caret) {
-        JsonLanguageSupport inline = JsonLanguageSupport.inline(home, kind, parser, json, source.resources(), project,
-                assets, snbt);
+        JsonLanguageSupport inline = JsonLanguageSupport.inline(context, home, kind, parser, snbt);
         return inline == null ? null : inline.completeSnbt(snbt, caret);
     }
 

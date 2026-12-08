@@ -2,19 +2,16 @@ package com.asdrucorp.intellip.language.json;
 
 import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.CompletionResult;
-import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataPackLayout;
-import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FoldRegion;
+import com.asdrucorp.intellip.language.LanguageContext;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.OutlineNode;
 import com.asdrucorp.intellip.language.SemanticToken;
-import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolUse;
 
-import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,8 +33,6 @@ import java.util.Optional;
  */
 public final class JsonLanguageSupport implements LanguageSupport {
 
-    private final LanguageSupport home;
-    private final String path;
     private final DataPackLayout.ResourceFile file;
     private final JsonDocumentCache documents = new JsonDocumentCache();
     private final JsonDiagnostics diagnostics;
@@ -45,29 +40,23 @@ public final class JsonLanguageSupport implements LanguageSupport {
     private final JsonLinks links;
 
     /**
-     * @param home      the support of the same Minecraft version that {@link #forFile} and {@link #withDataPackFiles}
-     *                  go back to, which also gives the {@link #description}
-     * @param path      the file's path, kept for {@link #withDataPackFiles}
-     * @param resources the version's resources plus the project's: what completion suggests
-     * @param project   the project's data pack files alone: links only point at files the IDE can open
-     * @param assets    the project's resource pack files, relative to {@code assets/}
-     * @param file      what the file is in its data pack, or null when it is not in one
+     * @param context  the version's data and the project's: what completion suggests and links point at
+     * @param commands the function support click events' commands are read with
+     * @param path     the file's path
+     * @param file     what the file is in its data pack, or null when it is not in one
      */
-    public JsonLanguageSupport(LanguageSupport home, String path, JsonResources json, DataResources resources,
-                               DataPackContents project, DataPackContents assets, DataPackLayout.ResourceFile file) {
-        this(home, path, file, JsonShapeResolver.forFile(json, path, file), json, resources, project, assets);
+    public JsonLanguageSupport(LanguageContext context, LanguageSupport commands, String path,
+                               DataPackLayout.ResourceFile file) {
+        this(context, commands, path, file, JsonShapeResolver.forFile(context.json(), path, file));
     }
 
-    private JsonLanguageSupport(LanguageSupport home, String path, DataPackLayout.ResourceFile file,
-                                JsonShapeResolver shapes, JsonResources json, DataResources resources,
-                                DataPackContents project, DataPackContents assets) {
-        this.home = home;
-        this.path = path;
+    private JsonLanguageSupport(LanguageContext context, LanguageSupport commands, String path,
+                                DataPackLayout.ResourceFile file, JsonShapeResolver shapes) {
         this.file = file;
-        JsonAssetFolders folders = new JsonAssetFolders(path, file, assets);
-        this.links = new JsonLinks(shapes, json, resources, project, assets, folders, home, documents);
-        this.diagnostics = new JsonDiagnostics(shapes, json, home, documents, links::symbols);
-        this.completion = new JsonCompletion(shapes, json, resources, assets, folders, home, documents, path, file);
+        JsonAssetFolders folders = new JsonAssetFolders(path, file, context.assets());
+        this.links = new JsonLinks(shapes, context, folders, commands, documents);
+        this.diagnostics = new JsonDiagnostics(shapes, context, documents, links::symbols);
+        this.completion = new JsonCompletion(shapes, context, folders, documents, path, file);
     }
 
     /**
@@ -76,12 +65,13 @@ public final class JsonLanguageSupport implements LanguageSupport {
      * files and codecs. Where the parser's own codec takes a form the files do not ({@code loot_modifier}: a list of
      * functions), that form comes from the parser's shape ({@link JsonSchema#argumentKind}). Null when neither has one.
      *
-     * @param parser the argument's parser id ({@code minecraft:loot_modifier}), or null
-     * @param snbt   the value as written, for its form ({@code {…}}, {@code […]})
+     * @param commands the function support click events' commands are read with
+     * @param parser   the argument's parser id ({@code minecraft:loot_modifier}), or null
+     * @param snbt     the value as written, for its form ({@code {…}}, {@code […]})
      */
-    public static JsonLanguageSupport inline(LanguageSupport home, String kind, String parser, JsonResources json,
-                                             DataResources resources, DataPackContents project,
-                                             DataPackContents assets, String snbt) {
+    public static JsonLanguageSupport inline(LanguageContext context, LanguageSupport commands, String kind,
+                                             String parser, String snbt) {
+        JsonResources json = context.json();
         Shape root = kind == null ? null : json.schema().root(kind);
         Shape argument = parser == null ? null : json.schema().root(JsonSchema.argumentKind(parser));
         int form = snbt.isEmpty() ? Shape.OBJECT : switch (snbt.charAt(0)) {
@@ -92,8 +82,8 @@ public final class JsonLanguageSupport implements LanguageSupport {
         if (root == null || argument != null && !root.has(form) && argument.has(form)) {
             root = argument;
         }
-        return root == null ? null : new JsonLanguageSupport(home, "", null, new JsonShapeResolver(json, root), json,
-                resources, project, assets);
+        return root == null ? null
+                : new JsonLanguageSupport(context, commands, "", null, new JsonShapeResolver(json, root));
     }
 
     /**
@@ -128,11 +118,6 @@ public final class JsonLanguageSupport implements LanguageSupport {
     }
 
     @Override
-    public String description() {
-        return home.description();
-    }
-
-    @Override
     public boolean indentsBlocks() {
         return true;
     }
@@ -140,26 +125,6 @@ public final class JsonLanguageSupport implements LanguageSupport {
     @Override
     public Optional<String> format(String text) {
         return JsonFormatter.format(text);
-    }
-
-    @Override
-    public LanguageSupport forFile(String otherPath) {
-        return home.forFile(otherPath);
-    }
-
-    @Override
-    public LanguageSupport withDataPackFiles(Collection<String> dataPackFiles) {
-        return home.withDataPackFiles(dataPackFiles).forFile(path);
-    }
-
-    @Override
-    public LanguageSupport withSymbols(ProjectSymbols symbols) {
-        return home.withSymbols(symbols).forFile(path);
-    }
-
-    @Override
-    public LanguageSupport withResourcePackFiles(Collection<String> assetFiles) {
-        return home.withResourcePackFiles(assetFiles).forFile(path);
     }
 
     @Override

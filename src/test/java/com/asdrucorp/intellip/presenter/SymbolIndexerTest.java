@@ -27,7 +27,7 @@ class SymbolIndexerTest {
     Path temp;
 
     private final List<ProjectSymbols> published = new ArrayList<>();
-    private final SymbolIndexer indexer = new SymbolIndexer(FallbackGrammar::languageSupport, Runnable::run, Runnable::run);
+    private final SymbolIndexer indexer = new SymbolIndexer(FallbackGrammar::languages, Runnable::run, Runnable::run);
     private Path pack;
     private Path load;
     private Path tick;

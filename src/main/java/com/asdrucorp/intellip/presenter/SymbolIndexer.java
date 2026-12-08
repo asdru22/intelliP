@@ -1,7 +1,8 @@
 package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.LanguageSupportProvider;
+import com.asdrucorp.intellip.language.Languages;
+import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.lang.LangFile;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolIndex;
@@ -53,14 +54,14 @@ public class SymbolIndexer {
     private record Stamp(long size, long modified) {
     }
 
-    private final LanguageSupportProvider languages;
+    private final LanguagesProvider languages;
     private final UiExecutor ui;
     private final Debouncer passes;
     /** The text of each open tab, by file: indexed instead of the disk. */
     private final Map<Path, String> open = new ConcurrentHashMap<>();
 
     /** The active version's language once it changed; until then {@link #languages}' (read when a pass runs). */
-    private volatile LanguageSupport language;
+    private volatile Languages language;
     private volatile List<Path> packs = List.of();
     private volatile List<String> files = List.of();
     private volatile Supplier<List<Path>> resourcePacks = List::of;
@@ -74,11 +75,11 @@ public class SymbolIndexer {
     private ProjectSymbols published;
 
     @Autowired
-    public SymbolIndexer(LanguageSupportProvider languages, UiExecutor ui) {
+    public SymbolIndexer(LanguagesProvider languages, UiExecutor ui) {
         this(languages, ui, Debouncer.delayed(Duration.ofMillis(300), "symbol-index"));
     }
 
-    SymbolIndexer(LanguageSupportProvider languages, UiExecutor ui, Debouncer passes) {
+    SymbolIndexer(LanguagesProvider languages, UiExecutor ui, Debouncer passes) {
         this.languages = languages;
         this.ui = ui;
         this.passes = passes;
@@ -133,7 +134,7 @@ public class SymbolIndexer {
 
     @EventListener
     public void onMinecraftDataChanged(MinecraftDataChangedEvent event) {
-        language = event.languageSupport();
+        language = event.languages();
         passes.submit(() -> {
             // Another grammar reads commands differently: everything is read again.
             stamps.clear();
@@ -143,7 +144,7 @@ public class SymbolIndexer {
     }
 
     private void pass() {
-        LanguageSupport support = language != null ? language : languages.languageSupport();
+        Languages support = language != null ? language : languages.languages();
         Set<Path> functions = functionFiles();
         functions.addAll(open.keySet().stream().filter(file -> packs.stream()
                 .anyMatch(pack -> file.startsWith(pack.toAbsolutePath().normalize().resolve("data")))).toList());

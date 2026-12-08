@@ -16,7 +16,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class McFunctionLanguageSupportTest {
 
-    private final McFunctionLanguageSupport support = FallbackGrammar.languageSupport();
+    private final Languages languages = FallbackGrammar.languages();
+    private final LanguageSupport support = languages.functions();
 
     private TokenKind kindAt(String line, String fragment) {
         int offset = line.indexOf(fragment);
@@ -228,36 +229,40 @@ class McFunctionLanguageSupportTest {
         CommandGrammar grammar = new CommandTreeLoader(
                 new ArgumentTypeFactory(RegistryData.EMPTY)).load(tree, "test");
         assertThat(grammar.unknownParsers()).containsExactly("minecraft:brand_new_parser");
-        assertThat(new McFunctionLanguageSupport(grammar).diagnose("future {a:[1,2]}")).isEmpty();
+        assertThat(new Languages(grammar).functions().diagnose("future {a:[1,2]}")).isEmpty();
     }
 
     @Test
     void forFilePicksTheLanguageOfTheFile() {
-        assertThat(support.forFile(null)).isSameAs(support);
+        assertThat(languages.forFile(null)).isSameAs(support);
         // A function file gets a copy that knows its id (the scope of its macro parameters).
-        assertThat(support.forFile("C:\\p\\data\\demo\\function\\tick.mcfunction"))
-                .isInstanceOf(McFunctionLanguageSupport.class)
-                .satisfies(own -> assertThat(own.forFile(null).description()).isEqualTo(support.description()));
-        assertThat(support.forFile("C:\\p\\data\\demo\\loot_table\\a.json"))
+        assertThat(languages.forFile("C:\\p\\data\\demo\\function\\tick.mcfunction"))
+                .isInstanceOf(McFunctionLanguageSupport.class).isNotSameAs(support);
+        // A function outside a data pack has no id.
+        assertThat(languages.forFile("/p/b.mcfunction")).isSameAs(support);
+        assertThat(languages.forFile("C:\\p\\data\\demo\\loot_table\\a.json"))
                 .isInstanceOf(JsonLanguageSupport.class);
-        assertThat(support.forFile("/p/pack.mcmeta"))
+        assertThat(languages.forFile("/p/pack.mcmeta"))
                 .isInstanceOf(JsonLanguageSupport.class);
-        assertThat(support.forFile("/p/README.md")).isInstanceOf(PlainTextLanguageSupport.class);
-        assertThat(support.forFile("/p/README.md").diagnose("say hi\nnot a command")).isEmpty();
-        // Every language goes back to the same version.
-        assertThat(support.forFile("/p/a.json").forFile("/p/b.mcfunction")).isSameAs(support);
-        assertThat(support.forFile("/p/a.json").description()).isEqualTo(support.description());
+        assertThat(languages.forFile("/p/README.md")).isInstanceOf(PlainTextLanguageSupport.class);
+        assertThat(languages.forFile("/p/README.md").diagnose("say hi\nnot a command")).isEmpty();
     }
 
     @Test
-    void projectFilesCarryOverToOtherLanguages() {
-        LanguageSupport tag = support.forFile("/p/data/demo/tags/function/load.json")
-                .withDataPackFiles(List.of("demo/function/init.mcfunction"));
+    void projectFilesReachEveryLanguage() {
+        Languages project = languages.withDataPackFiles(List.of("demo/function/init.mcfunction"));
+        LanguageSupport tag = project.forFile("/p/data/demo/tags/function/load.json");
         String text = "{\"values\": [\"\"]}";
 
         assertThat(tag.complete(text, text.indexOf("\"]")).items()).extracting(CompletionItem::label)
                 .containsExactly("demo:init");
-        assertThat(tag.forFile("/p/data/demo/function/x.mcfunction").complete("function demo:", 14).items())
+        assertThat(project.forFile("/p/data/demo/function/x.mcfunction").complete("function demo:", 14).items())
                 .extracting(CompletionItem::insertText).containsExactly("demo:init");
+    }
+
+    @Test
+    void unchangedProjectDataKeepsTheSameLanguages() {
+        assertThat(languages.withDataPackFiles(List.of()).withResourcePackFiles(List.of())).isSameAs(languages);
+        assertThat(languages.game().description()).isEqualTo("fallback");
     }
 }

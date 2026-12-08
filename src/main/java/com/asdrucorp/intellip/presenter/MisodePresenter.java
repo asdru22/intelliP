@@ -141,7 +141,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     public void onMinecraftDataChanged(MinecraftDataChangedEvent event) {
         ui.execute(() -> {
             version = event.version();
-            layout = event.languageSupport().dataPackLayout();
+            layout = event.languages().game().dataPackLayout();
             if (view != null) {
                 refresh();
             }

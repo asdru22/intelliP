@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.json.JsonLanguageSupport;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
 import com.asdrucorp.intellip.app.ImageIoPngCodec;
@@ -224,7 +225,7 @@ class EditorPresenterTest {
         }
     }
 
-    private final LanguageSupport fallback = FallbackGrammar.languageSupport();
+    private final Languages fallback = FallbackGrammar.languages();
     private final FakeTabsView tabs = new FakeTabsView();
     /** What the presenter shows in the status bar. */
     private final List<String> messages = new ArrayList<>();
@@ -279,7 +280,7 @@ class EditorPresenterTest {
         presenter.attach(tabs);
         assertThat(tabs.listener).isSameAs(presenter);
         assertThat(tabs.titles()).containsExactly("example.mcfunction");
-        assertThat(editor().languageSupport).isSameAs(fallback);
+        assertThat(editor().languageSupport).isSameAs(fallback.functions());
         assertThat(editor().text).contains("scoreboard objectives add");
         assertThat(presenter.currentFile()).isEmpty();
     }
@@ -324,12 +325,12 @@ class EditorPresenterTest {
         presenter.attach(tabs);
         presenter.openFile(first);
         presenter.openFile(second);
-        LanguageSupport other = FallbackGrammar.languageSupport();
+        Languages other = FallbackGrammar.languages();
 
         presenter.onMinecraftDataChanged(new MinecraftDataChangedEvent(other));
 
         assertThat(tabs.tabs).allSatisfy(tab -> {
-            assertThat(tab.languageSupport).isSameAs(other);
+            assertThat(tab.languageSupport).isSameAs(other.functions());
             assertThat(tab.diagnostics).isEmpty();
         });
     }
@@ -344,7 +345,7 @@ class EditorPresenterTest {
         assertThat(editor().languageSupport.complete(text, text.length()).items())
                 .extracting(CompletionItem::insertText).containsExactly("my_pack:tick");
 
-        presenter.onMinecraftDataChanged(new MinecraftDataChangedEvent(FallbackGrammar.languageSupport()));
+        presenter.onMinecraftDataChanged(new MinecraftDataChangedEvent(FallbackGrammar.languages()));
 
         assertThat(editor().languageSupport.complete(text, text.length()).items())
                 .extracting(CompletionItem::insertText).containsExactly("my_pack:tick");
@@ -845,7 +846,7 @@ class EditorPresenterTest {
         presenter.fileMoved(file, dir.resolve("notes.mcfunction"));
 
         assertThat(editor().title).isEqualTo("notes.mcfunction");
-        assertThat(editor().languageSupport).isSameAs(fallback);
+        assertThat(editor().languageSupport).isSameAs(fallback.functions());
         assertThat(editor().diagnostics).singleElement()
                 .satisfies(d -> assertThat(d.message()).contains("Unknown command"));
     }

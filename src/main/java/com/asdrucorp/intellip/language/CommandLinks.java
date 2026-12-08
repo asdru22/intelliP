@@ -37,6 +37,8 @@ final class CommandLinks {
             "(?<![\\w.])([\"']?)translate\\1\\s*:\\s*(?:\"((?:\\\\.|[^\"\\\\])*)\"|'((?:\\\\.|[^'\\\\])*)')");
 
     private final CommandAnalyzer analyzer;
+    private final LanguageContext context;
+    /** The support inline values' JSON support reads click commands with. */
     private final LanguageSupport home;
     private final JsonResources json;
     private final DataResources builtIn;
@@ -46,21 +48,19 @@ final class CommandLinks {
     private final String ownFunction;
 
     /**
-     * @param builtIn     the version's own resources: vanilla files links fall back to
-     * @param resources   {@code builtIn} plus the project's data packs
-     * @param project     the project's data pack files alone: links point at them first
-     * @param assets      the project's resource pack files, relative to {@code assets/}
+     * @param context     links point at the project's files first ({@link LanguageContext#project}), then at vanilla
+     *                    ones ({@link LanguageContext#builtIn})
      * @param ownFunction the id of the open function, or null: the scope of its {@code $(name)}
      */
-    CommandLinks(CommandAnalyzer analyzer, LanguageSupport home, JsonResources json, DataResources builtIn,
-                 DataResources resources, DataPackContents project, DataPackContents assets, String ownFunction) {
+    CommandLinks(CommandAnalyzer analyzer, LanguageContext context, LanguageSupport home, String ownFunction) {
         this.analyzer = analyzer;
+        this.context = context;
         this.home = home;
-        this.json = json;
-        this.builtIn = builtIn;
-        this.resources = resources;
-        this.project = project;
-        this.assets = assets;
+        this.json = context.json();
+        this.builtIn = context.builtIn();
+        this.resources = context.resources();
+        this.project = context.project();
+        this.assets = context.assets();
         this.ownFunction = ownFunction;
     }
 
@@ -120,8 +120,8 @@ final class CommandLinks {
             snbt = section.text();
             at = section.toText(at);
         }
-        JsonLanguageSupport inline = JsonLanguageSupport.inline(home, value.kind(),
-                section == null ? value.parser() : null, json, resources, project, assets, snbt);
+        JsonLanguageSupport inline = JsonLanguageSupport.inline(context, home, value.kind(),
+                section == null ? value.parser() : null, snbt);
         if (inline == null) {
             return Optional.empty();
         }

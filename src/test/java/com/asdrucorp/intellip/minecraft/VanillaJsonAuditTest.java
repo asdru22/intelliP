@@ -4,7 +4,7 @@ import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.Diagnostic;
-import com.asdrucorp.intellip.language.LanguageSupport;
+import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.bytecode.ClassIndex;
 import com.asdrucorp.intellip.language.bytecode.GameComponents;
@@ -52,7 +52,7 @@ class VanillaJsonAuditTest {
             JsonSchema schema = MinecraftDataService.learnJsonSchema(version, registries, resources, classes, assets,
                     GameComponents.read(classes));
             BlockStates blocks = BlockStates.fromReport(json(reports.resolve("blocks.json")));
-            LanguageSupport support = MinecraftDataService.load(json(reports.resolve("commands.json")), registries,
+            Languages support = MinecraftDataService.load(json(reports.resolve("commands.json")), registries,
                     resources, schema, Map.of(), assets, blocks, "audit");
 
             int[] ranged = {0, 0};
@@ -81,7 +81,7 @@ class VanillaJsonAuditTest {
         }
     }
 
-    private static void diagnose(LanguageSupport support, String path, String text, List<String> problems) {
+    private static void diagnose(Languages support, String path, String text, List<String> problems) {
         for (Diagnostic diagnostic : support.forFile(path).diagnose(text)) {
             if (problems.size() < 40) {
                 String excerpt = text.substring(diagnostic.start(), Math.min(diagnostic.end(), diagnostic.start() + 60));

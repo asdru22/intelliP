@@ -34,10 +34,14 @@ class ProjectSymbolsTest {
             function my_pack:spawn {entity: "zombie", x: 1}
             """;
 
-    private final McFunctionLanguageSupport base = FallbackGrammar.languageSupport();
+    private final Languages base = FallbackGrammar.languages();
 
     private LanguageSupport function(String id) {
-        return base.forFile("datapack/data/my_pack/function/" + id + ".mcfunction");
+        return function(base, id);
+    }
+
+    private static LanguageSupport function(Languages languages, String id) {
+        return languages.forFile("datapack/data/my_pack/function/" + id + ".mcfunction");
     }
 
     private ProjectSymbols project() {
@@ -75,7 +79,7 @@ class ProjectSymbolsTest {
     @Test
     void tagsInSummonedNbtAreDefinitions() {
         String text = "summon zombie ~ ~ ~ {Tags:[\"guard\", elite], Passengers:[{id:\"bat\", Tags:[\"rider\"]}]}";
-        List<SymbolUse> uses = base.symbols(text);
+        List<SymbolUse> uses = base.functions().symbols(text);
         assertThat(uses).filteredOn(use -> use.key().kind() == SymbolKind.TAG)
                 .allMatch(SymbolUse::definition)
                 .extracting(use -> text.substring(use.start(), use.end()))
@@ -103,7 +107,7 @@ class ProjectSymbolsTest {
                         new SymbolKey(SymbolKind.MACRO, "my_pack:spawn", "entity"),
                         new SymbolKey(SymbolKind.MACRO, "my_pack:spawn", "x"));
         // without a function file, a macro line's parameters have nowhere to belong
-        assertThat(base.symbols(SPAWN)).isEmpty();
+        assertThat(base.functions().symbols(SPAWN)).isEmpty();
     }
 
     private List<String> inserts(LanguageSupport support, String text) {
@@ -112,7 +116,7 @@ class ProjectSymbolsTest {
 
     @Test
     void completesTheProjectsNames() {
-        LanguageSupport support = base.withSymbols(project());
+        LanguageSupport support = base.withSymbols(project()).functions();
         assertThat(inserts(support, "scoreboard players set @s ")).containsExactly("deaths", "kills");
         assertThat(inserts(support, "scoreboard players set @s k")).containsExactly("kills");
         assertThat(inserts(support, "scoreboard players get @s ")).contains("kills", "deaths");
@@ -127,7 +131,7 @@ class ProjectSymbolsTest {
 
     @Test
     void completesStoragePathsAndValues() {
-        LanguageSupport support = base.withSymbols(project());
+        LanguageSupport support = base.withSymbols(project()).functions();
         assertThat(inserts(support, "data get storage my_pack:state ")).containsExactly("phase", "players", "round");
         assertThat(inserts(support, "data get storage my_pack:state players.")).containsExactly("count");
         assertThat(inserts(support, "data get storage my_pack:state round.items[0].")).containsExactly("id");
@@ -137,7 +141,7 @@ class ProjectSymbolsTest {
 
     @Test
     void completesMacroArguments() {
-        LanguageSupport support = base.withSymbols(project());
+        LanguageSupport support = base.withSymbols(project()).functions();
         assertThat(inserts(support, "function my_pack:spawn {")).containsExactly("entity", "x");
         assertThat(inserts(support, "function my_pack:spawn {entity: \"cow\", ")).containsExactly("x");
         assertThat(inserts(support, "function my_pack:other {")).isEmpty();
@@ -145,7 +149,7 @@ class ProjectSymbolsTest {
 
     @Test
     void objectiveNeverCreatedIsAWeakWarning() {
-        LanguageSupport support = function("tick").withSymbols(project());
+        LanguageSupport support = function(base.withSymbols(project()), "tick");
         List<Diagnostic> diagnostics = support.diagnose(TICK);
         assertThat(diagnostics).singleElement().satisfies(diagnostic -> {
             assertThat(diagnostic.severity()).isEqualTo(Diagnostic.Severity.WEAK_WARNING);
@@ -157,7 +161,7 @@ class ProjectSymbolsTest {
 
     @Test
     void symbolsAreLinks() {
-        LanguageSupport support = function("tick").withSymbols(project());
+        LanguageSupport support = function(base.withSymbols(project()), "tick");
         int kills = TICK.indexOf("kills 1");
         DocumentLink link = support.linkAt(TICK, kills + 1).orElseThrow();
         assertThat(link.root()).isEqualTo(DocumentLink.Root.SYMBOL);
