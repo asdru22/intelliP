@@ -30,17 +30,9 @@ import java.util.concurrent.CompletionException;
  * is valid JSON. The browser engine is the one misode uses, started on first use.
  */
 @Component
-public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPresenter.DocumentObserver {
+public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObserver {
 
     private static final Logger log = LoggerFactory.getLogger(BlockbenchPresenter.class);
-
-    /** The editor document Blockbench mirrors. */
-    public interface Document {
-        String text();
-
-        /** Replaces the whole text, applied as the smallest edit. */
-        void replaceText(String text);
-    }
 
     /** What the presenter needs from the rest of the IDE. */
     public interface Host {
@@ -49,9 +41,6 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPrese
 
         /** Saves the open document. */
         void save();
-
-        /** A line in the status bar; {@code busy} shows its progress indicator. */
-        void showStatus(String message, boolean busy);
     }
 
     private enum Engine { STOPPED, STARTING, READY, FAILED }
@@ -59,13 +48,15 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPrese
     private final BrowserRuntime runtime;
     private final ModelTextures.Store textures;
     private final UiExecutor ui;
+    /** Progress and problems for the status bar. */
+    private final StatusSink status;
     private final Debouncer push;
     private final String url;
     private final boolean enabled;
 
     // Touched on the UI thread only.
     private BlockbenchView view;
-    private Document document;
+    private ActiveDocument document;
     private Host host;
     private Path file;
     private boolean applies;
@@ -88,24 +79,25 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPrese
     private int lastPercent = Integer.MIN_VALUE;
 
     @Autowired
-    public BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui,
+    public BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
                                IntelliPProperties properties) {
-        this(runtime, textures, ui, Debouncer.delayed(Duration.ofMillis(400), "blockbench-sync"),
+        this(runtime, textures, ui, status, Debouncer.delayed(Duration.ofMillis(400), "blockbench-sync"),
                 properties.blockbench().url(), properties.blockbench().enabled());
     }
 
-    BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, Debouncer push,
-                        String url, boolean enabled) {
+    BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
+                        Debouncer push, String url, boolean enabled) {
         this.runtime = runtime;
         this.textures = textures;
         this.ui = ui;
+        this.status = status;
         this.push = push;
         this.url = url;
         this.enabled = enabled;
     }
 
     /** Binds the view, the document it mirrors and the IDE. Must be called on the UI thread. */
-    public void attach(BlockbenchView view, Document document, Host host) {
+    public void attach(BlockbenchView view, ActiveDocument document, Host host) {
         this.view = view;
         this.document = document;
         this.host = host;
@@ -195,9 +187,9 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPrese
             if (error != null) {
                 Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
                 log.warn("Cannot save texture {} of {}", location, model, cause);
-                host.showStatus("Cannot save texture " + location + ": " + cause.getMessage(), false);
+                status.show("Cannot save texture " + location + ": " + cause.getMessage(), false);
             } else {
-                host.showStatus("Saved texture " + written.getFileName(), false);
+                status.show("Saved texture " + written.getFileName(), false);
             }
         }));
     }
@@ -255,11 +247,11 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPrese
                 engine = Engine.FAILED;
                 engineFailure = "The browser engine for Blockbench cannot run here: " + cause.getMessage();
                 view.showMessage(engineFailure);
-                host.showStatus(engineFailure, false);
+                status.show(engineFailure, false);
                 return;
             }
             engine = Engine.READY;
-            host.showStatus("Browser engine ready", false);
+            status.show("Browser engine ready", false);
             if (applies && mode != BlockbenchView.Mode.TEXT) {
                 loadPage();
             }
@@ -284,7 +276,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, EditorPrese
         };
         ui.execute(() -> {
             view.showProgress(message, rounded);
-            host.showStatus(rounded >= 0 ? message + " " + rounded + "%" : message, true);
+            status.show(rounded >= 0 ? message + " " + rounded + "%" : message, true);
         });
     }
 

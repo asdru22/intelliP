@@ -100,26 +100,6 @@ class SoundsPresenterTest {
         }
     }
 
-    /** The open tabs: text by file; replacing text tells the presenter, as the editor does. */
-    final class FakeDocuments implements SoundsPresenter.Documents {
-        final Map<Path, String> texts = new HashMap<>();
-
-        @Override
-        public Optional<String> text(Path file) {
-            return Optional.ofNullable(texts.get(file));
-        }
-
-        @Override
-        public boolean replaceText(Path file, String text) {
-            if (!texts.containsKey(file)) {
-                return false;
-            }
-            texts.put(file, text);
-            presenter.textChanged(text);
-            return true;
-        }
-    }
-
     static final class FakeHost implements SoundsPresenter.Host {
         final List<Path> packs = new ArrayList<>();
         Path gameDirectory;
@@ -188,17 +168,18 @@ class SoundsPresenterTest {
             this.line = line;
         }
 
-        @Override
-        public void showStatus(String message) {
+        /** The status bar sink. */
+        void showStatus(String message) {
             statuses.add(message);
         }
     }
 
     private final FakeView view = new FakeView();
-    private final FakeDocuments documents = new FakeDocuments();
+    private final FakeDocuments documents = new FakeDocuments(text -> this.presenter.textChanged(text));
     private final FakeHost host = new FakeHost();
     private final SoundPresenterTest.FakeOutput output = new SoundPresenterTest.FakeOutput();
-    private final SoundsPresenter presenter = new SoundsPresenter(output, Runnable::run, Runnable::run);
+    private final SoundsPresenter presenter = new SoundsPresenter(output, Runnable::run,
+            (message, busy) -> host.showStatus(message), Runnable::run);
 
     @TempDir
     Path dir;
@@ -214,7 +195,7 @@ class SoundsPresenterTest {
     }
 
     private void open(String text) {
-        documents.texts.put(sounds, text);
+        documents.open.put(sounds, text);
         presenter.documentOpened(sounds, text);
     }
 
@@ -247,7 +228,7 @@ class SoundsPresenterTest {
         assertThat(view.events).extracting(SoundEvent::name).containsExactly("a");
         assertThat(view.editable).isTrue();
 
-        documents.texts.put(sounds, "{\"a\": {}, \"b\": {}");
+        documents.open.put(sounds, "{\"a\": {}, \"b\": {}");
         presenter.textChanged("{\"a\": {}, \"b\": {}");
 
         assertThat(view.events).extracting(SoundEvent::name).containsExactly("a", "b");
@@ -262,7 +243,7 @@ class SoundsPresenterTest {
         view.listener.onEventCreated(new SoundEvent("b", false, "subtitles.demo.b",
                 List.of(SoundEntry.of("demo:b", false))));
 
-        assertThat(documents.texts.get(sounds)).isEqualTo("""
+        assertThat(documents.open.get(sounds)).isEqualTo("""
                 {
                   "a": {"sounds": []},
                   "b": {
@@ -288,7 +269,7 @@ class SoundsPresenterTest {
         assertThat(view.listener.nameProblem("entity.demo/roar-1", null)).isNull();
 
         view.listener.onEventCreated(new SoundEvent("a", false, null, List.of()));
-        assertThat(documents.texts.get(sounds)).isEqualTo("{\"a\": {}}");
+        assertThat(documents.open.get(sounds)).isEqualTo("{\"a\": {}}");
         assertThat(view.notice).contains("already");
     }
 
@@ -298,7 +279,7 @@ class SoundsPresenterTest {
 
         view.listener.onEventChanged("a", new SoundEvent("c", true, null, List.of(SoundEntry.of("demo:a", false))));
 
-        assertThat(documents.texts.get(sounds)).isEqualTo(
+        assertThat(documents.open.get(sounds)).isEqualTo(
                 "{\"c\": {\n  \"replace\": true,\n  \"sounds\": [\n    \"demo:a\"\n  ]\n}}");
         assertThat(view.selected).isEqualTo("c");
     }
@@ -309,12 +290,12 @@ class SoundsPresenterTest {
 
         view.answer = false;
         view.listener.onEventDeleted("a");
-        assertThat(documents.texts.get(sounds)).isEqualTo("{\"a\": {}, \"b\": {}}");
+        assertThat(documents.open.get(sounds)).isEqualTo("{\"a\": {}, \"b\": {}}");
 
         view.answer = true;
         view.listener.onEventDeleted("a");
         assertThat(view.questions).hasSize(2);
-        assertThat(documents.texts.get(sounds)).isEqualTo("{\"b\": {}}");
+        assertThat(documents.open.get(sounds)).isEqualTo("{\"b\": {}}");
     }
 
     @Test
@@ -345,7 +326,7 @@ class SoundsPresenterTest {
         assertThat(view.suggestions.vanillaTranslations()).containsExactly("subtitles.entity.zombie.ambient");
 
         Path vanilla = pack.resolve("assets/minecraft/sounds.json");
-        documents.texts.put(vanilla, "{}");
+        documents.open.put(vanilla, "{}");
         presenter.documentOpened(vanilla, "{}");
 
         assertThat(view.suggestions.eventNames()).containsExactly("block.note_block.harp", "entity.zombie.ambient");

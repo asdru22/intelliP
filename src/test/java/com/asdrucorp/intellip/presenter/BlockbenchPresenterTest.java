@@ -107,9 +107,9 @@ class BlockbenchPresenterTest {
                 return CompletableFuture.completedFuture(TEXTURE);
             }
         };
-        presenter = new BlockbenchPresenter(progress -> engine, store, Runnable::run, Runnable::run,
-                "https://web.blockbench.net", true);
-        presenter.attach(view, new BlockbenchPresenter.Document() {
+        presenter = new BlockbenchPresenter(progress -> engine, store, Runnable::run,
+                (message, busy) -> statuses.add(message), Runnable::run, "https://web.blockbench.net", true);
+        presenter.attach(view, new ActiveDocument() {
             @Override
             public String text() {
                 return text;
@@ -130,11 +130,6 @@ class BlockbenchPresenterTest {
             @Override
             public void save() {
                 saves++;
-            }
-
-            @Override
-            public void showStatus(String message, boolean busy) {
-                statuses.add(message);
             }
         });
     }
@@ -276,7 +271,8 @@ class BlockbenchPresenterTest {
 
     @Test
     void disabledOffersNothing() {
-        BlockbenchPresenter off = new BlockbenchPresenter(progress -> engine, null, Runnable::run, Runnable::run, "", false);
+        BlockbenchPresenter off = new BlockbenchPresenter(progress -> engine, null, Runnable::run, StatusSink.NONE, Runnable::run, "",
+                false);
         FakeView other = new FakeView();
         off.attach(other, null, null);
         off.documentOpened(MODEL, text);

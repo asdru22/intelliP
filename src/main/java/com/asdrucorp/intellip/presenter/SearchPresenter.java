@@ -36,16 +36,8 @@ public class SearchPresenter implements SearchView.Listener {
         /** The files open in editor tabs. */
         List<Path> openFiles();
 
-        /** The text of an open file's tab now. */
-        Optional<String> openText(Path file);
-
-        /** Replaces an open file's text through its tab (and saves it); false if it is not open. */
-        boolean replaceOpen(Path file, String text);
-
         /** Opens {@code file}, at {@code line} (1-based) when it is above 0. */
         void open(Path file, int line);
-
-        void showStatus(String message);
     }
 
     static final int MAX_MATCHES = 1000;
@@ -53,29 +45,35 @@ public class SearchPresenter implements SearchView.Listener {
 
     private final ProjectSearch search;
     private final UiExecutor ui;
+    /** Short messages for the status bar. */
+    private final StatusSink status;
     private final Executor background;
     private final Debouncer debouncer;
 
     private SearchView view;
+    /** Open files are searched and replaced through their tabs. */
+    private OpenDocuments documents;
     private Host host;
     private final AtomicInteger generation = new AtomicInteger();
 
     @Autowired
-    public SearchPresenter(ProjectSearch search, UiExecutor ui) {
-        this(search, ui, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("project-search").daemon(true).factory()),
+    public SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status) {
+        this(search, ui, status, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("project-search").daemon(true).factory()),
                 Debouncer.delayed(Duration.ofMillis(250), "project-search-debounce"));
     }
 
-    SearchPresenter(ProjectSearch search, UiExecutor ui, Executor background, Debouncer debouncer) {
+    SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status, Executor background, Debouncer debouncer) {
         this.search = search;
         this.ui = ui;
+        this.status = status;
         this.background = background;
         this.debouncer = debouncer;
     }
 
     /** Binds the view. Must be called on the UI thread. */
-    public void attach(SearchView view, Host host) {
+    public void attach(SearchView view, OpenDocuments documents, Host host) {
         this.view = view;
+        this.documents = documents;
         this.host = host;
         view.setListener(this);
     }
@@ -83,7 +81,7 @@ public class SearchPresenter implements SearchView.Listener {
     /** Opens the search window in {@code mode}. */
     public void open(SearchView.Mode mode) {
         if (host.root().isEmpty()) {
-            host.showStatus("Open a folder to search it");
+            status.show("Open a folder to search it");
             return;
         }
         view.show(mode);
@@ -167,7 +165,7 @@ public class SearchPresenter implements SearchView.Listener {
     private Map<Path, String> openTexts() {
         Map<Path, String> open = new HashMap<>();
         for (Path file : host.openFiles()) {
-            host.openText(file).ifPresent(text -> open.put(file, text));
+            documents.text(file).ifPresent(text -> open.put(file, text));
         }
         return open;
     }
@@ -196,9 +194,9 @@ public class SearchPresenter implements SearchView.Listener {
                 }
                 ui.execute(() -> confirmAndReplace(query, replacement, counts, open));
             } catch (PatternSyntaxException e) {
-                ui.execute(() -> host.showStatus("Invalid regular expression: " + e.getDescription()));
+                ui.execute(() -> status.show("Invalid regular expression: " + e.getDescription()));
             } catch (IOException | RuntimeException e) {
-                ui.execute(() -> host.showStatus("Replace failed: " + e.getMessage()));
+                ui.execute(() -> status.show("Replace failed: " + e.getMessage()));
             }
         });
     }
@@ -206,7 +204,7 @@ public class SearchPresenter implements SearchView.Listener {
     private void confirmAndReplace(ProjectSearch.Query query, String replacement, Map<Path, Integer> counts,
                                    Map<Path, String> open) {
         if (counts.isEmpty()) {
-            host.showStatus("Nothing to replace");
+            status.show("Nothing to replace");
             return;
         }
         int total = counts.values().stream().mapToInt(Integer::intValue).sum();
@@ -242,12 +240,12 @@ public class SearchPresenter implements SearchView.Listener {
 
     private void finishReplace(ProjectSearch.Query query, int total, int files, Map<Path, String> edited, List<String> failed) {
         for (Map.Entry<Path, String> edit : edited.entrySet()) {
-            if (!host.replaceOpen(edit.getKey(), edit.getValue())) {
+            if (!documents.replaceText(edit.getKey(), edit.getValue())) {
                 failed.add(edit.getKey().getFileName().toString());
             }
         }
         String done = "Replaced " + total + (total == 1 ? " match" : " matches") + " in " + files + (files == 1 ? " file" : " files");
-        host.showStatus(failed.isEmpty() ? done : done + ". Could not change: " + String.join(", ", failed));
+        status.show(failed.isEmpty() ? done : done + ". Could not change: " + String.join(", ", failed));
         onQueryChanged(SearchView.Mode.TEXT, query);
     }
 }

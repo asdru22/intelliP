@@ -61,18 +61,7 @@ import java.util.stream.Stream;
  * shows in a tab of its own until the first file is opened.
  */
 @Component
-public class EditorPresenter implements EditorTabsView.Listener {
-
-    /** Follows the active document: which file it is and every change of its text. Called on the UI thread. */
-    public interface DocumentObserver {
-        /**
-         * Another document became active (a file, or null for the sample or when no tab is left, then with an empty
-         * text), or the active document's file was renamed or moved.
-         */
-        void documentOpened(Path file, String text);
-
-        void textChanged(String text);
-    }
+public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument, OpenDocuments {
 
     /** Receives caret positions (1-based line and column). */
     @FunctionalInterface
@@ -251,7 +240,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
             }
             scheduleAnalysis(this);
             if (this == active) {
-                documentObserver.textChanged(newText);
+                documentObservers.forEach(observer -> observer.textChanged(newText));
             }
         }
 
@@ -380,7 +369,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         }
         Optional<String> formatted = document.language.format(document.text);
         if (formatted.isEmpty()) {
-            messageObserver.accept("Cannot reformat: fix the syntax errors first");
+            status.show("Cannot reformat: fix the syntax errors first");
             return;
         }
         JsonSync.edit(document.text, formatted.get())
@@ -429,7 +418,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         Optional<ExtractFunction.Proposal> proposal = ExtractFunction.propose(text, selectionStart, selectionEnd,
                 own.id(), id -> own.file(id).map(Files::exists).orElse(false));
         if (proposal.isEmpty()) {
-            messageObserver.accept("Nothing to extract: select lines with commands");
+            status.show("Nothing to extract: select lines with commands");
             return;
         }
         ExtractFunction.Proposal lines = proposal.get();
@@ -442,7 +431,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         EditorView.Extraction extraction = answer.get();
         String problem = checkExtraction(own, extraction).problem();
         if (problem != null) {
-            messageObserver.accept("Could not extract: " + problem);
+            status.show("Could not extract: " + problem);
             return;
         }
         String id = ExtractFunction.id(extraction.folder(), extraction.name());
@@ -452,11 +441,11 @@ public class EditorPresenter implements EditorTabsView.Listener {
             Files.writeString(target, ExtractFunction.content(extraction.commands()), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE_NEW);
         } catch (IOException | RuntimeException e) {
-            messageObserver.accept("Could not create " + target.getFileName() + ": " + e.getMessage());
+            status.show("Could not create " + target.getFileName() + ": " + e.getMessage());
             return;
         }
         document.view.replaceRange(lines.start(), lines.end(), ExtractFunction.call(id, extraction.commands()));
-        messageObserver.accept("Extracted to " + id);
+        status.show("Extracted to " + id);
     }
 
     private EditorView.ExtractionCheck checkExtraction(OwnFunction own, EditorView.Extraction extraction) {
@@ -523,7 +512,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
                 Files.createDirectories(tab.create().getParent());
                 Files.createFile(tab.create());
             } catch (IOException | RuntimeException e) {
-                messageObserver.accept("Could not create " + tab.create().getFileName() + ": " + e.getMessage());
+                status.show("Could not create " + tab.create().getFileName() + ": " + e.getMessage());
                 return false;
             }
         }
@@ -570,6 +559,8 @@ public class EditorPresenter implements EditorTabsView.Listener {
     private final Debouncer analysis;
     /** Works out the breadcrumbs at the caret. */
     private final Debouncer breadcrumbs;
+    /** The status bar: problems such as a file that could not be saved when its tab was left. */
+    private final StatusSink status;
     /** Opens and saves images; null when images cannot be edited (tests). */
     private final PixelArtFiles pixelArt;
     /** Plays sounds; null when sounds cannot be played (tests). */
@@ -603,47 +594,37 @@ public class EditorPresenter implements EditorTabsView.Listener {
     private CaretObserver caretObserver = (line, column) -> { };
     private IntConsumer problemObserver = count -> { };
     private Consumer<DocumentLink> linkObserver = link -> { };
-    private Consumer<String> messageObserver = message -> { };
     private Consumer<Path> newFileObserver = folder -> { };
     private BiConsumer<Path, String> textObserver = (file, text) -> { };
     private Runnable tabsObserver = () -> { };
-    private DocumentObserver documentObserver = new DocumentObserver() {
-        @Override
-        public void documentOpened(Path file, String text) {
-        }
-
-        @Override
-        public void textChanged(String text) {
-        }
-    };
+    /** Follow the active document and its text. */
+    private final List<DocumentObserver> documentObservers = new CopyOnWriteArrayList<>();
 
     @Autowired
-    public EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, PixelArtFiles pixelArt,
+    public EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, StatusSink status, PixelArtFiles pixelArt,
                            SoundOutput soundOutput) {
         this(languages, ui, Debouncer.delayed(Duration.ofMillis(250), "editor-analysis"),
-                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), pixelArt, soundOutput,
+                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), status, pixelArt, soundOutput,
                 task -> Thread.ofVirtual().name("sound-decoding").start(task));
     }
 
-    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis) {
-        this(languages, ui, analysis, null);
+    /** Text tabs only: images, sounds and structures cannot be opened. */
+    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status) {
+        this(languages, ui, analysis, status, null, null, Runnable::run);
     }
 
-    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, PixelArtFiles pixelArt) {
-        this(languages, ui, analysis, pixelArt, null, Runnable::run);
-    }
-
-    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, PixelArtFiles pixelArt,
-                    SoundOutput soundOutput, Executor soundDecoding) {
-        this(languages, ui, analysis, analysis, pixelArt, soundOutput, soundDecoding);
+    EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status,
+                    PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
+        this(languages, ui, analysis, analysis, status, pixelArt, soundOutput, soundDecoding);
     }
 
     private EditorPresenter(LanguageSupportProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
-                            PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
+                            StatusSink status, PixelArtFiles pixelArt, SoundOutput soundOutput, Executor soundDecoding) {
         this.languages = languages;
         this.ui = ui;
         this.analysis = analysis;
         this.breadcrumbs = breadcrumbs;
+        this.status = status;
         this.pixelArt = pixelArt;
         this.soundOutput = soundOutput;
         this.soundDecoding = soundDecoding;
@@ -700,6 +681,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
     }
 
     /** The active document's text now; empty when no tab is open or it shows an image. */
+    @Override
     public String text() {
         Document current = active;
         return current == null ? "" : current.text();
@@ -714,11 +696,13 @@ public class EditorPresenter implements EditorTabsView.Listener {
      * Replaces the active document's text with {@code newText} from another source (misode), as the smallest edit so
      * the caret, undo history and untouched lines stay. Must be called on the UI thread.
      */
+    @Override
     public void replaceText(String newText) {
         activeText().ifPresent(current -> current.replaceText(newText));
     }
 
     /** The text of {@code file}'s tab now, or empty if no tab has it open as text. */
+    @Override
     public Optional<String> text(Path file) {
         return findText(file).map(document -> document.text);
     }
@@ -728,6 +712,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
      * smallest edit, and saves it, as leaving the tab would. Returns false if no tab has the file open. Must be called on
      * the UI thread.
      */
+    @Override
     public boolean replaceText(Path file, String newText) {
         Optional<TextDocument> open = findText(file);
         if (open.isEmpty()) {
@@ -810,7 +795,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
             try {
                 document.reloadFromDisk(file);
             } catch (IOException | RuntimeException e) {
-                messageObserver.accept("Could not reload " + document.title() + ": " + e.getMessage());
+                status.show("Could not reload " + document.title() + ": " + e.getMessage());
             }
         }
     }
@@ -824,7 +809,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
             save(document);
             return true;
         } catch (IOException e) {
-            messageObserver.accept("Could not save " + document.title() + ": " + e.getMessage());
+            status.show("Could not save " + document.title() + ": " + e.getMessage());
             return false;
         }
     }
@@ -853,7 +838,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
                 scheduleAnalysis(text);
             }
             if (document == active) {
-                documentObserver.documentOpened(document.file, document.text());
+                notifyOpened(document.file, document.text());
             }
         }
         return affected;
@@ -893,11 +878,6 @@ public class EditorPresenter implements EditorTabsView.Listener {
         this.linkObserver = observer;
     }
 
-    /** Receives problems for the status bar, e.g. that a file could not be saved when its tab was left. */
-    public void setMessageObserver(Consumer<String> observer) {
-        this.messageObserver = observer;
-    }
-
     /** Called when the user dragged the image editor's side columns to new widths. */
     public void setSidebarsObserver(Consumer<SidebarWidths> observer) {
         this.sidebarsObserver = observer;
@@ -918,9 +898,13 @@ public class EditorPresenter implements EditorTabsView.Listener {
         this.tabsObserver = observer;
     }
 
-    /** Follows the active document and its text, e.g. to mirror it in misode. */
-    public void setDocumentObserver(DocumentObserver observer) {
-        this.documentObserver = observer;
+    /** Adds one more follower of the active document and its text, e.g. misode; they are told in the order added. */
+    public void addDocumentObserver(DocumentObserver observer) {
+        documentObservers.add(observer);
+    }
+
+    private void notifyOpened(Path file, String text) {
+        documentObservers.forEach(observer -> observer.documentOpened(file, text));
     }
 
     @Override
@@ -1103,7 +1087,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
             } else {
                 active = null;
                 problemObserver.accept(0);
-                documentObserver.documentOpened(null, "");
+                notifyOpened(null, "");
             }
         }
         remove(document);
@@ -1159,7 +1143,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
 
             @Override
             public void showMessage(String message) {
-                messageObserver.accept(message);
+                status.show(message);
             }
 
             @Override
@@ -1186,7 +1170,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         }
         SoundView player = view.addSoundTab(index, nameOf(file), null);
         SoundPresenter sound = new SoundPresenter(player, soundOutput, soundDecoding, ui,
-                message -> messageObserver.accept(message));
+                status::show);
         sound.open(file);
         return register(index, new SoundDocument(player, sound, file));
     }
@@ -1220,7 +1204,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         }
         StructureView preview = view.addStructureTab(index, nameOf(file), null);
         StructurePresenter structure = new StructurePresenter(preview, structureAssets, pixelArt.codec(),
-                soundDecoding, ui, message -> messageObserver.accept(message));
+                soundDecoding, ui, status::show);
         structure.setWorldSource(() -> structureWorld.get());
         structure.open(file);
         return register(index, new StructureDocument(preview, structure, file));
@@ -1241,7 +1225,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         active = document;
         caretObserver.caretMoved(document.line(), document.column());
         problemObserver.accept(document.problems());
-        documentObserver.documentOpened(document.file, document.text());
+        notifyOpened(document.file, document.text());
         tabsObserver.run();
     }
 
@@ -1280,7 +1264,7 @@ public class EditorPresenter implements EditorTabsView.Listener {
         try {
             document.reloadIfChanged(file);
         } catch (IOException | RuntimeException e) {
-            messageObserver.accept("Could not reload " + document.title() + ": " + e.getMessage());
+            status.show("Could not reload " + document.title() + ": " + e.getMessage());
         }
     }
 

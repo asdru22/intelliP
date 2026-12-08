@@ -96,25 +96,6 @@ class ProjectSettingsPresenterTest {
         }
     }
 
-    /** The editor: pack.mcmeta files open in a tab. */
-    static final class FakeDocuments implements ProjectSettingsPresenter.Documents {
-        final Map<Path, String> open = new HashMap<>();
-
-        @Override
-        public Optional<String> text(Path file) {
-            return Optional.ofNullable(open.get(file));
-        }
-
-        @Override
-        public boolean replaceText(Path file, String text) {
-            if (!open.containsKey(file)) {
-                return false;
-            }
-            open.put(file, text);
-            return true;
-        }
-    }
-
     @TempDir
     Path temp;
 

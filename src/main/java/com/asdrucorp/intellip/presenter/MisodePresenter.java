@@ -22,7 +22,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletionException;
-import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 /**
@@ -38,17 +37,9 @@ import java.util.function.Predicate;
  * only sees added or removed files after a reload, so only those reload the page.
  */
 @Component
-public class MisodePresenter implements MisodeView.Listener, EditorPresenter.DocumentObserver {
+public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
 
     private static final Logger log = LoggerFactory.getLogger(MisodePresenter.class);
-
-    /** The editor document the page mirrors. */
-    public interface Document {
-        String text();
-
-        /** Replaces the whole text, applied as the smallest edit. */
-        void replaceText(String text);
-    }
 
     private enum Engine { STOPPED, STARTING, READY, FAILED }
 
@@ -56,13 +47,15 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
     private final BrowserRuntime runtime;
     private final PackMirror.Planner mirror;
     private final UiExecutor ui;
+    /** Progress and problems for the status bar. */
+    private final StatusSink status;
     private final Debouncer push;
     private final String baseUrl;
     private final boolean enabled;
 
     // Touched on the UI thread only.
     private MisodeView view;
-    private Document document;
+    private ActiveDocument document;
     private MisodeGenerators generators = MisodeGenerators.EMPTY;
     private String version;
     /** Where data packs of the active version keep each kind of resource. */
@@ -82,7 +75,6 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
     private int pageGeneration;
     /** The stamps misode holds for the current page's mirror root; null before the page reported them. */
     private Map<String, String> mirrored;
-    private BiConsumer<String, Boolean> statusObserver = (message, busy) -> { };
     /** Files another editor (Blockbench) owns: misode offers no generator for them. */
     private Predicate<Path> claimed = file -> false;
 
@@ -92,24 +84,25 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
 
     @Autowired
     public MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror,
-                           UiExecutor ui, IntelliPProperties properties) {
-        this(catalog, runtime, mirror, ui, Debouncer.delayed(Duration.ofMillis(300), "misode-sync"),
+                           UiExecutor ui, StatusSink status, IntelliPProperties properties) {
+        this(catalog, runtime, mirror, ui, status, Debouncer.delayed(Duration.ofMillis(300), "misode-sync"),
                 properties.misode().url(), properties.misode().enabled());
     }
 
     MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror, UiExecutor ui,
-                    Debouncer push, String baseUrl, boolean enabled) {
+                    StatusSink status, Debouncer push, String baseUrl, boolean enabled) {
         this.catalog = catalog;
         this.runtime = runtime;
         this.mirror = mirror;
         this.ui = ui;
+        this.status = status;
         this.push = push;
         this.baseUrl = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
         this.enabled = enabled;
     }
 
     /** Binds the view and the document it mirrors. Must be called on the UI thread. */
-    public void attach(MisodeView view, Document document) {
+    public void attach(MisodeView view, ActiveDocument document) {
         this.view = view;
         this.document = document;
         view.setListener(this);
@@ -121,11 +114,6 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
                 refresh();
             }));
         }
-    }
-
-    /** Receives progress and problems for the status bar ({@code busy} shows its progress indicator). */
-    public void setStatusObserver(BiConsumer<String, Boolean> observer) {
-        this.statusObserver = observer;
     }
 
     /** Files misode leaves to another editor, such as models, which Blockbench edits. Set before {@link #attach}. */
@@ -227,7 +215,7 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
                     }
                     if (error != null) {
                         log.warn("Cannot mirror {} into misode", folder, error);
-                        statusObserver.accept("misode does not know the project's files: " + error.getMessage(), false);
+                        status.show("misode does not know the project's files: " + error.getMessage(), false);
                         view.sendMirror(new PackMirror.Batch(List.of(), List.of()), null, true, false);
                         return;
                     }
@@ -317,11 +305,11 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
                 engine = Engine.FAILED;
                 engineFailure = "The browser engine for misode cannot run here: " + cause.getMessage();
                 view.showMessage(engineFailure);
-                statusObserver.accept(engineFailure, false);
+                status.show(engineFailure, false);
                 return;
             }
             engine = Engine.READY;
-            statusObserver.accept("Browser engine ready", false);
+            status.show("Browser engine ready", false);
             if (generator != null && mode != MisodeView.Mode.TEXT) {
                 load();
             }
@@ -346,7 +334,7 @@ public class MisodePresenter implements MisodeView.Listener, EditorPresenter.Doc
         };
         ui.execute(() -> {
             view.showProgress(message, rounded);
-            statusObserver.accept(rounded >= 0 ? message + " " + rounded + "%" : message, true);
+            status.show(rounded >= 0 ? message + " " + rounded + "%" : message, true);
         });
     }
 

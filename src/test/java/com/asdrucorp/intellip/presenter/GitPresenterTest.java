@@ -35,7 +35,7 @@ class GitPresenterTest {
 
     @BeforeEach
     void setUp() {
-        presenter = new GitPresenter(git, Runnable::run, Runnable::run, Runnable::run);
+        presenter = new GitPresenter(git, Runnable::run, Runnable::run, host::showStatus, Runnable::run);
         presenter.attach(view, host);
     }
 
@@ -461,8 +461,8 @@ class GitPresenterTest {
             opened.add(file);
         }
 
-        @Override
-        public void showStatus(String message, boolean busy) {
+        /** The status bar sink: keeps the last message. */
+        void showStatus(String message, boolean busy) {
             status = message;
         }
 

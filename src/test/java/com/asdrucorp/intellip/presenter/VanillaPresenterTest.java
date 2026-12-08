@@ -81,7 +81,7 @@ class VanillaPresenterTest {
         }
     }
 
-    static final class FakeHost implements VanillaPresenter.Host {
+    static final class FakeHost implements VanillaPresenter.Host, OpenDocuments {
         final List<Path> opened = new ArrayList<>();
         String status;
 
@@ -90,8 +90,8 @@ class VanillaPresenterTest {
             opened.add(file);
         }
 
-        @Override
-        public void showStatus(String message, boolean busy) {
+        /** The status bar sink. */
+        void showStatus(String message, boolean busy) {
             status = message;
         }
 
@@ -105,7 +105,7 @@ class VanillaPresenterTest {
         }
 
         @Override
-        public Optional<String> openText(Path file) {
+        public Optional<String> text(Path file) {
             return Optional.ofNullable(tabs.get(file));
         }
 
@@ -124,11 +124,11 @@ class VanillaPresenterTest {
 
     private final FakeView view = new FakeView();
     private final FakeHost host = new FakeHost();
-    private final VanillaPresenter presenter = new VanillaPresenter(Runnable::run, Runnable::run);
+    private final VanillaPresenter presenter = new VanillaPresenter(Runnable::run, host::showStatus, Runnable::run);
 
     @Test
     void showsWhyThereIsNothingBeforeAVersionLoads() {
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
 
         assertThat(view.listener).isSameAs(presenter);
         assertThat(view.empty).contains("once a Minecraft version is loaded");
@@ -136,7 +136,7 @@ class VanillaPresenterTest {
 
     @Test
     void showsTheTopLevelOfANewVersionAndLoadsFoldersWhenExpanded() {
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
         presenter.onVanillaFilesChanged(new VanillaFilesChangedEvent(VanillaFiles.of(versionDir, "26.3",
                 List.of("data/minecraft/recipe/stick.json", "assets/minecraft/lang/en_us.json"))));
 
@@ -154,7 +154,7 @@ class VanillaPresenterTest {
     void filterListsMatchingFilesAndBlankShowsTheTreeAgain() {
         List<String> paths = IntStream.range(0, VanillaPresenter.MAX_RESULTS + 10)
                 .mapToObj(i -> "data/minecraft/recipe/r" + i + ".json").toList();
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
         presenter.onVanillaFilesChanged(new VanillaFilesChangedEvent(VanillaFiles.of(versionDir, "26.3", paths)));
 
         view.listener.onFilterChanged("r12.");
@@ -175,7 +175,7 @@ class VanillaPresenterTest {
 
     @Test
     void filterSurvivesANewVersion() {
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
         view.listener.onFilterChanged("stick");
         presenter.onVanillaFilesChanged(new VanillaFilesChangedEvent(VanillaFiles.of(versionDir, "26.3",
                 List.of("data/minecraft/recipe/stick.json"))));
@@ -192,7 +192,7 @@ class VanillaPresenterTest {
             zip.closeEntry();
         }
         Files.write(versionDir.resolve("client.jar"), bytes.toByteArray());
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
         presenter.onVanillaFilesChanged(new VanillaFilesChangedEvent(VanillaFiles.of(versionDir, "26.3",
                 List.of("assets/minecraft/lang/en_us.json", "assets/minecraft/lang/missing.json"))));
 
@@ -219,7 +219,7 @@ class VanillaPresenterTest {
         Path pack = Files.createDirectories(project.resolve("datapack"));
         Files.writeString(pack.resolve("pack.mcmeta"), MCMETA);
         host.dataPack = pack;
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
 
         view.listener.onRemoveRequested("data/minecraft/recipe/stick.json", false);
 
@@ -240,7 +240,7 @@ class VanillaPresenterTest {
         Path pack = project.resolve("resourcepack");
         host.resourcePack = pack;
         host.tabs.put(pack.resolve("pack.mcmeta"), MCMETA);
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
 
         view.answer = false;
         view.listener.onRemoveRequested("assets/minecraft/textures/block", true);
@@ -254,7 +254,7 @@ class VanillaPresenterTest {
 
     @Test
     void withoutAPackNothingIsRemoved() {
-        presenter.attach(view, host);
+        presenter.attach(view, host, host);
 
         view.listener.onRemoveRequested("data/minecraft/recipe/stick.json", false);
 

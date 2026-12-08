@@ -41,8 +41,6 @@ public class GitPresenter implements GitView.Listener {
 
         void openFile(Path file);
 
-        void showStatus(String message, boolean busy);
-
         /** The working tree's changed files, or null when the project is no repository (or none is open). */
         void statusChanged(GitStatus status);
 
@@ -66,6 +64,8 @@ public class GitPresenter implements GitView.Listener {
     private final GitClient git;
     private final Executor worker;
     private final UiExecutor ui;
+    /** Progress and problems for the status bar. */
+    private final StatusSink statusBar;
     private final Debouncer refreshing;
 
     // Touched only on the UI thread.
@@ -81,15 +81,16 @@ public class GitPresenter implements GitView.Listener {
     private final Map<Path, String> baseKeys = new HashMap<>();
 
     @Autowired
-    public GitPresenter(GitClient git, UiExecutor ui) {
+    public GitPresenter(GitClient git, UiExecutor ui, StatusSink statusBar) {
         this(git, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("git").daemon(true).factory()), ui,
-                Debouncer.delayed(Duration.ofMillis(400), "git-refresh"));
+                statusBar, Debouncer.delayed(Duration.ofMillis(400), "git-refresh"));
     }
 
-    GitPresenter(GitClient git, Executor worker, UiExecutor ui, Debouncer refreshing) {
+    GitPresenter(GitClient git, Executor worker, UiExecutor ui, StatusSink statusBar, Debouncer refreshing) {
         this.git = git;
         this.worker = worker;
         this.ui = ui;
+        this.statusBar = statusBar;
         this.refreshing = refreshing;
     }
 
@@ -195,7 +196,7 @@ public class GitPresenter implements GitView.Listener {
      */
     private void run(String task, String title, boolean touchesFiles, GitAction action, Runnable done) {
         if (busy) {
-            host.showStatus("Git is busy: wait until it finishes", false);
+            statusBar.show("Git is busy: wait until it finishes", false);
             return;
         }
         Path folder = root;
@@ -204,7 +205,7 @@ public class GitPresenter implements GitView.Listener {
         }
         busy = true;
         view.setBusy(task);
-        host.showStatus(task + "…", true);
+        statusBar.show(task + "…", true);
         worker.execute(() -> {
             IOException failure = null;
             try {
@@ -224,7 +225,7 @@ public class GitPresenter implements GitView.Listener {
                     show(snapshot);
                 }
                 if (error != null) {
-                    host.showStatus(title + " failed", false);
+                    statusBar.show(title + " failed", false);
                     view.showError(title, error.getMessage());
                 } else {
                     done.run();
@@ -237,7 +238,7 @@ public class GitPresenter implements GitView.Listener {
         if (state == GitView.State.READY && status != null && root != null) {
             return true;
         }
-        host.showStatus(switch (state) {
+        statusBar.show(switch (state) {
             case NO_PROJECT -> "Open a folder to use Git";
             case NO_GIT -> "Git is not installed or not on the PATH";
             default -> "The project is not a Git repository: Git > Initialize Repository creates one";
@@ -340,7 +341,7 @@ public class GitPresenter implements GitView.Listener {
             return;
         }
         run("Creating repository", "Initialize Repository", false, git::init,
-                () -> host.showStatus("Created a Git repository in " + root.getFileName(), false));
+                () -> statusBar.show("Created a Git repository in " + root.getFileName(), false));
     }
 
     @Override
@@ -379,7 +380,7 @@ public class GitPresenter implements GitView.Listener {
             }
         }, () -> {
             view.clearCommitMessage();
-            host.showStatus((push ? "Committed and pushed " : "Committed ") + count
+            statusBar.show((push ? "Committed and pushed " : "Committed ") + count
                     + (count == 1 ? " file" : " files"), false);
         });
     }
@@ -408,7 +409,7 @@ public class GitPresenter implements GitView.Listener {
         run("Pushing", "Push", false, folder -> {
             addRemote(folder, remote);
             git.push(folder);
-        }, () -> host.showStatus("Pushed " + status.branch(), false));
+        }, () -> statusBar.show("Pushed " + status.branch(), false));
     }
 
     /**
@@ -445,7 +446,7 @@ public class GitPresenter implements GitView.Listener {
             view.showError("Pull", "An open file could not be saved.");
             return;
         }
-        run("Pulling", "Pull", true, git::pull, () -> host.showStatus(status == null ? "Pulled"
+        run("Pulling", "Pull", true, git::pull, () -> statusBar.show(status == null ? "Pulled"
                 : status.hasConflicts() ? "Pulled with conflicts: fix the files marked in red, then commit them"
                 : "Pulled " + status.upstream(), false));
     }
@@ -455,7 +456,7 @@ public class GitPresenter implements GitView.Listener {
         if (!ready()) {
             return;
         }
-        run("Fetching", "Fetch", false, git::fetch, () -> host.showStatus("Fetched", false));
+        run("Fetching", "Fetch", false, git::fetch, () -> statusBar.show("Fetched", false));
     }
 
     @Override
@@ -468,7 +469,7 @@ public class GitPresenter implements GitView.Listener {
             return;
         }
         run("Checking out " + branch.localName(), "Checkout", true, folder -> git.switchBranch(folder, branch),
-                () -> host.showStatus("Checked out " + branch.localName(), false));
+                () -> statusBar.show("Checked out " + branch.localName(), false));
     }
 
     @Override
@@ -491,7 +492,7 @@ public class GitPresenter implements GitView.Listener {
                 throw new IOException("'" + branch + "' is not a valid branch name");
             }
             git.createBranch(folder, branch);
-        }, () -> host.showStatus("Created and checked out " + branch, false));
+        }, () -> statusBar.show("Created and checked out " + branch, false));
     }
 
     @Override
@@ -503,7 +504,7 @@ public class GitPresenter implements GitView.Listener {
             return;
         }
         run("Deleting branch " + branch.name(), "Delete Branch", false, folder -> git.deleteBranch(folder, branch.name()),
-                () -> host.showStatus("Deleted branch " + branch.name(), false));
+                () -> statusBar.show("Deleted branch " + branch.name(), false));
     }
 
     @Override
@@ -556,7 +557,7 @@ public class GitPresenter implements GitView.Listener {
                 git.commit(folder, "Add release workflow", List.of(ReleaseWorkflow.PATH));
             }
             git.release(folder, tag, notes);
-        }, () -> host.showStatus("Pushed tag " + tag + ": GitHub Actions zips the packs and publishes the release"
+        }, () -> statusBar.show("Pushed tag " + tag + ": GitHub Actions zips the packs and publishes the release"
                 + (actions == null ? "" : " (" + actions + ")"), false));
     }
 
@@ -584,7 +585,7 @@ public class GitPresenter implements GitView.Listener {
     @Override
     public void onSetUpWorkflow() {
         if (root == null) {
-            host.showStatus("Open a folder first", false);
+            statusBar.show("Open a folder first", false);
             return;
         }
         if (ReleaseWorkflow.exists(root) && !view.confirm("Release Workflow", ReleaseWorkflow.PATH
@@ -606,7 +607,7 @@ public class GitPresenter implements GitView.Listener {
                     return;
                 }
                 host.filesChanged();
-                host.showStatus("Wrote " + ReleaseWorkflow.PATH + ": commit and push it, then use Git > New Release",
+                statusBar.show("Wrote " + ReleaseWorkflow.PATH + ": commit and push it, then use Git > New Release",
                         false);
                 refresh();
             });
@@ -645,7 +646,7 @@ public class GitPresenter implements GitView.Listener {
         }
         List<GitChange> tracked = changes.stream().filter(change -> change.kind() != GitChange.Kind.UNTRACKED).toList();
         if (tracked.isEmpty()) {
-            host.showStatus("Rollback: new files have nothing to go back to; delete them in the project tree", false);
+            statusBar.show("Rollback: new files have nothing to go back to; delete them in the project tree", false);
             return;
         }
         String what = tracked.size() == 1 ? tracked.getFirst().path() : tracked.size() + " files";
@@ -655,6 +656,6 @@ public class GitPresenter implements GitView.Listener {
         host.saveAll();
         List<String> paths = paths(tracked);
         run("Rolling back", "Rollback", true, folder -> git.rollback(folder, paths),
-                () -> host.showStatus("Rolled back " + what, false));
+                () -> statusBar.show("Rolled back " + what, false));
     }
 }

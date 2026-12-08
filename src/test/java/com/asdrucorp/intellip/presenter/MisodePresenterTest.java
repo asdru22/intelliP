@@ -142,7 +142,7 @@ class MisodePresenterTest {
         return new PackMirror.Plan(MISODE_PROJECT, batches, structural, stamps);
     }
 
-    static final class FakeDocument implements MisodePresenter.Document {
+    static final class FakeDocument implements ActiveDocument {
         String text = "";
         int replacements;
 
@@ -182,8 +182,7 @@ class MisodePresenterTest {
     void setUp() {
         MisodeGenerators generators = MisodeGenerators.fromConfig(JsonParser.parseString(CONFIG).getAsJsonObject());
         presenter = new MisodePresenter(() -> CompletableFuture.completedFuture(generators), runtime, planner,
-                Runnable::run, Runnable::run, "https://misode.example/", true);
-        presenter.setStatusObserver((message, busy) -> status.add(message));
+                Runnable::run, (message, busy) -> status.add(message), Runnable::run, "https://misode.example/", true);
         presenter.attach(view, document);
     }
 

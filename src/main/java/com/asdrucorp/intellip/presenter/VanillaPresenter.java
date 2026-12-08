@@ -30,39 +30,36 @@ public class VanillaPresenter implements VanillaView.Listener {
     public interface Host {
         void openFile(Path file);
 
-        void showStatus(String message, boolean busy);
-
         /**
          * The project pack whose {@code pack.mcmeta} filters vanilla files out: a data pack for {@code data/}, a
          * resource pack for {@code assets/} (the one holding the open file, else the first). Empty when it has none.
          */
         Optional<Path> packFor(boolean data);
-
-        /** The text of {@code file}'s tab, or empty when it is not open. */
-        Optional<String> openText(Path file);
-
-        /** Replaces the text of {@code file}'s tab and saves it; false when it is not open. */
-        boolean replaceText(Path file, String text);
     }
 
     /** The most files a filter lists. */
     static final int MAX_RESULTS = 500;
 
     private final UiExecutor ui;
+    /** Progress and problems for the status bar. */
+    private final StatusSink status;
     private final Executor worker;
 
     private volatile VanillaFiles files = VanillaFiles.NONE;
     private VanillaView view;
+    /** An open {@code pack.mcmeta} is changed through its tab. */
+    private OpenDocuments documents;
     private Host host;
     private String query = "";
 
     @Autowired
-    public VanillaPresenter(UiExecutor ui) {
-        this(ui, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("vanilla-files").daemon(true).factory()));
+    public VanillaPresenter(UiExecutor ui, StatusSink status) {
+        this(ui, status, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("vanilla-files").daemon(true).factory()));
     }
 
-    VanillaPresenter(UiExecutor ui, Executor worker) {
+    VanillaPresenter(UiExecutor ui, StatusSink status, Executor worker) {
         this.ui = ui;
+        this.status = status;
         this.worker = worker;
     }
 
@@ -72,8 +69,9 @@ public class VanillaPresenter implements VanillaView.Listener {
     }
 
     /** Binds the view. Must be called on the UI thread. */
-    public void attach(VanillaView view, Host host) {
+    public void attach(VanillaView view, OpenDocuments documents, Host host) {
         this.view = view;
+        this.documents = documents;
         this.host = host;
         view.setListener(this);
         show();
@@ -135,16 +133,16 @@ public class VanillaPresenter implements VanillaView.Listener {
     @Override
     public void onOpenRequested(String path) {
         VanillaFiles current = files;
-        host.showStatus("Reading " + path + " from the Minecraft " + current.version() + " jar…", true);
+        status.show("Reading " + path + " from the Minecraft " + current.version() + " jar…", true);
         worker.execute(() -> {
             try {
                 Path file = current.extract(path);
                 ui.execute(() -> {
-                    host.showStatus("Opened vanilla " + path + " (read-only)", false);
+                    status.show("Opened vanilla " + path + " (read-only)", false);
                     host.openFile(file);
                 });
             } catch (IOException | RuntimeException e) {
-                ui.execute(() -> host.showStatus("Cannot open " + path + ": " + e.getMessage(), false));
+                ui.execute(() -> status.show("Cannot open " + path + ": " + e.getMessage(), false));
             }
         });
     }
@@ -153,27 +151,27 @@ public class VanillaPresenter implements VanillaView.Listener {
     public void onRemoveRequested(String path, boolean folder) {
         Optional<PackFilter.Target> found = PackFilter.target(path, folder);
         if (found.isEmpty()) {
-            host.showStatus("Only files and folders inside a namespace can be removed", false);
+            status.show("Only files and folders inside a namespace can be removed", false);
             return;
         }
         PackFilter.Target target = found.get();
         String kind = target.data() ? "data pack" : "resource pack";
         Optional<Path> pack = host.packFor(target.data());
         if (pack.isEmpty()) {
-            host.showStatus("Cannot remove " + target.display() + ": the project has no " + kind, false);
+            status.show("Cannot remove " + target.display() + ": the project has no " + kind, false);
             return;
         }
         Path mcmeta = pack.get().resolve("pack.mcmeta");
         String text;
         try {
-            Optional<String> open = host.openText(mcmeta);
+            Optional<String> open = documents.text(mcmeta);
             text = open.isPresent() ? open.get() : Files.readString(mcmeta, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            host.showStatus("Cannot read " + mcmeta + ": " + e.getMessage(), false);
+            status.show("Cannot read " + mcmeta + ": " + e.getMessage(), false);
             return;
         }
         if (target.removedBy(PackFilter.patterns(text))) {
-            host.showStatus(target.display() + " is already removed by the filter of " + mcmeta, false);
+            status.show(target.display() + " is already removed by the filter of " + mcmeta, false);
             return;
         }
         PackFilter.Pattern pattern = target.pattern();
@@ -190,18 +188,18 @@ public class VanillaPresenter implements VanillaView.Listener {
         try {
             changed = PackFilter.withPattern(text, pattern);
         } catch (RuntimeException e) {
-            host.showStatus("Cannot change " + mcmeta + ": " + e.getMessage(), false);
+            status.show("Cannot change " + mcmeta + ": " + e.getMessage(), false);
             return;
         }
-        if (!host.replaceText(mcmeta, changed)) {
+        if (!documents.replaceText(mcmeta, changed)) {
             try {
                 Files.writeString(mcmeta, changed, StandardCharsets.UTF_8);
             } catch (IOException e) {
-                host.showStatus("Cannot write " + mcmeta + ": " + e.getMessage(), false);
+                status.show("Cannot write " + mcmeta + ": " + e.getMessage(), false);
                 return;
             }
         }
-        host.showStatus("Removed " + target.display() + " through the filter of " + pack.get().getFileName()
+        status.show("Removed " + target.display() + " through the filter of " + pack.get().getFileName()
                 + "/pack.mcmeta", false);
     }
 }

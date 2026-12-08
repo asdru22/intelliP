@@ -29,19 +29,11 @@ import java.util.stream.Stream;
  * default language's file at the key, or, for a key no pack translates yet, asking for its value and adding it.
  */
 @Component
-public class TranslationPresenter implements TranslationView.Listener, EditorPresenter.DocumentObserver {
+public class TranslationPresenter implements TranslationView.Listener, DocumentObserver {
 
     private static final Logger log = LoggerFactory.getLogger(TranslationPresenter.class);
 
     /** The editor's open documents, so the table reads and edits what the tabs show rather than the disk behind them. */
-    public interface Documents {
-        /** The text of {@code file}'s editor tab, or empty if no tab has it open. */
-        Optional<String> text(Path file);
-
-        /** Replaces the text of {@code file}'s tab as the smallest edit and saves it; false if no tab has it open. */
-        boolean replaceText(Path file, String text);
-    }
-
     /** The rest of the IDE: the project's resource packs, and the editor to open files in. */
     public interface Host {
         /** The open project's resource pack folders (each holding {@code assets/}), first one first. */
@@ -49,14 +41,14 @@ public class TranslationPresenter implements TranslationView.Listener, EditorPre
 
         /** Opens {@code file} in the editor at a 1-based {@code line} (0: wherever it was). */
         void openFile(Path file, int line);
-
-        /** A short message for the status bar. */
-        void showStatus(String message);
     }
+
+    /** Short messages for the status bar. */
+    private final StatusSink status;
 
     // Touched on the UI thread only.
     private TranslationView view;
-    private Documents documents;
+    private OpenDocuments documents;
     private Host host;
     private TranslationView.Mode mode = TranslationView.Mode.RAW;
     /** The open language file, or null when the active document is not one. */
@@ -65,8 +57,12 @@ public class TranslationPresenter implements TranslationView.Listener, EditorPre
     /** Set while an edit from the table is applied, whose text change needs no second reload. */
     private boolean applying;
 
+    public TranslationPresenter(StatusSink status) {
+        this.status = status;
+    }
+
     /** Binds the view, the documents it reads and edits, and the host. Must be called on the UI thread. */
-    public void attach(TranslationView view, Documents documents, Host host) {
+    public void attach(TranslationView view, OpenDocuments documents, Host host) {
         this.view = view;
         this.documents = documents;
         this.host = host;
@@ -158,7 +154,7 @@ public class TranslationPresenter implements TranslationView.Listener, EditorPre
         Optional<Path> namespace = named(namespaces, key).or(() -> preferred(translated))
                 .or(() -> preferred(namespaces));
         if (namespace.isEmpty()) {
-            host.showStatus("Cannot add \"" + key + "\": the project has no resource pack with an assets/<namespace> folder");
+            status.show("Cannot add \"" + key + "\": the project has no resource pack with an assets/<namespace> folder");
             return;
         }
         Path target = defaultLangFile(namespace.get());
@@ -169,7 +165,7 @@ public class TranslationPresenter implements TranslationView.Listener, EditorPre
             return;
         }
         String problem = write(target, key, value.get());
-        host.showStatus(problem != null ? problem : "Added \"" + key + "\" to " + shown);
+        status.show(problem != null ? problem : "Added \"" + key + "\" to " + shown);
         if (problem == null) {
             filesChanged();
         }

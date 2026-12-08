@@ -226,7 +226,10 @@ class EditorPresenterTest {
 
     private final LanguageSupport fallback = FallbackGrammar.languageSupport();
     private final FakeTabsView tabs = new FakeTabsView();
-    private final EditorPresenter presenter = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run);
+    /** What the presenter shows in the status bar. */
+    private final List<String> messages = new ArrayList<>();
+    private final EditorPresenter presenter = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run,
+            (message, busy) -> messages.add(message));
 
     /** The selected tab's editor. */
     private FakeEditorView editor() {
@@ -489,8 +492,6 @@ class EditorPresenterTest {
     @Test
     void reformatLeavesBrokenJsonAlone(@TempDir Path dir) throws IOException {
         Path json = Files.writeString(dir.resolve("a.json"), "{\"a\":");
-        List<String> messages = new ArrayList<>();
-        presenter.setMessageObserver(messages::add);
         presenter.attach(tabs);
         presenter.openFile(json);
 
@@ -557,7 +558,7 @@ class EditorPresenterTest {
         List<String> events = new ArrayList<>();
         List<Integer> problems = new ArrayList<>();
         List<String> carets = new ArrayList<>();
-        presenter.setDocumentObserver(new EditorPresenter.DocumentObserver() {
+        presenter.addDocumentObserver(new DocumentObserver() {
             @Override
             public void documentOpened(Path file, String text) {
                 events.add("opened " + (file == null ? null : file.getFileName()));
@@ -660,7 +661,7 @@ class EditorPresenterTest {
         Path a = Files.writeString(dir.resolve("a.mcfunction"), "say a");
         List<String> opened = new ArrayList<>();
         List<Integer> problems = new ArrayList<>();
-        presenter.setDocumentObserver(new EditorPresenter.DocumentObserver() {
+        presenter.addDocumentObserver(new DocumentObserver() {
             @Override
             public void documentOpened(Path file, String text) {
                 opened.add(file + "|" + text);
@@ -741,8 +742,6 @@ class EditorPresenterTest {
     void aTabThatCannotBeSavedStaysOpen(@TempDir Path dir) throws IOException {
         Path folder = Files.createDirectories(dir.resolve("folder"));
         Path a = Files.writeString(folder.resolve("a.mcfunction"), "say a");
-        List<String> messages = new ArrayList<>();
-        presenter.setMessageObserver(messages::add);
         presenter.attach(tabs);
         presenter.openFile(a);
         editor().type("say edited");
@@ -899,8 +898,8 @@ class EditorPresenterTest {
     }
 
     private EditorPresenter withImages(Path dir) {
-        EditorPresenter images = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run,
-                new PixelArtFiles(new ImageIoPngCodec(), dir.resolve("fallback")));
+        EditorPresenter images = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, StatusSink.NONE,
+                new PixelArtFiles(new ImageIoPngCodec(), dir.resolve("fallback")), null, Runnable::run);
         images.setProjectRoot(() -> Optional.of(dir));
         images.attach(tabs);
         return images;
@@ -988,8 +987,8 @@ class EditorPresenterTest {
     @Test
     void oggOpensInASoundPlayerThatStopsWhenItsTabCloses(@TempDir Path dir) throws IOException {
         SoundPresenterTest.FakeOutput output = new SoundPresenterTest.FakeOutput();
-        EditorPresenter sounds = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, null, output,
-                Runnable::run);
+        EditorPresenter sounds = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, StatusSink.NONE,
+                null, output, Runnable::run);
         sounds.attach(tabs);
         Path beep = SoundPresenterTest.copy("beep.ogg", dir.resolve("sounds/beep.ogg"));
         byte[] bytes = Files.readAllBytes(beep);

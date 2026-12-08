@@ -63,6 +63,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final RecentFolders recentFolders;
     private final LanguageSupportProvider languages;
     private final UiExecutor ui;
+    /** The status bar line presenters report to; bound to the view on {@link #attach}. */
+    private final StatusLine statusLine;
     private final AppLifecycle lifecycle;
     private final Path projectsLocation;
     private final boolean reopenLast;
@@ -84,7 +86,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          UpdatePresenter updatePresenter, NewItemPresenter newItemPresenter,
                          StructureCopyPresenter structureCopyPresenter,
                          RecentFolders recentFolders,
-                         LanguageSupportProvider languages, UiExecutor ui,
+                         LanguageSupportProvider languages, UiExecutor ui, StatusLine statusLine,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
         this.editorPresenter = editorPresenter;
         this.newProjectPresenter = newProjectPresenter;
@@ -110,6 +112,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.recentFolders = recentFolders;
         this.languages = languages;
         this.ui = ui;
+        this.statusLine = statusLine;
         this.lifecycle = lifecycle;
         this.projectsLocation = properties.projects().resolvedLocation();
         this.reopenLast = properties.projects().reopenLast();
@@ -119,6 +122,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     public void attach(MainView view) {
         this.view = view;
         view.setListener(this);
+        statusLine.bind(view::setBackgroundStatus);
         settingsPresenter.attach(view.settings(), new SettingsPresenter.Host() {
             @Override
             public void applyTheme(Theme theme) {
@@ -146,18 +150,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
         });
         editorPresenter.setSidebarsObserver(settingsPresenter::sidebarsResized);
-        projectSettingsPresenter.attach(view.projectSettings(), new ProjectSettingsPresenter.Documents() {
-            @Override
-            public Optional<String> text(Path file) {
-                return editorPresenter.text(file);
-            }
-
-            @Override
-            public boolean replaceText(Path file, String text) {
-                return editorPresenter.replaceText(file, text);
-            }
-        });
-        searchPresenter.attach(view.search(), new SearchPresenter.Host() {
+        projectSettingsPresenter.attach(view.projectSettings(), editorPresenter);
+        searchPresenter.attach(view.search(), editorPresenter, new SearchPresenter.Host() {
             @Override
             public Optional<Path> root() {
                 return projectTreePresenter.root();
@@ -169,26 +163,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
 
             @Override
-            public Optional<String> openText(Path file) {
-                return editorPresenter.text(file);
-            }
-
-            @Override
-            public boolean replaceOpen(Path file, String text) {
-                return editorPresenter.replaceText(file, text);
-            }
-
-            @Override
             public void open(Path file, int line) {
-                MainPresenter.this.openFile(file, true);
-                if (line > 0 && file.equals(editorPresenter.currentFile().orElse(null))) {
-                    editorPresenter.goToLine(line);
-                }
-            }
-
-            @Override
-            public void showStatus(String message) {
-                view.setBackgroundStatus(message, false);
+                openFileAt(file, line);
             }
         });
         view.setGrammarDescription(languages.languageSupport().description());
@@ -200,37 +176,15 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         editorPresenter.setProblemObserver(view::setProblemCount);
         editorPresenter.setLinkObserver(this::openLink);
         editorPresenter.setNewFileObserver(projectTreePresenter::onNewFileRequested);
-        editorPresenter.setMessageObserver(message -> view.setBackgroundStatus(message, false));
         editorPresenter.setTabsObserver(() -> {
             rememberOpenFiles();
             gitPresenter.openFilesChanged();
         });
         editorPresenter.setProjectRoot(projectTreePresenter::root);
-        misodePresenter.setStatusObserver(view::setBackgroundStatus);
         // Models open in Blockbench, not in misode's model generator.
         misodePresenter.setClaimedFiles(file -> blockbenchPresenter.claims(file) || soundsPresenter.claims(file));
-        misodePresenter.attach(view.misode(), new MisodePresenter.Document() {
-            @Override
-            public String text() {
-                return editorPresenter.text();
-            }
-
-            @Override
-            public void replaceText(String text) {
-                editorPresenter.replaceText(text);
-            }
-        });
-        blockbenchPresenter.attach(view.blockbench(), new BlockbenchPresenter.Document() {
-            @Override
-            public String text() {
-                return editorPresenter.text();
-            }
-
-            @Override
-            public void replaceText(String text) {
-                editorPresenter.replaceText(text);
-            }
-        }, new BlockbenchPresenter.Host() {
+        misodePresenter.attach(view.misode(), editorPresenter);
+        blockbenchPresenter.attach(view.blockbench(), editorPresenter, new BlockbenchPresenter.Host() {
             @Override
             public List<Path> resourcePacks() {
                 return dataPackIndexer.resourcePacks();
@@ -240,23 +194,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             public void save() {
                 onSaveRequested();
             }
-
-            @Override
-            public void showStatus(String message, boolean busy) {
-                view.setBackgroundStatus(message, busy);
-            }
         });
-        translationPresenter.attach(view.translations(), new TranslationPresenter.Documents() {
-            @Override
-            public Optional<String> text(Path file) {
-                return editorPresenter.text(file);
-            }
-
-            @Override
-            public boolean replaceText(Path file, String text) {
-                return editorPresenter.replaceText(file, text);
-            }
-        }, new TranslationPresenter.Host() {
+        translationPresenter.attach(view.translations(), editorPresenter, new TranslationPresenter.Host() {
             @Override
             public List<Path> resourcePacks() {
                 return dataPackIndexer.resourcePacks();
@@ -264,28 +203,10 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
             @Override
             public void openFile(Path file, int line) {
-                MainPresenter.this.openFile(file, true);
-                if (line > 0 && file.equals(editorPresenter.currentFile().orElse(null))) {
-                    editorPresenter.goToLine(line);
-                }
-            }
-
-            @Override
-            public void showStatus(String message) {
-                view.setBackgroundStatus(message, false);
+                openFileAt(file, line);
             }
         });
-        soundsPresenter.attach(view.sounds(), new SoundsPresenter.Documents() {
-            @Override
-            public Optional<String> text(Path file) {
-                return editorPresenter.text(file);
-            }
-
-            @Override
-            public boolean replaceText(Path file, String text) {
-                return editorPresenter.replaceText(file, text);
-            }
-        }, new SoundsPresenter.Host() {
+        soundsPresenter.attach(view.sounds(), editorPresenter, new SoundsPresenter.Host() {
             @Override
             public List<Path> resourcePacks() {
                 return dataPackIndexer.resourcePacks();
@@ -311,20 +232,13 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                 editorPresenter.goToLine(line);
                 view.focusEditor();
             }
-
-            @Override
-            public void showStatus(String message) {
-                view.setBackgroundStatus(message, false);
-            }
         });
-        editorPresenter.setDocumentObserver(new EditorPresenter.DocumentObserver() {
+        // The presenters that show the active document another way, told in this order.
+        List.of(misodePresenter, blockbenchPresenter, translationPresenter, soundsPresenter, outlinePresenter)
+                .forEach(editorPresenter::addDocumentObserver);
+        editorPresenter.addDocumentObserver(new DocumentObserver() {
             @Override
             public void documentOpened(Path file, String text) {
-                misodePresenter.documentOpened(file, text);
-                blockbenchPresenter.documentOpened(file, text);
-                translationPresenter.documentOpened(file, text);
-                soundsPresenter.documentOpened(file, text);
-                outlinePresenter.documentOpened(file, text);
                 view.setDocumentName(editorPresenter.activeTitle().orElse(null));
                 if (file != null && !restoring) {
                     projectTreePresenter.reveal(file);
@@ -333,11 +247,6 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
             @Override
             public void textChanged(String text) {
-                misodePresenter.textChanged(text);
-                blockbenchPresenter.textChanged(text);
-                translationPresenter.textChanged(text);
-                soundsPresenter.textChanged(text);
-                outlinePresenter.textChanged(text);
             }
         });
         editorPresenter.setTextObserver(symbolIndexer::documentChanged);
@@ -370,15 +279,10 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
         });
         editorPresenter.attach(view.editors());
-        vanillaPresenter.attach(view.vanilla(), new VanillaPresenter.Host() {
+        vanillaPresenter.attach(view.vanilla(), editorPresenter, new VanillaPresenter.Host() {
             @Override
             public void openFile(Path file) {
                 MainPresenter.this.openFile(file, true);
-            }
-
-            @Override
-            public void showStatus(String message, boolean busy) {
-                view.setBackgroundStatus(message, busy);
             }
 
             @Override
@@ -390,16 +294,6 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                 List<Path> packs = dataPackIndexer.resourcePacks();
                 return packs.stream().filter(pack -> near != null && near.startsWith(pack)).findFirst()
                         .or(() -> packs.stream().findFirst());
-            }
-
-            @Override
-            public Optional<String> openText(Path file) {
-                return editorPresenter.text(file);
-            }
-
-            @Override
-            public boolean replaceText(Path file, String text) {
-                return editorPresenter.replaceText(file, text);
             }
         });
         dataPackIndexer.setListener(files -> {
@@ -431,11 +325,6 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
 
             @Override
-            public void showStatus(String message, boolean busy) {
-                view.setBackgroundStatus(message, busy);
-            }
-
-            @Override
             public void statusChanged(GitStatus status) {
                 projectTreePresenter.setGitStatus(status);
             }
@@ -463,6 +352,14 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             onExitRequested();
         });
         updatePresenter.startupCheck();
+    }
+
+    /** Opens {@code file} and, when it is the active tab then, moves to its 1-based {@code line} (0: wherever it was). */
+    private void openFileAt(Path file, int line) {
+        openFile(file, true);
+        if (line > 0 && file.equals(editorPresenter.currentFile().orElse(null))) {
+            editorPresenter.goToLine(line);
+        }
     }
 
     /** Remembers the editor's tabs as the open folder's, so the next startup or opening of the folder reopens them. */
@@ -530,7 +427,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             view.setBackgroundStatus("Open a project first: a new item goes into its packs", false);
             return;
         }
-        newItemPresenter.attach(view.createNewItemView(), new NewItemPresenter.Host() {
+        newItemPresenter.attach(view.createNewItemView(), editorPresenter, new NewItemPresenter.Host() {
             @Override
             public Optional<Path> projectRoot() {
                 return projectTreePresenter.root();
@@ -549,16 +446,6 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             @Override
             public LanguageSupport language() {
                 return editorPresenter.projectLanguage();
-            }
-
-            @Override
-            public Optional<String> text(Path file) {
-                return editorPresenter.text(file);
-            }
-
-            @Override
-            public boolean replaceText(Path file, String text) {
-                return editorPresenter.replaceText(file, text);
             }
 
             @Override

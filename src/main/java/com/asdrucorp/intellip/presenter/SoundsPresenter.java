@@ -49,7 +49,7 @@ import java.util.stream.Stream;
  * the project's and the game's translation keys, and open or add their translation through the translation table.
  */
 @Component
-public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.DocumentObserver {
+public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
 
     private static final Logger log = LoggerFactory.getLogger(SoundsPresenter.class);
 
@@ -59,14 +59,6 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
     private static final int MAX_EVENT_DEPTH = 8;
 
     /** The editor's open documents: the structured view edits what the tab shows. */
-    public interface Documents {
-        /** The text of {@code file}'s editor tab, or empty if no tab has it open. */
-        Optional<String> text(Path file);
-
-        /** Replaces the text of {@code file}'s tab as the smallest edit; false if no tab has it open. */
-        boolean replaceText(Path file, String text);
-    }
-
     /** The rest of the IDE. */
     public interface Host {
         /** The open project's resource pack folders (each holding {@code assets/}). */
@@ -83,18 +75,17 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
 
         /** Shows the raw text of the open file at a 1-based {@code line}. */
         void showLine(int line);
-
-        /** A short message for the status bar. */
-        void showStatus(String message);
     }
 
     private final SoundOutput output;
     private final UiExecutor ui;
+    /** Short messages for the status bar. */
+    private final StatusSink status;
     private final Executor background;
 
     // Touched on the UI thread only.
     private SoundsView view;
-    private Documents documents;
+    private OpenDocuments documents;
     private Host host;
     private SoundsView.Mode mode = SoundsView.Mode.RAW;
     /** The open sound definitions, or null when the active document is not one. */
@@ -115,18 +106,19 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
     private int previewGeneration;
 
     @Autowired
-    public SoundsPresenter(SoundOutput output, UiExecutor ui) {
-        this(output, ui, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("sounds-json").daemon(true).factory()));
+    public SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status) {
+        this(output, ui, status, Executors.newSingleThreadExecutor(Thread.ofPlatform().name("sounds-json").daemon(true).factory()));
     }
 
-    SoundsPresenter(SoundOutput output, UiExecutor ui, Executor background) {
+    SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status, Executor background) {
         this.output = output;
         this.ui = ui;
+        this.status = status;
         this.background = background;
     }
 
     /** Binds the view, the documents it edits, and the host. Must be called on the UI thread. */
-    public void attach(SoundsView view, Documents documents, Host host) {
+    public void attach(SoundsView view, OpenDocuments documents, Host host) {
         this.view = view;
         this.documents = documents;
         this.host = host;
@@ -222,7 +214,7 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
         }
         if (write(document.with(null, event))) {
             view.select(event.name());
-            host.showStatus("Added the sound event " + file.id(event.name()));
+            status.show("Added the sound event " + file.id(event.name()));
         }
     }
 
@@ -440,7 +432,7 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
         int generation = ++previewGeneration;
         Optional<Path> found = resolve(sound, 0);
         if (found.isEmpty()) {
-            host.showStatus("Cannot play " + sound.name() + ": " + (sound.event() ? "no file found for this event"
+            status.show("Cannot play " + sound.name() + ": " + (sound.event() ? "no file found for this event"
                     : "no such file in the project's resource packs" + (launcher == null || launcher.files().isEmpty()
                     ? "" : " or the game's sounds")));
             return;
@@ -457,7 +449,7 @@ public class SoundsPresenter implements SoundsView.Listener, EditorPresenter.Doc
                 ui.execute(() -> {
                     if (generation == previewGeneration) {
                         previewEnded();
-                        host.showStatus("Cannot play " + sound.name() + ": " + message);
+                        status.show("Cannot play " + sound.name() + ": " + message);
                     }
                 });
                 return;

@@ -93,28 +93,9 @@ class TranslationPresenterTest {
             this.line = line;
         }
 
-        @Override
-        public void showStatus(String message) {
+        /** The status bar sink. */
+        void showStatus(String message) {
             status = message;
-        }
-    }
-
-    /** Open editor tabs by file. */
-    static final class FakeDocuments implements TranslationPresenter.Documents {
-        final Map<Path, String> open = new HashMap<>();
-
-        @Override
-        public Optional<String> text(Path file) {
-            return Optional.ofNullable(open.get(file));
-        }
-
-        @Override
-        public boolean replaceText(Path file, String text) {
-            if (!open.containsKey(file)) {
-                return false;
-            }
-            open.put(file, text);
-            return true;
         }
     }
 
@@ -126,7 +107,7 @@ class TranslationPresenterTest {
     private final FakeView view = new FakeView();
     private final FakeDocuments documents = new FakeDocuments();
     private final FakeHost host = new FakeHost();
-    private final TranslationPresenter presenter = new TranslationPresenter();
+    private final TranslationPresenter presenter = new TranslationPresenter((message, busy) -> host.showStatus(message));
 
     @BeforeEach
     void setUp() throws IOException {

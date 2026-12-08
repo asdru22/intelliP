@@ -124,7 +124,21 @@ class NewItemPresenterTest {
         data = data.getParent();
         assets = Files.createDirectories(root.resolve("resourcepack/assets/brt")).getParent();
         presenter = new NewItemPresenter(PNG);
-        presenter.attach(view, new NewItemPresenter.Host() {
+        presenter.attach(view, new OpenDocuments() {
+            @Override
+            public Optional<String> text(Path file) {
+                return Optional.ofNullable(openTabs.get(file));
+            }
+
+            @Override
+            public boolean replaceText(Path file, String text) {
+                if (!openTabs.containsKey(file)) {
+                    return false;
+                }
+                openTabs.put(file, text);
+                return true;
+            }
+        }, new NewItemPresenter.Host() {
             @Override
             public Optional<Path> projectRoot() {
                 return Optional.of(root);
@@ -172,20 +186,6 @@ class NewItemPresenterTest {
                                 ? List.of("minecraft:stick", "minecraft:poisonous_potato") : List.of();
                     }
                 };
-            }
-
-            @Override
-            public Optional<String> text(Path file) {
-                return Optional.ofNullable(openTabs.get(file));
-            }
-
-            @Override
-            public boolean replaceText(Path file, String text) {
-                if (!openTabs.containsKey(file)) {
-                    return false;
-                }
-                openTabs.put(file, text);
-                return true;
             }
 
             @Override

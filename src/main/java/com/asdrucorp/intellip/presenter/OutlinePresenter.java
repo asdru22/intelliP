@@ -17,7 +17,7 @@ import java.util.Optional;
  * is marked. Choosing a row moves the editor's caret to it.
  */
 @Component
-public class OutlinePresenter implements OutlineView.Listener {
+public class OutlinePresenter implements OutlineView.Listener, DocumentObserver {
 
     /** What the structure belongs to: the editor. Called on the UI thread. */
     public interface Host {
@@ -60,6 +60,7 @@ public class OutlinePresenter implements OutlineView.Listener {
     }
 
     /** Another document became active ({@code file} null for none or the sample). UI thread. */
+    @Override
     public void documentOpened(Path file, String text) {
         this.file = file;
         this.text = text == null ? "" : text;
@@ -67,6 +68,7 @@ public class OutlinePresenter implements OutlineView.Listener {
     }
 
     /** The active document's text changed. UI thread. */
+    @Override
     public void textChanged(String text) {
         this.text = text;
         update();

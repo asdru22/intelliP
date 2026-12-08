@@ -27,8 +27,9 @@ class SearchPresenterTest {
 
     @BeforeEach
     void setUp() {
-        presenter = new SearchPresenter(new ProjectSearch(List.of(".git")), Runnable::run, Runnable::run, Runnable::run);
-        presenter.attach(view, host);
+        presenter = new SearchPresenter(new ProjectSearch(List.of(".git")), Runnable::run,
+                (message, busy) -> host.showStatus(message), Runnable::run, Runnable::run);
+        presenter.attach(view, host, host);
         host.root = root;
     }
 
@@ -160,7 +161,7 @@ class SearchPresenterTest {
         }
     }
 
-    private static final class FakeHost implements SearchPresenter.Host {
+    private static final class FakeHost implements SearchPresenter.Host, OpenDocuments {
         Path root;
         final Map<Path, String> open = new HashMap<>();
         final Map<Path, String> replaced = new HashMap<>();
@@ -178,12 +179,12 @@ class SearchPresenterTest {
         }
 
         @Override
-        public Optional<String> openText(Path file) {
+        public Optional<String> text(Path file) {
             return Optional.ofNullable(open.get(file));
         }
 
         @Override
-        public boolean replaceOpen(Path file, String text) {
+        public boolean replaceText(Path file, String text) {
             replaced.put(file, text);
             return true;
         }
@@ -193,8 +194,8 @@ class SearchPresenterTest {
             opened.add(file + ":" + line);
         }
 
-        @Override
-        public void showStatus(String message) {
+        /** The status bar sink. */
+        void showStatus(String message) {
             status = message;
         }
     }

@@ -39,7 +39,7 @@ public class NewItemPresenter implements NewItemView.Listener {
     private static final Logger log = LoggerFactory.getLogger(NewItemPresenter.class);
     static final String DEFAULT_BASE_ITEM = "minecraft:poisonous_potato";
 
-    /** The rest of the IDE: the open project, its packs and the editor's open documents. */
+    /** The rest of the IDE: the open project and its packs. */
     public interface Host {
         /** The open project's folder, for showing paths; empty when none is open. */
         Optional<Path> projectRoot();
@@ -52,12 +52,6 @@ public class NewItemPresenter implements NewItemView.Listener {
 
         /** The active version's language: its items and data pack layout. */
         LanguageSupport language();
-
-        /** The text of {@code file}'s editor tab, or empty if no tab has it open. */
-        Optional<String> text(Path file);
-
-        /** Replaces the text of {@code file}'s tab as the smallest edit and saves it; false if no tab has it open. */
-        boolean replaceText(Path file, String text);
 
         /** The loot functions the project applies to new items by default (saved in its settings). */
         List<JsonElement> defaultModifiers();
@@ -72,6 +66,8 @@ public class NewItemPresenter implements NewItemView.Listener {
     private final PngCodec png;
 
     private NewItemView view;
+    /** An open lang file is changed through its tab. */
+    private OpenDocuments documents;
     private Host host;
     private NewItemView.Form form;
     /** The name last filled in from the id: the name follows the id until the user types one of their own. */
@@ -88,8 +84,9 @@ public class NewItemPresenter implements NewItemView.Listener {
     }
 
     /** Binds a fresh dialog and opens it. Must be called on the UI thread. */
-    public void attach(NewItemView view, Host host) {
+    public void attach(NewItemView view, OpenDocuments documents, Host host) {
         this.view = view;
+        this.documents = documents;
         this.host = host;
         view.setListener(this);
         List<String> registry = host.language().registryEntries("minecraft:item");
@@ -252,7 +249,7 @@ public class NewItemPresenter implements NewItemView.Listener {
                         png.encode(new Pixels(ItemBoilerplate.TEXTURE_SIZE, ItemBoilerplate.TEXTURE_SIZE)));
                 current = files.lang();
                 String changed = LangDocument.parse(read(files.lang())).with(item.translationKey(), item.name());
-                if (!host.replaceText(files.lang(), changed)) {
+                if (!documents.replaceText(files.lang(), changed)) {
                     writeText(files.lang(), changed);
                 }
             }
@@ -269,7 +266,7 @@ public class NewItemPresenter implements NewItemView.Listener {
     }
 
     private String read(Path file) throws IOException {
-        Optional<String> open = host.text(file);
+        Optional<String> open = documents.text(file);
         if (open.isPresent()) {
             return open.get();
         }

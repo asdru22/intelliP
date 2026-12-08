@@ -42,14 +42,6 @@ import java.util.concurrent.Executors;
 @Component
 public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
 
-    /** The editor's open documents, so pack.mcmeta files open in a tab are changed through it. */
-    public interface Documents {
-        Optional<String> text(Path file);
-
-        /** Replaces the open file's text and saves it; false when the file is not open. */
-        boolean replaceText(Path file, String text);
-    }
-
     private final VersionCatalog catalog;
     private final MinecraftWorlds worlds;
     private final WorldLinker linker;
@@ -60,7 +52,8 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
 
     private final Map<String, PackFormats> formats = new HashMap<>();
     private ProjectSettingsView view;
-    private Documents documents = new Documents() {
+    /** The editor's open documents, so pack.mcmeta files open in a tab are changed through it. */
+    private OpenDocuments documents = new OpenDocuments() {
         @Override
         public Optional<String> text(Path file) {
             return Optional.empty();
@@ -103,7 +96,7 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
     }
 
     /** Binds the page. Must be called on the UI thread. */
-    public void attach(ProjectSettingsView view, Documents documents) {
+    public void attach(ProjectSettingsView view, OpenDocuments documents) {
         this.view = view;
         this.documents = documents;
         view.setListener(this);
