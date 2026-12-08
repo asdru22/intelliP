@@ -25,7 +25,7 @@ public final class AssetNames {
         if (key == null || assets.isEmpty()) {
             return Optional.empty();
         }
-        String id = JsonLanguageSupport.componentKey(key);
+        String id = JsonShapeResolver.componentKey(key);
         String name = id.substring(id.indexOf(':') + 1);
         int underscore = name.indexOf('_');
         List<String> words = underscore > 0 ? List.of(name, name.substring(0, underscore)) : List.of(name);

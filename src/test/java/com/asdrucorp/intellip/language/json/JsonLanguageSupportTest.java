@@ -6,6 +6,7 @@ import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.language.TokenKind;
+import com.asdrucorp.intellip.language.Typos;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
 
@@ -301,9 +302,9 @@ class JsonLanguageSupportTest {
     @Test
     void closestFindsTyposOnly() {
         List<String> items = VanillaSample.REGISTRIES.entries("minecraft:item");
-        assertThat(JsonLanguageSupport.closest("minecraft:ston", items)).contains("minecraft:stone");
-        assertThat(JsonLanguageSupport.closest("minecraft:dia", items)).isEmpty();
-        assertThat(JsonLanguageSupport.closest("minecraft:banana", items)).isEmpty();
+        assertThat(Typos.closest("minecraft:ston", items)).contains("minecraft:stone");
+        assertThat(Typos.closest("minecraft:dia", items)).isEmpty();
+        assertThat(Typos.closest("minecraft:banana", items)).isEmpty();
     }
 
     // ---- data components ----

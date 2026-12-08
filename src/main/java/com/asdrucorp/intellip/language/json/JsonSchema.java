@@ -16,7 +16,7 @@ import java.util.Set;
  * (advancements, recipes, loot tables, worldgen …); what they contain is what the game accepts. Immutable once built.
  *
  * <p>Keyed by data pack kind id ({@code minecraft:advancement}, {@code minecraft:worldgen/biome}). Tags are not
- * learned: every tag file has the same, documented format (see {@code JsonLanguageSupport}).
+ * learned: every tag file has the same, documented format (see {@code JsonShapeResolver}).
  */
 public final class JsonSchema {
 
