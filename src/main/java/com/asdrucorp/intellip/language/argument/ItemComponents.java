@@ -52,9 +52,8 @@ record ItemComponents(List<String> names, Map<String, CodecType> types, Componen
             String name = key.startsWith(NAMESPACE) ? key.substring(NAMESPACE.length()) : key;
             boolean vanillaName = name.indexOf(':') < 0;
             if (!known.isEmpty() && vanillaName && !known.contains(name) && !(predicate && name.equals("count"))) {
-                String hint = Typos.closest(name, names).map(near -> ", did you mean '" + near + "'?").orElse("");
                 problems.add(new ComponentChecker.Problem(entry.keyStart, entry.keyEnd,
-                        "Unknown item component '" + key + "'" + hint, false));
+                        "Unknown item component '" + key + "'" + Typos.hint(name, names), false));
                 continue;
             }
             CodecType type = types.get(name);

@@ -1,6 +1,6 @@
 package com.asdrucorp.intellip.language;
 
-import java.util.List;
+import java.util.Collection;
 import java.util.Optional;
 
 /** "Did you mean" suggestions by edit distance. */
@@ -13,7 +13,7 @@ public final class Typos {
      * The entry closest to {@code id} by edit distance, if it is close enough to be a typo. A namespace
      * ({@code minecraft:}) is ignored on both sides.
      */
-    public static Optional<String> closest(String id, List<String> entries) {
+    public static Optional<String> closest(String id, Collection<String> entries) {
         String target = id.substring(id.indexOf(':') + 1);
         int limit = Math.max(1, (target.length() + 2) / 4);
         String best = null;
@@ -30,6 +30,16 @@ public final class Typos {
             }
         }
         return Optional.ofNullable(best);
+    }
+
+    /** {@code ", did you mean 'x'?"} for the candidate closest to {@code word}, or {@code ""} when none is close. */
+    public static String hint(String word, Collection<String> candidates) {
+        return hint(word, candidates, ", ");
+    }
+
+    /** {@link #hint(String, Collection)} with another separator in front ({@code "; "}). */
+    public static String hint(String word, Collection<String> candidates, String separator) {
+        return closest(word, candidates).map(best -> separator + "did you mean '" + best + "'?").orElse("");
     }
 
     /**

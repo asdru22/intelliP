@@ -38,7 +38,7 @@ public class OutlinePresenter implements OutlineView.Listener, DocumentObserver 
     private int line = 1;
     private int column = 1;
     /** Counts requests, so a result overtaken by a newer one is dropped. */
-    private int generation;
+    private final Latest requests = new Latest();
     private List<OutlineNode> rows = List.of();
 
     @Autowired
@@ -99,7 +99,7 @@ public class OutlinePresenter implements OutlineView.Listener, DocumentObserver 
     }
 
     private void update() {
-        int request = ++generation;
+        int request = requests.next();
         if (view == null || !shown) {
             return;
         }
@@ -115,7 +115,7 @@ public class OutlinePresenter implements OutlineView.Listener, DocumentObserver 
         worker.submit(() -> {
             List<OutlineNode> outline = support.outline(snapshot);
             ui.execute(() -> {
-                if (request != generation) {
+                if (!requests.isCurrent(request)) {
                     return;
                 }
                 rows = outline;

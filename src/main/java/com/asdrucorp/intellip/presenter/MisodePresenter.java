@@ -66,7 +66,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     /** The project folder mirrored into misode, or null. */
     private Path projectFolder;
     /** Counts page loads, so a mirror planned for an earlier page is dropped. */
-    private int pageGeneration;
+    private final Latest pages = new Latest();
     /** The stamps misode holds for the current page's mirror root; null before the page reported them. */
     private Map<String, String> mirrored;
     /** Files another editor (Blockbench) owns: misode offers no generator for them. */
@@ -185,13 +185,13 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         pageReady = false;
         loadedUrl = null;
         synced = null;
-        pageGeneration++;
+        pages.invalidate();
         view.setNotice("Not synced: misode shows another page. Switch to Text and back to return.");
     }
 
     @Override
     public void onMirrorState(Map<String, String> stamps) {
-        int generation = pageGeneration;
+        int generation = pages.current();
         Path folder = projectFolder;
         if (folder == null) {
             mirrored = null;
@@ -200,7 +200,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         }
         mirror.plan(folder, stamps, generators.knownVersion(version).orElse(null))
                 .whenComplete((plan, error) -> ui.execute(() -> {
-                    if (generation != pageGeneration) {
+                    if (!pages.isCurrent(generation)) {
                         return;
                     }
                     if (error != null) {
@@ -215,7 +215,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
 
     /** Mirrors what changed since the page was loaded, reloading it only for added or removed files. */
     private void resync() {
-        int generation = pageGeneration;
+        int generation = pages.current();
         Path folder = projectFolder;
         Map<String, String> current = mirrored;
         if (folder == null || current == null) {
@@ -225,7 +225,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
                 .whenComplete((plan, error) -> ui.execute(() -> {
                     if (error != null) {
                         log.warn("Cannot mirror {} into misode", folder, error);
-                    } else if (generation == pageGeneration && pageReady && !plan.isEmpty()) {
+                    } else if (pages.isCurrent(generation) && pageReady && !plan.isEmpty()) {
                         apply(plan, false);
                     }
                 }));
@@ -241,7 +241,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         if (reload && !starting) {
             pageReady = false;
             synced = null;
-            pageGeneration++;
+            pages.invalidate();
             view.showProgress("Updating misode's copy of the project…", -1);
         }
         List<PackMirror.Batch> batches = plan.batches().isEmpty()
@@ -256,7 +256,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     public void onPageFailed(String message) {
         pageReady = false;
         loadedUrl = null;
-        pageGeneration++;
+        pages.invalidate();
         view.showMessage("Could not load misode: " + message + ". misode needs an internet connection.");
     }
 
@@ -298,7 +298,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         pageReady = false;
         synced = null;
         mirrored = null;
-        pageGeneration++;
+        pages.invalidate();
         view.showProgress("Loading misode…", -1);
         view.setMirrorRoot(projectFolder == null ? null : PackMirror.rootUri(projectFolder));
         view.loadPage(url);

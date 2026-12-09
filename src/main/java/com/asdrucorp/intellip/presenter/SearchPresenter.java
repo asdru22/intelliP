@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.PatternSyntaxException;
 
 /**
@@ -54,7 +53,7 @@ public class SearchPresenter implements SearchView.Listener {
     /** Open files are searched and replaced through their tabs. */
     private OpenDocuments documents;
     private Host host;
-    private final AtomicInteger generation = new AtomicInteger();
+    private final Latest generation = new Latest();
 
     @Autowired
     public SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status,
@@ -90,7 +89,7 @@ public class SearchPresenter implements SearchView.Listener {
 
     /** Shows the mentions of a symbol: {@code results} as they are, titled {@code title}. Must be called on the UI thread. */
     public void showUsages(String title, List<SearchView.Result> results) {
-        generation.incrementAndGet();
+        generation.invalidate();
         String summary = results.isEmpty() ? "No usages" : results.size() + (results.size() == 1 ? " usage" : " usages");
         view.showUsages(title, results, summary);
     }
@@ -100,7 +99,7 @@ public class SearchPresenter implements SearchView.Listener {
         if (mode == SearchView.Mode.USAGES) {
             return;
         }
-        int mine = generation.incrementAndGet();
+        int mine = generation.next();
         Optional<Path> root = host.root();
         if (root.isEmpty() || query.isEmpty()) {
             view.showResults(List.of(), root.isEmpty() ? "Open a folder to search it" : "");
@@ -120,7 +119,7 @@ public class SearchPresenter implements SearchView.Listener {
                 summary = results.isEmpty() ? "No files found" : results.size() + (results.size() == 1 ? " file" : " files");
             } else {
                 List<ProjectSearch.Match> matches = search.find(root, query, file -> Optional.ofNullable(open.get(file)), MAX_MATCHES,
-                        () -> mine != generation.get());
+                        () -> !generation.isCurrent(mine));
                 results = matches.stream().map(match -> textResult(root, match)).toList();
                 long files = matches.stream().map(ProjectSearch.Match::file).distinct().count();
                 summary = matches.isEmpty() ? "No matches"
@@ -134,13 +133,13 @@ public class SearchPresenter implements SearchView.Listener {
             results = List.of();
             summary = "Search failed: " + e.getMessage();
         }
-        if (mine != generation.get()) {
+        if (!generation.isCurrent(mine)) {
             return;
         }
         List<SearchView.Result> shown = results;
         String message = summary;
         ui.execute(() -> {
-            if (mine == generation.get()) {
+            if (generation.isCurrent(mine)) {
                 view.showResults(shown, message);
             }
         });

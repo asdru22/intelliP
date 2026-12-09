@@ -252,12 +252,12 @@ public final class ComponentChecker {
             return;
         }
         if (!tagged.types().contains(name.value())) {
-            StringBuilder message = new StringBuilder("Unknown ").append(tagged.key()).append(" '").append(name.value())
-                    .append("'");
-            Typos.closest(name.value(), tagged.types()).ifPresentOrElse(
-                    best -> message.append(", did you mean '").append(best).append("'?"),
-                    () -> message.append(", expected one of: ").append(String.join(", ", tagged.types())));
-            problems.add(new Problem(name.start(), name.end(), message.toString(), true));
+            String hint = Typos.hint(name.value(), tagged.types());
+            if (hint.isEmpty()) {
+                hint = ", expected one of: " + String.join(", ", tagged.types());
+            }
+            problems.add(new Problem(name.start(), name.end(),
+                    "Unknown " + tagged.key() + " '" + name.value() + "'" + hint, true));
             return;
         }
         CodecType.Record variant = tagged.variants().get(name.value());
@@ -284,17 +284,15 @@ public final class ComponentChecker {
 
     /** @param rejected why the game rejects the object, when it does; null when it just ignores the key */
     private static String unknown(String key, Set<String> known, String rejected) {
-        StringBuilder message = new StringBuilder("Unknown key '").append(key).append("': ")
-                .append(rejected == null ? "the game ignores it" : rejected);
-        Typos.closest(key, List.copyOf(known)).ifPresent(best -> message.append(", did you mean '").append(best).append("'?"));
-        return message.toString();
+        return "Unknown key '" + key + "': " + (rejected == null ? "the game ignores it" : rejected)
+                + Typos.hint(key, known);
     }
 
     private String unknownType(String type) {
-        StringBuilder message = new StringBuilder("Unknown text component type '").append(type).append("'");
-        Typos.closest(type, List.copyOf(info.contents().keySet())).ifPresentOrElse(
-                best -> message.append(", did you mean '").append(best).append("'?"),
-                () -> message.append(", expected one of: ").append(String.join(", ", info.contents().keySet())));
-        return message.toString();
+        String hint = Typos.hint(type, info.contents().keySet());
+        if (hint.isEmpty()) {
+            hint = ", expected one of: " + String.join(", ", info.contents().keySet());
+        }
+        return "Unknown text component type '" + type + "'" + hint;
     }
 }

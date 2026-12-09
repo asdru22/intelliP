@@ -102,11 +102,11 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     private boolean launcherLoading;
     private List<SoundChoice> projectChoices = List.of();
     /** Counts choice loads, so an older one finishing late is dropped. */
-    private int choicesGeneration;
+    private final Latest choiceLoads = new Latest();
     private Playback playback;
     private SoundEntry previewing;
     /** Counts previews, so a slow decode of an older one does not play. */
-    private int previewGeneration;
+    private final Latest previews = new Latest();
 
     public SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status,
                            @Qualifier(Workers.SOUNDS) Executor background) {
@@ -317,7 +317,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
 
     /** Lists the project's sounds and, once per version, reads the game's, off the UI thread; shows what is known. */
     private void loadChoices() {
-        int generation = ++choicesGeneration;
+        int generation = choiceLoads.next();
         List<Path> packs = host.resourcePacks();
         boolean needLauncher = launcher == null && !launcherLoading;
         if (needLauncher) {
@@ -329,7 +329,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         background.execute(() -> {
             List<SoundChoice> files = projectFiles(packs);
             ui.execute(() -> {
-                if (generation == choicesGeneration) {
+                if (choiceLoads.isCurrent(generation)) {
                     projectChoices = files;
                     showChoices(launcher == null ? "Reading the game's sounds…" : null);
                 }
@@ -421,7 +421,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     @Override
     public void onPreview(SoundEntry sound) {
         stopPreview();
-        int generation = ++previewGeneration;
+        int generation = previews.next();
         Optional<Path> found = resolve(sound, 0);
         if (found.isEmpty()) {
             status.show("Cannot play " + sound.name() + ": " + (sound.event() ? "no file found for this event"
@@ -439,7 +439,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
             } catch (IOException | RuntimeException e) {
                 String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 ui.execute(() -> {
-                    if (generation == previewGeneration) {
+                    if (previews.isCurrent(generation)) {
                         previewEnded();
                         status.show("Cannot play " + sound.name() + ": " + message);
                     }
@@ -451,7 +451,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     }
 
     private void started(int generation, Playback opened, SoundEntry sound) {
-        if (generation != previewGeneration) {
+        if (!previews.isCurrent(generation)) {
             opened.close();
             return;
         }
@@ -480,7 +480,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     }
 
     private void stopPreview() {
-        previewGeneration++;
+        previews.invalidate();
         if (playback != null) {
             Playback old = playback;
             playback = null;

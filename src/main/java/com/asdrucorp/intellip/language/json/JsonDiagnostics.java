@@ -187,12 +187,9 @@ final class JsonDiagnostics {
         if (json.isEntry(reference.id(), id)) {
             return;
         }
-        StringBuilder message = new StringBuilder("Unknown ").append(reference.shortName()).append(" '")
-                .append(string.value()).append("'");
-        Typos.closest(id, json.entries(reference.id()))
-                .ifPresent(best -> message.append(", did you mean '").append(best).append("'?"));
-        diagnostics.add(diagnostic(lineStarts, string.start(), string.end(), message.toString(),
-                Diagnostic.Severity.WARNING));
+        String message = "Unknown " + reference.shortName() + " '" + string.value() + "'"
+                + Typos.hint(id, json.entries(reference.id()));
+        diagnostics.add(diagnostic(lineStarts, string.start(), string.end(), message, Diagnostic.Severity.WARNING));
     }
 
     /** Warns about a number outside the range every shape at its position gives. */

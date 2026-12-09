@@ -80,21 +80,17 @@ public final class BlockStates {
 
     /** Message for a property {@code block} does not have; {@code allowed} are the names it does have. */
     public static String unknownProperty(String block, Map<String, List<String>> allowed, String name) {
-        StringBuilder message = new StringBuilder(block == null ? "No block" : "Block " + block).append(" has no property '")
-                .append(name).append("'");
-        Typos.closest(name, List.copyOf(allowed.keySet()))
-                .ifPresent(best -> message.append(", did you mean '").append(best).append("'?"));
-        return message.toString();
+        return (block == null ? "No block" : "Block " + block) + " has no property '" + name + "'"
+                + Typos.hint(name, allowed.keySet());
     }
 
     /** Message for a value {@code property} does not take; {@code values} are the ones it does. */
     public static String unknownValue(String property, List<String> values, String value) {
-        StringBuilder message = new StringBuilder("Property '").append(property).append("' does not take '")
-                .append(value).append("'");
-        Typos.closest(value, values).ifPresentOrElse(
-                best -> message.append(", did you mean '").append(best).append("'?"),
-                () -> message.append(", expected one of: ").append(String.join(", ", values.stream().limit(8).toList()))
-                        .append(values.size() > 8 ? ", …" : ""));
-        return message.toString();
+        String hint = Typos.hint(value, values);
+        if (hint.isEmpty()) {
+            hint = ", expected one of: " + String.join(", ", values.stream().limit(8).toList())
+                    + (values.size() > 8 ? ", …" : "");
+        }
+        return "Property '" + property + "' does not take '" + value + "'" + hint;
     }
 }

@@ -67,7 +67,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
     /** The model as Blockbench last wrote it; null while a load is on its way. */
     private JsonElement page;
     /** Counts loads, so textures read for an earlier one are dropped. */
-    private int loadGeneration;
+    private final Latest loads = new Latest();
 
     @Autowired
     public BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
@@ -252,9 +252,9 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         shown = model;
         sent = value;
         page = null;
-        int generation = ++loadGeneration;
+        int generation = loads.next();
         textures.load(model, modelText, host.resourcePacks()).whenComplete((found, error) -> ui.execute(() -> {
-            if (generation != loadGeneration) {
+            if (!loads.isCurrent(generation)) {
                 return;
             }
             if (error != null) {

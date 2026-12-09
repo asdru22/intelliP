@@ -71,7 +71,7 @@ public final class StructurePresenter implements StructureView.Listener {
     /** Size and modification time of the file as read, to notice when it changes on disk. */
     private Stamp stamp;
     /** Counts loads and re-meshes, so a slow result of an older one is dropped. */
-    private int generation;
+    private final Latest loads = new Latest();
     private boolean disposed;
     /** Where structures saved in the test world go, asked on the UI thread; empty without project or world. */
     private Supplier<Optional<WorldStructures.Setup>> world = Optional::empty;
@@ -79,7 +79,7 @@ public final class StructurePresenter implements StructureView.Listener {
     private WorldStructures.Copy worldCopy;
     private Path file;
     /** Counts world lookups, so a slow one of an older file is dropped. */
-    private int worldGeneration;
+    private final Latest worldLookups = new Latest();
 
     public StructurePresenter(StructureView view, Assets assets, PngCodec codec, Executor background, UiExecutor ui,
                               Host host) {
@@ -117,7 +117,7 @@ public final class StructurePresenter implements StructureView.Listener {
     public void open(Path file) {
         this.file = file;
         checkWorld(file);
-        int current = ++generation;
+        int current = loads.next();
         stamp = Stamp.of(file);
         view.showLoading("Reading " + file.getFileName() + "…");
         background.execute(() -> {
@@ -137,7 +137,7 @@ public final class StructurePresenter implements StructureView.Listener {
             } catch (IOException | RuntimeException e) {
                 String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 ui.execute(() -> {
-                    if (current == generation && !disposed) {
+                    if (loads.isCurrent(current) && !disposed) {
                         view.showError("Cannot show " + file.getFileName() + ": " + message);
                     }
                 });
@@ -148,7 +148,7 @@ public final class StructurePresenter implements StructureView.Listener {
     }
 
     private void loaded(int current, Loaded loaded) {
-        if (current != generation || disposed) {
+        if (!loads.isCurrent(current) || disposed) {
             return;
         }
         structure = loaded.structure();
@@ -213,7 +213,7 @@ public final class StructurePresenter implements StructureView.Listener {
 
     /** Finds, off the UI thread, the world structure that copies onto {@code file} and shows the button for it. */
     private void checkWorld(Path file) {
-        int current = ++worldGeneration;
+        int current = worldLookups.next();
         Optional<WorldStructures.Setup> setup = world.get();
         if (setup.isEmpty()) {
             worldCopy = null;
@@ -229,7 +229,7 @@ public final class StructurePresenter implements StructureView.Listener {
             }
             WorldStructures.Copy copy = found.orElse(null);
             ui.execute(() -> {
-                if (current != worldGeneration || disposed) {
+                if (!worldLookups.isCurrent(current) || disposed) {
                     return;
                 }
                 worldCopy = copy;
@@ -302,7 +302,7 @@ public final class StructurePresenter implements StructureView.Listener {
     }
 
     private void remesh() {
-        int current = ++generation;
+        int current = loads.next();
         StructureTemplate shown = structure;
         BlockLibrary blocks = library;
         int cutPalette = palette;
@@ -310,7 +310,7 @@ public final class StructurePresenter implements StructureView.Listener {
         background.execute(() -> {
             StructureScene scene = StructureScene.of(shown, cutPalette, cutY, blocks);
             ui.execute(() -> {
-                if (current == generation && !disposed) {
+                if (loads.isCurrent(current) && !disposed) {
                     view.showStructure(scene, false);
                 }
             });

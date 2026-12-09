@@ -56,7 +56,7 @@ public final class SoundPresenter implements SoundView.Listener {
     /** Size and modification time of the file as read, to notice when it changes on disk. */
     private Stamp stamp;
     /** Counts {@link #open} calls, so a slow decode of an older one is dropped. */
-    private int generation;
+    private final Latest loads = new Latest();
     private boolean disposed;
     private boolean looping;
     private int volume = 100;
@@ -84,7 +84,7 @@ public final class SoundPresenter implements SoundView.Listener {
 
     /** Reads {@code file} (off the UI thread) and shows it; what played before stops. */
     public void open(Path file) {
-        int current = ++generation;
+        int current = loads.next();
         stamp = Stamp.of(file);
         closePlayback();
         pcm = null;
@@ -98,7 +98,7 @@ public final class SoundPresenter implements SoundView.Listener {
             } catch (IOException | RuntimeException e) {
                 String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 ui.execute(() -> {
-                    if (current == generation && !disposed) {
+                    if (loads.isCurrent(current) && !disposed) {
                         view.showError("Cannot play " + file.getFileName() + ": " + message);
                     }
                 });
@@ -119,7 +119,7 @@ public final class SoundPresenter implements SoundView.Listener {
     }
 
     private void loaded(int current, SoundFile sound, Waveform waveform, Playback opened, String problem) {
-        if (current != generation || disposed) {
+        if (!loads.isCurrent(current) || disposed) {
             if (opened != null) {
                 opened.close();
             }

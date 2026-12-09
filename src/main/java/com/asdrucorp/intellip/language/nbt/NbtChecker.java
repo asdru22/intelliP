@@ -165,9 +165,7 @@ public final class NbtChecker {
         if (owner != null) {
             message.append(" of ").append(owner);
         }
-        Typos.closest(key, List.copyOf(compound.fields().keySet()))
-                .ifPresent(best -> message.append(", did you mean '").append(best).append("'?"));
-        return message.toString();
+        return message.append(Typos.hint(key, compound.fields().keySet())).toString();
     }
 
     private static String idOf(SnbtNode.Compound compound, String fallback) {

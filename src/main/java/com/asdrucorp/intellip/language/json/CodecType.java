@@ -217,9 +217,7 @@ public sealed interface CodecType {
         StringBuilder message = new StringBuilder("Unknown value '").append(value).append("', expected ");
         message.append(allowed.size() == 1 ? "'" + allowed.getFirst() + "'"
                 : allowed.size() <= 8 ? "one of " + String.join(", ", allowed) : "one of " + allowed.size() + " names");
-        Typos.closest(value, allowed)
-                .ifPresent(best -> message.append("; did you mean '").append(best).append("'?"));
-        return message.toString();
+        return message.append(Typos.hint(value, allowed, "; ")).toString();
     }
 
     /** {@code a | b}, flattening unions and dropping unknowns; {@link #UNKNOWN} when nothing is left. */

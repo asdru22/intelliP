@@ -30,7 +30,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -70,7 +69,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
     private final Executor background;
 
     private final Set<Path> loaded = ConcurrentHashMap.newKeySet();
-    private final AtomicInteger generation = new AtomicInteger();
+    private final Latest generation = new Latest();
     private volatile ProjectTreeView view;
     private volatile Host host;
     private volatile Path root;
@@ -138,7 +137,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
     /** Shows {@code folder} in the tree and starts watching it. Must be called on the UI thread. */
     public void open(Path folder) {
         Path newRoot = folder.toAbsolutePath().normalize();
-        int gen = generation.incrementAndGet();
+        int gen = generation.next();
         root = newRoot;
         loaded.clear();
         sections = List.of();
@@ -146,7 +145,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         view.setRoot(newRoot, displayName(newRoot));
         background.execute(() -> {
             closeWatcher();
-            if (gen != generation.get()) {
+            if (!generation.isCurrent(gen)) {
                 return;
             }
             try {
@@ -191,13 +190,13 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (current == null || !target.startsWith(current)) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> revealLater(target, gen));
     }
 
     @Override
     public void close() {
-        generation.incrementAndGet();
+        generation.invalidate();
         background.execute(this::closeWatcher);
     }
 
@@ -210,7 +209,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
 
     @Override
     public void onExpanded(Path directory) {
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> load(directory, gen));
     }
 
@@ -247,7 +246,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
             view.showError(problem);
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             Path created;
             try {
@@ -281,7 +280,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (path.equals(root)) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             Path renamed;
             try {
@@ -317,7 +316,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (!view.confirm("Delete", what + "\n\n" + detail, trash ? "Move to " + fileManager.trashName() : "Delete")) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             List<String> problems = new ArrayList<>();
             List<Path> deleted = new ArrayList<>();
@@ -354,7 +353,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (!view.confirm("Move", "Are you sure you want to move " + what + " into " + into + "?", "Move")) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             List<String> problems = new ArrayList<>();
             List<Path[]> moved = new ArrayList<>();
@@ -383,7 +382,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (copying.isEmpty()) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             List<String> problems = new ArrayList<>();
             Path last = null;
@@ -442,7 +441,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (current == null) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> load(current, gen));
     }
 
@@ -452,7 +451,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (current == null) {
             return;
         }
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             Set<Path> all = new LinkedHashSet<>(List.of(current));
             all.addAll(loaded);
@@ -463,7 +462,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
     // --- background work ---
 
     private void onDirectoriesChanged(Set<Path> directories) {
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> reload(directories, gen));
     }
 
@@ -474,7 +473,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         }
         Path section = activeSection;
         Path parent = selected != null ? selected : section != null ? section : current;
-        int gen = generation.get();
+        int gen = generation.current();
         background.execute(() -> {
             Path directory = Files.isDirectory(parent) ? parent : parent.getParent();
             if (directory == null || !directory.startsWith(current)) {
@@ -482,7 +481,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
             }
             ensureLoaded(directory, gen);
             ui.execute(() -> {
-                if (gen == generation.get()) {
+                if (generation.isCurrent(gen)) {
                     view.startCreate(directory, folder);
                 }
             });
@@ -491,7 +490,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
 
     /** Lists {@code directory}, watches it and pushes its children to the view. Background thread only. */
     private void load(Path directory, int gen) {
-        if (gen != generation.get()) {
+        if (!generation.isCurrent(gen)) {
             return;
         }
         if (!Files.isDirectory(directory)) {
@@ -512,7 +511,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         ProjectTreeView target = view;
         List<FileEntry> result = children;
         ui.execute(() -> {
-            if (gen == generation.get()) {
+            if (generation.isCurrent(gen)) {
                 target.setChildren(directory, result);
             }
         });
@@ -534,7 +533,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         ProjectTreeView target = view;
         if (roots.equals(sections)) {
             ui.execute(() -> {
-                if (gen == generation.get()) {
+                if (generation.isCurrent(gen)) {
                     target.setPackTabs(tabs, available);
                 }
             });
@@ -545,7 +544,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         Path active = previous != null && roots.contains(previous) ? previous : roots.getFirst();
         activeSection = active;
         ui.execute(() -> {
-            if (gen == generation.get()) {
+            if (generation.isCurrent(gen)) {
                 target.setSections(wanted);
                 target.showSection(active);
                 target.setPackTabs(tabs, available);
@@ -612,7 +611,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         if (!section.equals(activeSection)) {
             activeSection = section;
             ui.execute(() -> {
-                if (gen == generation.get()) {
+                if (generation.isCurrent(gen)) {
                     view.showSection(section);
                 }
             });
@@ -622,7 +621,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
             ensureLoaded(parent, gen);
         }
         ui.execute(() -> {
-            if (gen == generation.get()) {
+            if (generation.isCurrent(gen)) {
                 view.reveal(target);
             }
         });
