@@ -23,14 +23,16 @@ class SearchPresenterTest {
 
     private final FakeView view = new FakeView();
     private final FakeHost host = new FakeHost();
+    private final FakeWorkspace workspace = new FakeWorkspace();
     private SearchPresenter presenter;
 
     @BeforeEach
     void setUp() {
-        presenter = new SearchPresenter(new ProjectSearch(List.of(".git")), Runnable::run,
+        presenter = new SearchPresenter(new ProjectSearch(List.of(".git")), workspace,
+                (file, line, focus) -> host.open(file, line), Runnable::run,
                 (message, busy) -> host.showStatus(message), Runnable::run, Runnable::run);
         presenter.attach(view, host, host);
-        host.root = root;
+        workspace.root = root;
     }
 
     private static ProjectSearch.Query plain(String text) {
@@ -162,16 +164,10 @@ class SearchPresenterTest {
     }
 
     private static final class FakeHost implements SearchPresenter.Host, OpenDocuments {
-        Path root;
         final Map<Path, String> open = new HashMap<>();
         final Map<Path, String> replaced = new HashMap<>();
         final List<String> opened = new ArrayList<>();
         String status = "";
-
-        @Override
-        public Optional<Path> root() {
-            return Optional.ofNullable(root);
-        }
 
         @Override
         public List<Path> openFiles() {
@@ -189,8 +185,8 @@ class SearchPresenterTest {
             return true;
         }
 
-        @Override
-        public void open(Path file, int line) {
+        /** The navigator. */
+        void open(Path file, int line) {
             opened.add(file + ":" + line);
         }
 

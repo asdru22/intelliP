@@ -85,8 +85,8 @@ class VanillaPresenterTest {
         final List<Path> opened = new ArrayList<>();
         String status;
 
-        @Override
-        public void openFile(Path file) {
+        /** The navigator. */
+        void openFile(Path file) {
             opened.add(file);
         }
 
@@ -124,7 +124,8 @@ class VanillaPresenterTest {
 
     private final FakeView view = new FakeView();
     private final FakeHost host = new FakeHost();
-    private final VanillaPresenter presenter = new VanillaPresenter(Runnable::run, host::showStatus, Runnable::run);
+    private final VanillaPresenter presenter = new VanillaPresenter(Runnable::run,
+            (file, line, focus) -> host.openFile(file), host::showStatus, Runnable::run);
 
     @Test
     void showsWhyThereIsNothingBeforeAVersionLoads() {

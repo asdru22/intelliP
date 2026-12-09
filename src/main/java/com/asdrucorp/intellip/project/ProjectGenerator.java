@@ -17,6 +17,8 @@ import java.util.stream.Stream;
  */
 public final class ProjectGenerator {
 
+    private final ProjectSettingsStore settings = new ProjectSettingsStore();
+
     /** {@code %s} is the message as a JSON string. */
     private static final String LOAD_FUNCTION = """
             # Runs when the world loads and on /reload (see #minecraft:load)
@@ -77,7 +79,7 @@ public final class ProjectGenerator {
             write(spec.root().resolve(".gitignore"), GITIGNORE);
             ReleaseWorkflow.write(spec.root());
         }
-        ProjectSettingsStore.save(spec.root(), new ProjectSettings(spec.minecraftVersion(), spec.testWorld()));
+        settings.save(spec.root(), new ProjectSettings(spec.minecraftVersion(), spec.testWorld()));
         return load;
     }
 

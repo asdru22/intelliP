@@ -13,8 +13,10 @@ import com.asdrucorp.intellip.project.ProjectSettings;
 import com.asdrucorp.intellip.project.ProjectSettingsStore;
 import com.asdrucorp.intellip.project.VersionCatalog;
 import com.asdrucorp.intellip.project.WorldLinker;
+import com.asdrucorp.intellip.project.ProjectOpenedEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +44,7 @@ import java.util.concurrent.Executor;
 @Component
 public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
 
+    private final ProjectSettingsStore store;
     private final VersionCatalog catalog;
     private final MinecraftWorlds worlds;
     private final WorldLinker linker;
@@ -79,14 +82,16 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
 
     @Autowired
     public ProjectSettingsPresenter(VersionCatalog catalog, MinecraftWorlds worlds, WorldLinker linker,
-                                    GameVersionSelector versions, UiExecutor ui, IntelliPProperties properties,
-                                    @Qualifier(Workers.BACKGROUND) Executor background) {
-        this(catalog, worlds, linker, versions, ui, background,
+                                    GameVersionSelector versions, ProjectSettingsStore store, UiExecutor ui,
+                                    IntelliPProperties properties, @Qualifier(Workers.BACKGROUND) Executor background) {
+        this(catalog, worlds, linker, versions, store, ui, background,
                 properties.minecraft().version());
     }
 
     ProjectSettingsPresenter(VersionCatalog catalog, MinecraftWorlds worlds, WorldLinker linker,
-                             GameVersionSelector versions, UiExecutor ui, Executor background, String defaultVersion) {
+                             GameVersionSelector versions, ProjectSettingsStore store, UiExecutor ui, Executor background,
+                             String defaultVersion) {
+        this.store = store;
         this.catalog = catalog;
         this.worlds = worlds;
         this.linker = linker;
@@ -104,6 +109,11 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
         show();
     }
 
+    @EventListener
+    public void onProjectOpened(ProjectOpenedEvent event) {
+        projectOpened(event.root());
+    }
+
     /**
      * A folder was opened ({@code null}: none): reads its settings, loads the grammar of its version and refreshes the
      * page.
@@ -111,7 +121,7 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
     public void projectOpened(Path folder) {
         session++;
         root = folder;
-        settings = folder == null ? ProjectSettings.NONE : ProjectSettingsStore.load(folder);
+        settings = folder == null ? ProjectSettings.NONE : store.load(folder);
         packs = List.of();
         packFormats = Map.of();
         links = List.of();
@@ -279,7 +289,7 @@ public class ProjectSettingsPresenter implements ProjectSettingsView.Listener {
 
     private boolean save(ProjectSettings changed) {
         try {
-            ProjectSettingsStore.save(root, changed);
+            store.save(root, changed);
             settings = changed;
             return true;
         } catch (IOException | RuntimeException e) {

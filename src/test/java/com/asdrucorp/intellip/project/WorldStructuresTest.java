@@ -113,14 +113,14 @@ class WorldStructuresTest {
     @Test
     void rulesRoundTripThroughProjectSettings() throws IOException {
         Path root = folder.resolve("p");
-        ProjectSettingsStore.save(root, new ProjectSettings("26.3", null));
+        new ProjectSettingsStore().save(root, new ProjectSettings("26.3", null));
         List<WorldStructures.Rule> rules = List.of(new WorldStructures.Rule("test", "rooms", "datapack", "brt", "d"));
 
-        ProjectSettingsStore.saveStructureRules(root, rules);
+        new ProjectSettingsStore().saveStructureRules(root, rules);
 
-        assertThat(ProjectSettingsStore.structureRules(root)).isEqualTo(rules);
-        assertThat(ProjectSettingsStore.load(root).minecraftVersion()).isEqualTo("26.3");
-        ProjectSettingsStore.saveStructureRules(root, List.of());
-        assertThat(ProjectSettingsStore.structureRules(root)).isEmpty();
+        assertThat(new ProjectSettingsStore().structureRules(root)).isEqualTo(rules);
+        assertThat(new ProjectSettingsStore().load(root).minecraftVersion()).isEqualTo("26.3");
+        new ProjectSettingsStore().saveStructureRules(root, List.of());
+        assertThat(new ProjectSettingsStore().structureRules(root)).isEmpty();
     }
 }

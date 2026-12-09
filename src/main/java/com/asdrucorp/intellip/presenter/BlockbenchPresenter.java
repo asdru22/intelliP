@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.presenter;
 import com.asdrucorp.intellip.IntelliPProperties;
 import com.asdrucorp.intellip.blockbench.ModelTextures;
 import com.asdrucorp.intellip.misode.JsonSync;
+import com.asdrucorp.intellip.project.Workspace;
 import com.google.gson.JsonElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,7 +12,6 @@ import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -34,16 +34,16 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
     private static final Logger log = LoggerFactory.getLogger(BlockbenchPresenter.class);
 
     /** What the presenter needs from the rest of the IDE. */
+    @FunctionalInterface
     public interface Host {
-        /** The project's resource packs (folders holding {@code assets/}), searched for textures. */
-        List<Path> resourcePacks();
-
         /** Saves the open document. */
         void save();
     }
 
     private final BrowserEngine engine;
     private final ModelTextures.Store textures;
+    /** The open project: its resource packs are searched for textures. */
+    private final Workspace workspace;
     private final UiExecutor ui;
     /** Progress and problems for the status bar. */
     private final StatusSink status;
@@ -70,15 +70,16 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
     private final Latest loads = new Latest();
 
     @Autowired
-    public BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
-                               IntelliPProperties properties) {
-        this(runtime, textures, ui, status, Debouncer.delayed(Duration.ofMillis(400), "blockbench-sync"),
+    public BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, Workspace workspace, UiExecutor ui,
+                               StatusSink status, IntelliPProperties properties) {
+        this(runtime, textures, workspace, ui, status, Debouncer.delayed(Duration.ofMillis(400), "blockbench-sync"),
                 properties.blockbench().url(), properties.blockbench().enabled());
     }
 
-    BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, UiExecutor ui, StatusSink status,
-                        Debouncer push, String url, boolean enabled) {
+    BlockbenchPresenter(BrowserRuntime runtime, ModelTextures.Store textures, Workspace workspace, UiExecutor ui,
+                        StatusSink status, Debouncer push, String url, boolean enabled) {
         this.textures = textures;
+        this.workspace = workspace;
         this.ui = ui;
         this.status = status;
         this.engine = new BrowserEngine(runtime, ui, status, "Blockbench");
@@ -174,7 +175,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         if (model == null) {
             return;
         }
-        textures.save(model, location, png, host.resourcePacks()).whenComplete((written, error) -> ui.execute(() -> {
+        textures.save(model, location, png, workspace.resourcePacks()).whenComplete((written, error) -> ui.execute(() -> {
             if (error != null) {
                 Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
                 log.warn("Cannot save texture {} of {}", location, model, cause);
@@ -253,7 +254,7 @@ public class BlockbenchPresenter implements BlockbenchView.Listener, DocumentObs
         sent = value;
         page = null;
         int generation = loads.next();
-        textures.load(model, modelText, host.resourcePacks()).whenComplete((found, error) -> ui.execute(() -> {
+        textures.load(model, modelText, workspace.resourcePacks()).whenComplete((found, error) -> ui.execute(() -> {
             if (!loads.isCurrent(generation)) {
                 return;
             }

@@ -6,6 +6,7 @@ import com.asdrucorp.intellip.pixelart.PixelArtFiles;
 import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
+import com.asdrucorp.intellip.project.Workspace;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -39,31 +40,21 @@ public class NewItemPresenter implements NewItemView.Listener {
     private static final Logger log = LoggerFactory.getLogger(NewItemPresenter.class);
     static final String DEFAULT_BASE_ITEM = "minecraft:poisonous_potato";
 
-    /** The rest of the IDE: the open project and its packs. */
+    /** The rest of the IDE: where the item goes, and what happens once it is there. */
     public interface Host {
-        /** The open project's folder, for showing paths; empty when none is open. */
-        Optional<Path> projectRoot();
-
         /** The {@code data/} folder new data pack files go to; empty when the project has no data pack. */
         Optional<Path> dataFolder();
-
-        /** The project's resource packs (folders holding {@code assets/}), first one first. */
-        List<Path> resourcePacks();
-
-        /** The active version's data: its items and data pack layout. */
-        GameData game();
-
-        /** The loot functions the project applies to new items by default (saved in its settings). */
-        List<JsonElement> defaultModifiers();
-
-        /** Saves the loot functions new items get by default. */
-        void saveDefaultModifiers(List<JsonElement> functions) throws IOException;
 
         /** The item's files were written. */
         void created(ItemBoilerplate item, ItemBoilerplate.Files files);
     }
 
     private final PngCodec png;
+    /**
+     * The open project: its folder, resource packs and default item modifiers, and the active version's items and data
+     * pack layout.
+     */
+    private final Workspace workspace;
 
     private NewItemView view;
     /** An open lang file is changed through its tab. */
@@ -75,12 +66,13 @@ public class NewItemPresenter implements NewItemView.Listener {
     private Set<String> items = Set.of();
 
     @Autowired
-    public NewItemPresenter(PixelArtFiles pixelArt) {
-        this(pixelArt.codec());
+    public NewItemPresenter(PixelArtFiles pixelArt, Workspace workspace) {
+        this(pixelArt.codec(), workspace);
     }
 
-    NewItemPresenter(PngCodec png) {
+    NewItemPresenter(PngCodec png, Workspace workspace) {
         this.png = png;
+        this.workspace = workspace;
     }
 
     /** Binds a fresh dialog and opens it. Must be called on the UI thread. */
@@ -89,12 +81,12 @@ public class NewItemPresenter implements NewItemView.Listener {
         this.documents = documents;
         this.host = host;
         view.setListener(this);
-        List<String> registry = host.game().registryEntries("minecraft:item");
+        List<String> registry = workspace.game().registryEntries("minecraft:item");
         items = new HashSet<>(registry);
         view.setBaseItems(registry);
         view.setModifiers(knownModifiers());
         form = new NewItemView.Form(defaultNamespace().map(ns -> ns + ":").orElse(""), DEFAULT_BASE_ITEM, "",
-                ItemBoilerplate.modifiersText(host.defaultModifiers()));
+                ItemBoilerplate.modifiersText(workspace.itemModifiers()));
         suggestedName = "";
         view.setForm(form);
         refresh();
@@ -122,7 +114,7 @@ public class NewItemPresenter implements NewItemView.Listener {
     @Override
     public void onModifierChosen(String id) {
         JsonElement function;
-        if (host.game().registryEntries("minecraft:loot_function_type").contains("minecraft:reference")) {
+        if (workspace.game().registryEntries("minecraft:loot_function_type").contains("minecraft:reference")) {
             JsonObject reference = new JsonObject();
             reference.addProperty("function", "minecraft:reference");
             reference.addProperty("name", id);
@@ -151,9 +143,9 @@ public class NewItemPresenter implements NewItemView.Listener {
             view.setValidationMessage(problem);
             return;
         }
-        if (!plan.item().modifiers().equals(host.defaultModifiers())) {
+        if (!plan.item().modifiers().equals(workspace.itemModifiers())) {
             try {
-                host.saveDefaultModifiers(plan.item().modifiers());
+                workspace.saveItemModifiers(plan.item().modifiers());
             } catch (IOException e) {
                 log.warn("Cannot save the default item modifiers", e);
             }
@@ -197,7 +189,7 @@ public class NewItemPresenter implements NewItemView.Listener {
         ItemBoilerplate item = ItemBoilerplate.of(form.id().trim(), base, form.translation().trim(),
                 modifiers.functions());
         ItemBoilerplate.Files files = item.files(data.get(), assetsFor(item.namespace()),
-                host.game().dataPackLayout());
+                workspace.game().dataPackLayout());
         for (Path file : files.created()) {
             if (Files.exists(file)) {
                 return new Plan(item, files, shown(file) + " already exists");
@@ -275,7 +267,7 @@ public class NewItemPresenter implements NewItemView.Listener {
 
     /** The {@code assets/} folder of the resource pack that has {@code namespace}, else of the first one, else null. */
     private Path assetsFor(String namespace) {
-        List<Path> packs = host.resourcePacks();
+        List<Path> packs = workspace.resourcePacks();
         return packs.stream().map(pack -> pack.resolve("assets"))
                 .filter(assets -> Files.isDirectory(assets.resolve(namespace))).findFirst()
                 .or(() -> packs.stream().findFirst().map(pack -> pack.resolve("assets"))).orElse(null);
@@ -287,7 +279,7 @@ public class NewItemPresenter implements NewItemView.Listener {
      */
     private List<String> knownModifiers() {
         Set<String> ids = new TreeSet<>();
-        String folder = host.game().dataPackLayout().kind("minecraft:item_modifier").folder();
+        String folder = workspace.game().dataPackLayout().kind("minecraft:item_modifier").folder();
         Optional<Path> data = host.dataFolder();
         if (folder != null && data.isPresent() && Files.isDirectory(data.get())) {
             try (Stream<Path> namespaces = Files.list(data.get())) {
@@ -308,7 +300,7 @@ public class NewItemPresenter implements NewItemView.Listener {
             }
         }
         List<String> result = new ArrayList<>(ids);
-        result.addAll(host.game().registryEntries("minecraft:item_modifier"));
+        result.addAll(workspace.game().registryEntries("minecraft:item_modifier"));
         return result;
     }
 
@@ -333,7 +325,7 @@ public class NewItemPresenter implements NewItemView.Listener {
     }
 
     private String shown(Path file) {
-        Optional<Path> root = host.projectRoot();
+        Optional<Path> root = workspace.root();
         String text = root.isPresent() && file.startsWith(root.get()) ? root.get().relativize(file).toString()
                 : file.toString();
         return text.replace('\\', '/');

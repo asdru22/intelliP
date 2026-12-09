@@ -116,7 +116,7 @@ class ProjectSettingsPresenterTest {
         world = Files.createDirectories(gameDir.resolve("saves/Test"));
         Files.createFile(world.resolve("level.dat"));
         presenter = new ProjectSettingsPresenter(catalog, new MinecraftWorlds(gameDir),
-                new WorldLinker(TestLinkers.withoutUac()), selected::add, Runnable::run, Runnable::run, "latest-release");
+                new WorldLinker(TestLinkers.withoutUac()), selected::add, new ProjectSettingsStore(), Runnable::run, Runnable::run, "latest-release");
         presenter.attach(view, documents);
     }
 
@@ -162,7 +162,7 @@ class ProjectSettingsPresenterTest {
         presenter.projectOpened(root);
         view.listener.onVersionSelected("26.3");
 
-        assertThat(ProjectSettingsStore.load(root).minecraftVersion()).isEqualTo("26.3");
+        assertThat(new ProjectSettingsStore().load(root).minecraftVersion()).isEqualTo("26.3");
         assertThat(selected).containsExactly(null, "26.3");
         assertThat(view.packs.getFirst().note()).isEqualTo("26.3 uses 121.0");
         assertThat(view.packs.get(1).note()).isNull();
@@ -201,7 +201,7 @@ class ProjectSettingsPresenterTest {
         assertThat(view.selectedWorld).isEmpty();
 
         view.listener.onWorldSelected(world.toString());
-        assertThat(ProjectSettingsStore.load(root).testWorld()).isEqualTo(world.toAbsolutePath().normalize());
+        assertThat(new ProjectSettingsStore().load(root).testWorld()).isEqualTo(world.toAbsolutePath().normalize());
         assertThat(view.links).extracting(ProjectSettingsView.Link::state).containsExactly("not linked", "not linked");
         assertThat(view.canLink).isTrue();
         assertThat(view.canUnlink).isFalse();
@@ -226,7 +226,7 @@ class ProjectSettingsPresenterTest {
         presenter.projectOpened(root);
         view.listener.onWorldSelected(Files.createDirectories(temp.resolve("not a world")).toString());
         assertThat(view.error).isTrue();
-        assertThat(ProjectSettingsStore.load(root).testWorld()).isNull();
+        assertThat(new ProjectSettingsStore().load(root).testWorld()).isNull();
     }
 
     @Test

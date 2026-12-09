@@ -76,19 +76,15 @@ class TranslationPresenterTest {
     }
 
     /** The project's resource packs, and what the presenter opened or reported. */
-    static final class FakeHost implements TranslationPresenter.Host {
-        final List<Path> packs = new ArrayList<>();
+    static final class FakeHost {
+        final FakeWorkspace workspace = new FakeWorkspace();
+        final List<Path> packs = workspace.resourcePacks;
         Path opened;
         int line;
         String status;
 
-        @Override
-        public List<Path> resourcePacks() {
-            return packs;
-        }
-
-        @Override
-        public void openFile(Path file, int line) {
+        /** The navigator. */
+        void openFile(Path file, int line) {
             opened = file;
             this.line = line;
         }
@@ -107,7 +103,8 @@ class TranslationPresenterTest {
     private final FakeView view = new FakeView();
     private final FakeDocuments documents = new FakeDocuments();
     private final FakeHost host = new FakeHost();
-    private final TranslationPresenter presenter = new TranslationPresenter((message, busy) -> host.showStatus(message));
+    private final TranslationPresenter presenter = new TranslationPresenter((message, busy) -> host.showStatus(message),
+            host.workspace, (file, line, focus) -> host.openFile(file, line));
 
     @BeforeEach
     void setUp() throws IOException {
@@ -124,7 +121,7 @@ class TranslationPresenterTest {
                 }
                 """);
         host.packs.add(dir.resolve("resourcepack"));
-        presenter.attach(view, documents, host);
+        presenter.attach(view, documents);
     }
 
     private void openTable(Path file) throws IOException {

@@ -4,7 +4,6 @@ import com.asdrucorp.intellip.IntelliPProperties;
 import com.asdrucorp.intellip.git.GitStatus;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.LanguageSupport;
-import com.asdrucorp.intellip.language.GameData;
 import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolIndex;
@@ -14,14 +13,11 @@ import com.asdrucorp.intellip.minecraft.MinecraftDataStatusEvent;
 import com.asdrucorp.intellip.project.CreatedProject;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
 import com.asdrucorp.intellip.project.MinecraftWorlds;
-import com.asdrucorp.intellip.project.ProjectSettingsStore;
-import com.asdrucorp.intellip.project.WorldStructures;
-import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.project.RecentFolders;
+import com.asdrucorp.intellip.project.Workspace;
 import com.asdrucorp.intellip.settings.Keymap;
 import com.asdrucorp.intellip.settings.SidebarWidths;
 import com.asdrucorp.intellip.structure.AssetSource;
-import com.google.gson.JsonElement;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
@@ -42,6 +38,9 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final EditorPresenter editorPresenter;
     private final NewProjectPresenter newProjectPresenter;
     private final ProjectTreePresenter projectTreePresenter;
+    /** The open project: opening one goes through it, and it tells everyone that follows the project. */
+    private final Workspace workspace;
+    private final EditorNavigator navigator;
     private final ConsolePresenter consolePresenter;
     private final GitPresenter gitPresenter;
     private final MisodePresenter misodePresenter;
@@ -76,7 +75,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private boolean restoring;
 
     public MainPresenter(EditorPresenter editorPresenter, NewProjectPresenter newProjectPresenter,
-                         ProjectTreePresenter projectTreePresenter, ConsolePresenter consolePresenter,
+                         ProjectTreePresenter projectTreePresenter, Workspace workspace, EditorNavigator navigator,
+                         ConsolePresenter consolePresenter,
                          GitPresenter gitPresenter,
                          MisodePresenter misodePresenter, BlockbenchPresenter blockbenchPresenter,
                          TranslationPresenter translationPresenter, SoundsPresenter soundsPresenter,
@@ -93,6 +93,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.editorPresenter = editorPresenter;
         this.newProjectPresenter = newProjectPresenter;
         this.projectTreePresenter = projectTreePresenter;
+        this.workspace = workspace;
+        this.navigator = navigator;
         this.consolePresenter = consolePresenter;
         this.gitPresenter = gitPresenter;
         this.misodePresenter = misodePresenter;
@@ -125,6 +127,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.view = view;
         view.setListener(this);
         statusLine.bind(view::setBackgroundStatus);
+        navigator.bindFocus(view::focusEditor);
         settingsPresenter.attach(view.settings(), new SettingsPresenter.Host() {
             @Override
             public void applyTheme(Theme theme) {
@@ -153,22 +156,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         });
         editorPresenter.setSidebarsObserver(settingsPresenter::sidebarsResized);
         projectSettingsPresenter.attach(view.projectSettings(), editorPresenter);
-        searchPresenter.attach(view.search(), editorPresenter, new SearchPresenter.Host() {
-            @Override
-            public Optional<Path> root() {
-                return projectTreePresenter.root();
-            }
-
-            @Override
-            public List<Path> openFiles() {
-                return editorPresenter.openFiles();
-            }
-
-            @Override
-            public void open(Path file, int line) {
-                openFileAt(file, line);
-            }
-        });
+        searchPresenter.attach(view.search(), editorPresenter, editorPresenter::openFiles);
         view.setGrammarDescription(languages.languages().game().description());
         view.setCaretPosition(1, 1);
         editorPresenter.setCaretObserver((line, column) -> {
@@ -182,43 +170,13 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             rememberOpenFiles();
             gitPresenter.openFilesChanged();
         });
-        editorPresenter.setProjectRoot(projectTreePresenter::root);
+        editorPresenter.setProjectRoot(workspace::root);
         // Models open in Blockbench, not in misode's model generator.
         misodePresenter.setClaimedFiles(file -> blockbenchPresenter.claims(file) || soundsPresenter.claims(file));
         misodePresenter.attach(view.misode(), editorPresenter);
-        blockbenchPresenter.attach(view.blockbench(), editorPresenter, new BlockbenchPresenter.Host() {
-            @Override
-            public List<Path> resourcePacks() {
-                return dataPackIndexer.resourcePacks();
-            }
-
-            @Override
-            public void save() {
-                onSaveRequested();
-            }
-        });
-        translationPresenter.attach(view.translations(), editorPresenter, new TranslationPresenter.Host() {
-            @Override
-            public List<Path> resourcePacks() {
-                return dataPackIndexer.resourcePacks();
-            }
-
-            @Override
-            public void openFile(Path file, int line) {
-                openFileAt(file, line);
-            }
-        });
+        blockbenchPresenter.attach(view.blockbench(), editorPresenter, this::onSaveRequested);
+        translationPresenter.attach(view.translations(), editorPresenter);
         soundsPresenter.attach(view.sounds(), editorPresenter, new SoundsPresenter.Host() {
-            @Override
-            public List<Path> resourcePacks() {
-                return dataPackIndexer.resourcePacks();
-            }
-
-            @Override
-            public GameData game() {
-                return editorPresenter.projectLanguages().game();
-            }
-
             @Override
             public ProjectSymbols projectSymbols() {
                 return editorPresenter.projectLanguages().projectSymbols();
@@ -262,18 +220,18 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             symbolIndexer.projectScanned(dataPacks, files);
             gitPresenter.refreshSoon();
         });
-        symbolIndexer.setResourcePacks(dataPackIndexer::resourcePacks);
+        symbolIndexer.setResourcePacks(workspace::resourcePacks);
         editorPresenter.setReadOnlyFiles(file -> file.toAbsolutePath().normalize().startsWith(minecraftCache));
         editorPresenter.setStructureAssets(() -> {
             List<AssetSource> sources = new ArrayList<>();
-            sources.add(AssetSource.folders(dataPackIndexer.resourcePacks()));
+            sources.add(AssetSource.folders(workspace.resourcePacks()));
             Optional<Path> clientJar = vanillaPresenter.files().clientJar();
             if (clientJar.isPresent()) {
                 sources.add(AssetSource.jar(clientJar.get()));
             }
             return AssetSource.chain(sources);
         });
-        editorPresenter.setStructureWorld(() -> worldStructures(structureRules()));
+        editorPresenter.setStructureWorld(() -> workspace.worldStructures(workspace.structureRules()));
         outlinePresenter.attach(view.outline(), new OutlinePresenter.Host() {
             @Override
             public Optional<LanguageSupport> activeLanguage() {
@@ -286,23 +244,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
         });
         editorPresenter.attach(view.editors());
-        vanillaPresenter.attach(view.vanilla(), editorPresenter, new VanillaPresenter.Host() {
-            @Override
-            public void openFile(Path file) {
-                MainPresenter.this.openFile(file, true);
-            }
-
-            @Override
-            public Optional<Path> packFor(boolean data) {
-                Path near = editorPresenter.currentFile().map(file -> file.toAbsolutePath().normalize()).orElse(null);
-                if (data) {
-                    return dataPackIndexer.dataFolderFor(near).map(Path::getParent);
-                }
-                List<Path> packs = dataPackIndexer.resourcePacks();
-                return packs.stream().filter(pack -> near != null && near.startsWith(pack)).findFirst()
-                        .or(() -> packs.stream().findFirst());
-            }
-        });
+        vanillaPresenter.attach(view.vanilla(), editorPresenter,
+                data -> workspace.packFor(data, editorPresenter.currentFile().orElse(null)));
         dataPackIndexer.setListener(files -> {
             editorPresenter.setDataPackFiles(files);
             consolePresenter.setDataPackFiles(files);
@@ -327,11 +270,6 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
 
             @Override
-            public void openFile(Path file) {
-                MainPresenter.this.openFile(file, true);
-            }
-
-            @Override
             public void statusChanged(GitStatus status) {
                 projectTreePresenter.setGitStatus(status);
             }
@@ -351,7 +289,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         if (reopenLast) {
             recentFolders.list().stream().findFirst().ifPresent(this::openFolder);
         }
-        if (projectTreePresenter.root().isEmpty()) {
+        if (workspace.root().isEmpty()) {
             projectSettingsPresenter.projectOpened(null);
         }
         updatePresenter.attach(view.updates(), () -> {
@@ -361,17 +299,9 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         updatePresenter.startupCheck();
     }
 
-    /** Opens {@code file} and, when it is the active tab then, moves to its 1-based {@code line} (0: wherever it was). */
-    private void openFileAt(Path file, int line) {
-        openFile(file, true);
-        if (line > 0 && file.equals(editorPresenter.currentFile().orElse(null))) {
-            editorPresenter.goToLine(line);
-        }
-    }
-
     /** Remembers the editor's tabs as the open folder's, so the next startup or opening of the folder reopens them. */
     private void rememberOpenFiles() {
-        Optional<Path> root = projectTreePresenter.root();
+        Optional<Path> root = workspace.root();
         if (root.isPresent() && !restoring) {
             recentFolders.filesOpened(root.get(), editorPresenter.openFiles(), editorPresenter.currentFile().orElse(null));
         }
@@ -430,42 +360,14 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     @Override
     public void onNewItemRequested() {
-        if (projectTreePresenter.root().isEmpty()) {
+        if (workspace.root().isEmpty()) {
             view.setBackgroundStatus("Open a project first: a new item goes into its packs", false);
             return;
         }
         newItemPresenter.attach(view.createNewItemView(), editorPresenter, new NewItemPresenter.Host() {
             @Override
-            public Optional<Path> projectRoot() {
-                return projectTreePresenter.root();
-            }
-
-            @Override
             public Optional<Path> dataFolder() {
-                return dataPackIndexer.dataFolderFor(editorPresenter.currentFile().orElse(null));
-            }
-
-            @Override
-            public List<Path> resourcePacks() {
-                return dataPackIndexer.resourcePacks();
-            }
-
-            @Override
-            public GameData game() {
-                return editorPresenter.projectLanguages().game();
-            }
-
-            @Override
-            public List<JsonElement> defaultModifiers() {
-                return projectTreePresenter.root().map(ProjectSettingsStore::itemModifiers).orElse(List.of());
-            }
-
-            @Override
-            public void saveDefaultModifiers(List<JsonElement> functions) throws IOException {
-                Optional<Path> root = projectTreePresenter.root();
-                if (root.isPresent()) {
-                    ProjectSettingsStore.saveItemModifiers(root.get(), functions);
-                }
+                return workspace.dataFolderFor(editorPresenter.currentFile().orElse(null));
             }
 
             @Override
@@ -480,73 +382,11 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     @Override
     public void onCopyStructuresRequested() {
-        structureCopyPresenter.attach(view::createStructureCopyView, new StructureCopyPresenter.Host() {
-            @Override
-            public Optional<Path> projectRoot() {
-                return projectTreePresenter.root();
-            }
-
-            @Override
-            public Optional<Path> world() {
-                return testWorld();
-            }
-
-            @Override
-            public List<Path> dataPacks() {
-                return dataPackIndexer.dataPacks();
-            }
-
-            @Override
-            public String structureFolder() {
-                return MainPresenter.this.structureFolder();
-            }
-
-            @Override
-            public List<WorldStructures.Rule> rules() {
-                return structureRules();
-            }
-
-            @Override
-            public void saveRules(List<WorldStructures.Rule> rules) throws IOException {
-                Optional<Path> root = projectTreePresenter.root();
-                if (root.isPresent()) {
-                    ProjectSettingsStore.saveStructureRules(root.get(), rules);
-                }
-            }
-
-            @Override
-            public void copied(List<Path> files) {
-                dataPackIndexer.refresh();
-                view.setBackgroundStatus("Copied " + files.size() + (files.size() == 1 ? " structure" : " structures")
-                        + " from the world", false);
-            }
+        structureCopyPresenter.attach(view::createStructureCopyView, files -> {
+            dataPackIndexer.refresh();
+            view.setBackgroundStatus("Copied " + files.size() + (files.size() == 1 ? " structure" : " structures")
+                    + " from the world", false);
         });
-    }
-
-    /** The open project's test world, as saved in its settings. */
-    private Optional<Path> testWorld() {
-        return projectTreePresenter.root().flatMap(root -> ProjectSettingsStore.load(root).world());
-    }
-
-    private List<WorldStructures.Rule> structureRules() {
-        return projectTreePresenter.root().map(ProjectSettingsStore::structureRules).orElse(List.of());
-    }
-
-    /** The folder below {@code data/<ns>/} that holds structures in the project's version. */
-    private String structureFolder() {
-        String folder = editorPresenter.projectLanguages().game().dataPackLayout().kind(DataPackLayout.STRUCTURE).folder();
-        return folder == null ? DataPackLayout.STRUCTURE : folder;
-    }
-
-    /** Where the test world's structures go; empty without project or world. UI thread. */
-    private Optional<WorldStructures.Setup> worldStructures(List<WorldStructures.Rule> rules) {
-        Optional<Path> root = projectTreePresenter.root();
-        Optional<Path> world = testWorld();
-        if (root.isEmpty() || world.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(new WorldStructures.Setup(world.get(), root.get(), dataPackIndexer.dataPacks(),
-                structureFolder(), rules));
     }
 
     @Override
@@ -561,7 +401,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     @Override
     public void onOpenFolderRequested() {
-        Path start = projectTreePresenter.root().map(Path::getParent).orElse(projectsLocation);
+        Path start = workspace.root().map(Path::getParent).orElse(projectsLocation);
         view.chooseFolder("Open Folder", start).ifPresent(this::openFolder);
     }
 
@@ -585,8 +425,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
      * that folder opens again and never mix with the next folder's. Tabs that cannot be saved stay open.
      */
     private void leaveProject(Path next) {
-        Optional<Path> root = projectTreePresenter.root();
-        if (root.isPresent() && root.get().equals(next)) {
+        Optional<Path> root = workspace.root();
+        if (root.isPresent() && root.get().equals(next.toAbsolutePath().normalize())) {
             return;
         }
         rememberOpenFiles();
@@ -602,18 +442,23 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** Shows {@code folder} in the project tree and reopens its tabs, after closing the previous folder's. */
     void openFolder(Path folder) {
-        leaveProject(folder);
         Path name = folder.getFileName();
-        view.setProjectName(name == null ? folder.toString() : name.toString());
-        projectTreePresenter.open(folder);
-        dataPackIndexer.open(folder);
-        misodePresenter.setProject(folder);
-        projectSettingsPresenter.projectOpened(folder);
-        gitPresenter.projectOpened(folder);
-        recentFolders.opened(folder);
-        view.setRecentProjects(recentFolders.list());
+        enterProject(folder, name == null ? folder.toString() : name.toString());
         view.setBackgroundStatus("Opened " + folder, false);
         reopenFiles(folder);
+    }
+
+    /**
+     * What every way of opening a project does: closes the previous project's tabs, opens {@code folder} in the
+     * {@link Workspace} (whose event reaches the project tree, the pack index, misode, project settings and git) and
+     * puts it first in File → Recent Projects.
+     */
+    private void enterProject(Path folder, String name) {
+        leaveProject(folder);
+        view.setProjectName(name);
+        workspace.open(folder);
+        recentFolders.opened(folder);
+        view.setRecentProjects(recentFolders.list());
     }
 
     /** Opens the file a Ctrl+clicked link points at, found in the open project's data or resource packs. */
@@ -627,7 +472,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             return;
         }
         Optional<Path> target = link.root() == DocumentLink.Root.ASSETS
-                ? dataPackIndexer.resolveAsset(link.path()) : dataPackIndexer.resolve(link.path());
+                ? workspace.resolveAsset(link.path()) : workspace.resolve(link.path());
         if (target.isPresent() && Files.isRegularFile(target.get())) {
             openFile(target.get(), true);
         } else if (!vanillaPresenter.open(link.displayPath())) {
@@ -667,7 +512,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** Lists every mention of {@code key} in the search window. */
     private void showUsages(SymbolKey key) {
-        Path root = projectTreePresenter.root().orElse(null);
+        Path root = workspace.root().orElse(null);
         List<SearchView.Result> results = symbolIndexer.index().usages(key).stream().map(occurrence -> {
             String line = occurrence.lineText();
             int indent = 0;
@@ -688,7 +533,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** The function a link names does not exist: asks, then creates it in the data pack of the open file and opens it. */
     private void offerToCreate(DocumentLink link) {
-        Optional<Path> data = dataPackIndexer.dataFolderFor(editorPresenter.currentFile().orElse(null));
+        Optional<Path> data = workspace.dataFolderFor(editorPresenter.currentFile().orElse(null));
         if (data.isEmpty()) {
             view.setBackgroundStatus("Cannot find " + link.target() + ": the project has no data pack to create it in", false);
             return;
@@ -714,12 +559,9 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** Opens the file a link in the Minecraft log points at, at the line the error names. */
     void openConsoleLink(ConsoleLine.Link link) {
-        Optional<Path> target = dataPackIndexer.resolve(link.dataPath());
+        Optional<Path> target = workspace.resolve(link.dataPath());
         if (target.isPresent() && Files.isRegularFile(target.get())) {
-            openFile(target.get(), true);
-            if (target.get().equals(editorPresenter.currentFile().orElse(null))) {
-                editorPresenter.goToLine(link.line());
-            }
+            navigator.open(target.get(), link.line());
         } else {
             view.setBackgroundStatus("Cannot find " + link.target() + " (data/" + link.dataPath() + ") in the project", false);
         }
@@ -727,18 +569,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     @Override
     public void openFile(Path file, boolean focusEditor) {
-        if (!file.equals(editorPresenter.currentFile().orElse(null))) {
-            try {
-                editorPresenter.openFile(file);
-            } catch (IOException e) {
-                view.setBackgroundStatus("Cannot open " + file.getFileName() + ": " + e.getMessage(), false);
-                return;
-            }
-        }
-        projectTreePresenter.reveal(file);
-        if (focusEditor) {
-            view.focusEditor();
-        }
+        navigator.open(file, 0, focusEditor);
     }
 
     @Override
@@ -770,14 +601,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
     /** Opens a project that was just created: its folder goes into the project tree, its main function into the editor. */
     void openProject(CreatedProject created) {
-        leaveProject(created.root());
-        view.setProjectName(created.name());
-        projectTreePresenter.open(created.root());
-        dataPackIndexer.open(created.root());
-        misodePresenter.setProject(created.root());
-        projectSettingsPresenter.projectOpened(created.root());
-        gitPresenter.projectOpened(created.root());
-        recentFolders.opened(created.root());
+        enterProject(created.root(), created.name());
         try {
             editorPresenter.openFile(created.mainFunction());
         } catch (IOException e) {

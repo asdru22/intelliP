@@ -79,12 +79,35 @@ class StructureCopyPresenterTest {
     private final List<Path> copied = new ArrayList<>();
     private boolean hasWorld = true;
     private final FakeView view = new FakeView();
-    private final StructureCopyPresenter presenter = new StructureCopyPresenter();
+    private final FakeWorkspace workspace = new FakeWorkspace() {
+        @Override
+        public Optional<Path> testWorld() {
+            return hasWorld ? Optional.of(world) : Optional.empty();
+        }
+
+        @Override
+        public String structureFolder() {
+            return "structure";
+        }
+
+        @Override
+        public List<WorldStructures.Rule> structureRules() {
+            return savedRules;
+        }
+
+        @Override
+        public void saveStructureRules(List<WorldStructures.Rule> rules) {
+            savedRules = rules;
+        }
+    };
+    private final StructureCopyPresenter presenter = new StructureCopyPresenter(workspace);
 
     @BeforeEach
     void setUp() throws IOException {
         project = folder.resolve("project");
         datapack = project.resolve("datapack");
+        workspace.root = project;
+        workspace.dataPacks.add(datapack);
         Files.createDirectories(datapack.resolve("data"));
         world = folder.resolve("saves/Test");
         save("test", "hall", "a");
@@ -98,42 +121,7 @@ class StructureCopyPresenterTest {
     }
 
     private void attach() {
-        presenter.attach(() -> view, new StructureCopyPresenter.Host() {
-            @Override
-            public Optional<Path> projectRoot() {
-                return Optional.of(project);
-            }
-
-            @Override
-            public Optional<Path> world() {
-                return hasWorld ? Optional.of(world) : Optional.empty();
-            }
-
-            @Override
-            public List<Path> dataPacks() {
-                return List.of(datapack);
-            }
-
-            @Override
-            public String structureFolder() {
-                return "structure";
-            }
-
-            @Override
-            public List<WorldStructures.Rule> rules() {
-                return savedRules;
-            }
-
-            @Override
-            public void saveRules(List<WorldStructures.Rule> rules) {
-                savedRules = rules;
-            }
-
-            @Override
-            public void copied(List<Path> files) {
-                copied.addAll(files);
-            }
-        });
+        presenter.attach(() -> view, copied::addAll);
     }
 
     @Test

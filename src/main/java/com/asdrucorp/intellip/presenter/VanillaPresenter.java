@@ -19,16 +19,14 @@ import java.util.concurrent.Executor;
 /**
  * Drives the {@link VanillaView}: browses the active Minecraft version's vanilla packs ({@link VanillaFiles}, from
  * {@link VanillaFilesChangedEvent}) one folder at a time, so the tens of thousands of names never all become rows.
- * Opening a file reads it out of its jar off the UI thread and hands it to the {@link Host}, which opens it in a
+ * Opening a file reads it out of its jar off the UI thread and hands it to the {@link Navigator}, which opens it in a
  * read-only tab.
  */
 @Component
 public class VanillaPresenter implements VanillaView.Listener {
 
-    /** Where opened files go. Called on the UI thread. */
+    /** Which pack removes vanilla files. Called on the UI thread. */
     public interface Host {
-        void openFile(Path file);
-
         /**
          * The project pack whose {@code pack.mcmeta} filters vanilla files out: a data pack for {@code data/}, a
          * resource pack for {@code assets/} (the one holding the open file, else the first). Empty when it has none.
@@ -40,6 +38,8 @@ public class VanillaPresenter implements VanillaView.Listener {
     static final int MAX_RESULTS = 500;
 
     private final UiExecutor ui;
+    /** Opens the files read out of the jars. */
+    private final Navigator navigator;
     /** Progress and problems for the status bar. */
     private final StatusSink status;
     private final Executor worker;
@@ -51,8 +51,10 @@ public class VanillaPresenter implements VanillaView.Listener {
     private Host host;
     private String query = "";
 
-    public VanillaPresenter(UiExecutor ui, StatusSink status, @Qualifier(Workers.VANILLA_FILES) Executor worker) {
+    public VanillaPresenter(UiExecutor ui, Navigator navigator, StatusSink status,
+                            @Qualifier(Workers.VANILLA_FILES) Executor worker) {
         this.ui = ui;
+        this.navigator = navigator;
         this.status = status;
         this.worker = worker;
     }
@@ -133,7 +135,7 @@ public class VanillaPresenter implements VanillaView.Listener {
                 Path file = current.extract(path);
                 ui.execute(() -> {
                     status.show("Opened vanilla " + path + " (read-only)", false);
-                    host.openFile(file);
+                    navigator.open(file);
                 });
             } catch (IOException | RuntimeException e) {
                 ui.execute(() -> status.show("Cannot open " + path + ": " + e.getMessage(), false));

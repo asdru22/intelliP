@@ -6,8 +6,10 @@ import com.asdrucorp.intellip.git.GitClient;
 import com.asdrucorp.intellip.git.GitCommit;
 import com.asdrucorp.intellip.git.GitStatus;
 import com.asdrucorp.intellip.git.ReleaseWorkflow;
+import com.asdrucorp.intellip.project.ProjectOpenedEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -39,8 +41,6 @@ public class GitPresenter implements GitView.Listener {
         /** Files may have changed on disk (checkout, pull, rollback): open tabs read them again. */
         void filesChanged();
 
-        void openFile(Path file);
-
         /** The working tree's changed files, or null when the project is no repository (or none is open). */
         void statusChanged(GitStatus status);
 
@@ -62,6 +62,8 @@ public class GitPresenter implements GitView.Listener {
     private static final int HISTORY = 100;
 
     private final GitClient git;
+    /** Opens a changed file. */
+    private final Navigator navigator;
     private final Executor worker;
     private final UiExecutor ui;
     /** Progress and problems for the status bar. */
@@ -81,13 +83,15 @@ public class GitPresenter implements GitView.Listener {
     private final Map<Path, String> baseKeys = new HashMap<>();
 
     @Autowired
-    public GitPresenter(GitClient git, UiExecutor ui, StatusSink statusBar,
+    public GitPresenter(GitClient git, Navigator navigator, UiExecutor ui, StatusSink statusBar,
                         @Qualifier(Workers.GIT) Executor worker) {
-        this(git, worker, ui, statusBar, Debouncer.delayed(Duration.ofMillis(400), "git-refresh"));
+        this(git, navigator, worker, ui, statusBar, Debouncer.delayed(Duration.ofMillis(400), "git-refresh"));
     }
 
-    GitPresenter(GitClient git, Executor worker, UiExecutor ui, StatusSink statusBar, Debouncer refreshing) {
+    GitPresenter(GitClient git, Navigator navigator, Executor worker, UiExecutor ui, StatusSink statusBar,
+                 Debouncer refreshing) {
         this.git = git;
+        this.navigator = navigator;
         this.worker = worker;
         this.ui = ui;
         this.statusBar = statusBar;
@@ -100,6 +104,11 @@ public class GitPresenter implements GitView.Listener {
         this.host = host;
         view.setListener(this);
         refresh();
+    }
+
+    @EventListener
+    public void onProjectOpened(ProjectOpenedEvent event) {
+        projectOpened(event.root());
     }
 
     /** A folder was opened (or none, for {@code null}). Must be called on the UI thread. */
@@ -617,7 +626,7 @@ public class GitPresenter implements GitView.Listener {
     @Override
     public void onOpenChange(GitChange change) {
         if (root != null && change.kind() != GitChange.Kind.DELETED) {
-            host.openFile(root.resolve(change.path()));
+            navigator.open(root.resolve(change.path()));
         }
     }
 

@@ -107,7 +107,9 @@ class BlockbenchPresenterTest {
                 return CompletableFuture.completedFuture(TEXTURE);
             }
         };
-        presenter = new BlockbenchPresenter(progress -> engine, store, Runnable::run,
+        FakeWorkspace workspace = new FakeWorkspace();
+        workspace.resourcePacks.add(Path.of("rp"));
+        presenter = new BlockbenchPresenter(progress -> engine, store, workspace, Runnable::run,
                 (message, busy) -> statuses.add(message), Runnable::run, "https://web.blockbench.net", true);
         presenter.attach(view, new ActiveDocument() {
             @Override
@@ -121,17 +123,7 @@ class BlockbenchPresenterTest {
                 text = newText;
                 presenter.textChanged(newText);
             }
-        }, new BlockbenchPresenter.Host() {
-            @Override
-            public List<Path> resourcePacks() {
-                return List.of(Path.of("rp"));
-            }
-
-            @Override
-            public void save() {
-                saves++;
-            }
-        });
+        }, () -> saves++);
     }
 
     /** Opens the model in Split mode with the page up and the model loaded. */
@@ -271,7 +263,7 @@ class BlockbenchPresenterTest {
 
     @Test
     void disabledOffersNothing() {
-        BlockbenchPresenter off = new BlockbenchPresenter(progress -> engine, null, Runnable::run, StatusSink.NONE, Runnable::run, "",
+        BlockbenchPresenter off = new BlockbenchPresenter(progress -> engine, null, new FakeWorkspace(), Runnable::run, StatusSink.NONE, Runnable::run, "",
                 false);
         FakeView other = new FakeView();
         off.attach(other, null, null);

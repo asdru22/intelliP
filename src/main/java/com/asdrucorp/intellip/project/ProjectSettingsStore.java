@@ -18,20 +18,17 @@ import java.util.List;
  * ({@code {"minecraftVersion": "26.3", "testWorld": "C:\…\saves\Test"}}). Keys this version does not know are
  * kept. A missing or unreadable file is a project without settings.
  */
-public final class ProjectSettingsStore {
+public class ProjectSettingsStore {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectSettingsStore.class);
     private static final String ITEM_MODIFIERS = "itemModifiers";
     private static final String STRUCTURE_COPIES = "structureCopies";
 
-    private ProjectSettingsStore() {
-    }
-
     public static Path file(Path root) {
         return root.resolve(".intellip").resolve("project.json");
     }
 
-    public static ProjectSettings load(Path root) {
+    public ProjectSettings load(Path root) {
         JsonObject json = store(root).readObject();
         Path world = null;
         if (string(json, "testWorld") instanceof String text && !text.isBlank()) {
@@ -44,7 +41,7 @@ public final class ProjectSettingsStore {
         return new ProjectSettings(string(json, "minecraftVersion"), world);
     }
 
-    public static void save(Path root, ProjectSettings settings) throws IOException {
+    public void save(Path root, ProjectSettings settings) throws IOException {
         JsonFile file = store(root);
         JsonObject json = file.readObject();
         if (settings.minecraftVersion() == null) {
@@ -65,7 +62,7 @@ public final class ProjectSettingsStore {
      * ({@code "itemModifiers": ["brt:item/add_tooltip_lore", {"function": "minecraft:reference", …}]}), empty when none
      * were saved.
      */
-    public static List<JsonElement> itemModifiers(Path root) {
+    public List<JsonElement> itemModifiers(Path root) {
         JsonElement value = store(root).readObject().get(ITEM_MODIFIERS);
         List<JsonElement> functions = new ArrayList<>();
         if (value != null && value.isJsonArray()) {
@@ -79,7 +76,7 @@ public final class ProjectSettingsStore {
     }
 
     /** Saves the default loot functions of New Item…, keeping every other setting. */
-    public static void saveItemModifiers(Path root, List<JsonElement> functions) throws IOException {
+    public void saveItemModifiers(Path root, List<JsonElement> functions) throws IOException {
         JsonFile file = store(root);
         JsonObject json = file.readObject();
         if (functions.isEmpty()) {
@@ -97,7 +94,7 @@ public final class ProjectSettingsStore {
      * "sourceFolder": "rooms", "pack": "datapack", "namespace": "brt", "folder": "dungeon/rooms"}]}), empty when none
      * were saved.
      */
-    public static List<WorldStructures.Rule> structureRules(Path root) {
+    public List<WorldStructures.Rule> structureRules(Path root) {
         JsonElement value = store(root).readObject().get(STRUCTURE_COPIES);
         List<WorldStructures.Rule> rules = new ArrayList<>();
         if (value != null && value.isJsonArray()) {
@@ -113,7 +110,7 @@ public final class ProjectSettingsStore {
     }
 
     /** Saves the rules of Copy Structures from World…, keeping every other setting. */
-    public static void saveStructureRules(Path root, List<WorldStructures.Rule> rules) throws IOException {
+    public void saveStructureRules(Path root, List<WorldStructures.Rule> rules) throws IOException {
         JsonFile file = store(root);
         JsonObject json = file.readObject();
         if (rules.isEmpty()) {

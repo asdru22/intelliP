@@ -35,7 +35,8 @@ class GitPresenterTest {
 
     @BeforeEach
     void setUp() {
-        presenter = new GitPresenter(git, Runnable::run, Runnable::run, host::showStatus, Runnable::run);
+        presenter = new GitPresenter(git, (file, line, focus) -> host.opened.add(file), Runnable::run, Runnable::run,
+                host::showStatus, Runnable::run);
         presenter.attach(view, host);
     }
 
@@ -454,11 +455,6 @@ class GitPresenterTest {
         @Override
         public void filesChanged() {
             reloads++;
-        }
-
-        @Override
-        public void openFile(Path file) {
-            opened.add(file);
         }
 
         /** The status bar sink: keeps the last message. */

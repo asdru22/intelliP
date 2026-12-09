@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.project.ProjectSearch;
+import com.asdrucorp.intellip.project.Workspace;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -29,20 +30,18 @@ public class SearchPresenter implements SearchView.Listener {
 
     /** What the search needs from the rest of the IDE. Called on the UI thread. */
     public interface Host {
-        /** The open project folder. */
-        Optional<Path> root();
-
         /** The files open in editor tabs. */
         List<Path> openFiles();
-
-        /** Opens {@code file}, at {@code line} (1-based) when it is above 0. */
-        void open(Path file, int line);
     }
 
     static final int MAX_MATCHES = 1000;
     static final int MAX_FILES = 200;
 
     private final ProjectSearch search;
+    /** The open project, which is what is searched. */
+    private final Workspace workspace;
+    /** Opens the result picked. */
+    private final Navigator navigator;
     private final UiExecutor ui;
     /** Short messages for the status bar. */
     private final StatusSink status;
@@ -56,14 +55,17 @@ public class SearchPresenter implements SearchView.Listener {
     private final Latest generation = new Latest();
 
     @Autowired
-    public SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status,
-                           @Qualifier(Workers.SEARCH) Executor background) {
-        this(search, ui, status, background,
+    public SearchPresenter(ProjectSearch search, Workspace workspace, Navigator navigator, UiExecutor ui,
+                           StatusSink status, @Qualifier(Workers.SEARCH) Executor background) {
+        this(search, workspace, navigator, ui, status, background,
                 Debouncer.delayed(Duration.ofMillis(250), "project-search-debounce"));
     }
 
-    SearchPresenter(ProjectSearch search, UiExecutor ui, StatusSink status, Executor background, Debouncer debouncer) {
+    SearchPresenter(ProjectSearch search, Workspace workspace, Navigator navigator, UiExecutor ui, StatusSink status,
+                    Executor background, Debouncer debouncer) {
         this.search = search;
+        this.workspace = workspace;
+        this.navigator = navigator;
         this.ui = ui;
         this.status = status;
         this.background = background;
@@ -80,7 +82,7 @@ public class SearchPresenter implements SearchView.Listener {
 
     /** Opens the search window in {@code mode}. */
     public void open(SearchView.Mode mode) {
-        if (host.root().isEmpty()) {
+        if (workspace.root().isEmpty()) {
             status.show("Open a folder to search it");
             return;
         }
@@ -100,7 +102,7 @@ public class SearchPresenter implements SearchView.Listener {
             return;
         }
         int mine = generation.next();
-        Optional<Path> root = host.root();
+        Optional<Path> root = workspace.root();
         if (root.isEmpty() || query.isEmpty()) {
             view.showResults(List.of(), root.isEmpty() ? "Open a folder to search it" : "");
             return;
@@ -175,12 +177,12 @@ public class SearchPresenter implements SearchView.Listener {
         if (mode == SearchView.Mode.FILES) {
             view.close();
         }
-        host.open(result.file(), result.line());
+        navigator.open(result.file(), result.line());
     }
 
     @Override
     public void onReplaceRequested(ProjectSearch.Query query, String replacement) {
-        Optional<Path> root = host.root();
+        Optional<Path> root = workspace.root();
         if (root.isEmpty() || query.isEmpty()) {
             return;
         }

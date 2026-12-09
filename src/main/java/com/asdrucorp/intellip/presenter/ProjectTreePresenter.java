@@ -11,6 +11,7 @@ import com.asdrucorp.intellip.project.FileWatcher;
 import com.asdrucorp.intellip.project.NewFileExtensions;
 import com.asdrucorp.intellip.project.PackFolder;
 import com.asdrucorp.intellip.project.ProjectFiles;
+import com.asdrucorp.intellip.project.ProjectOpenedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -132,6 +133,11 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
 
     public Optional<Path> root() {
         return Optional.ofNullable(root);
+    }
+
+    @EventListener
+    public void onProjectOpened(ProjectOpenedEvent event) {
+        open(event.root());
     }
 
     /** Shows {@code folder} in the tree and starts watching it. Must be called on the UI thread. */

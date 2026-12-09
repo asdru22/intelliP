@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.project.WorldStructures;
+import com.asdrucorp.intellip.project.Workspace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -27,33 +28,24 @@ public class StructureCopyPresenter implements StructureCopyView.Listener {
 
     private static final Logger log = LoggerFactory.getLogger(StructureCopyPresenter.class);
 
-    /** The rest of the IDE: the open project, its test world and data packs. */
+    /** The rest of the IDE, told what was copied. */
+    @FunctionalInterface
     public interface Host {
-        /** The open project's folder; empty when none is open. */
-        Optional<Path> projectRoot();
-
-        /** The world the project's packs are linked into (Project Settings), empty for none. */
-        Optional<Path> world();
-
-        /** The project's data packs (folders holding {@code data/}), first one first. */
-        List<Path> dataPacks();
-
-        /** The folder that holds structures below {@code data/<ns>/} in the project's version. */
-        String structureFolder();
-
-        /** The project's saved rules. */
-        List<WorldStructures.Rule> rules();
-
-        void saveRules(List<WorldStructures.Rule> rules) throws IOException;
-
         /** These files were written into the data packs. */
         void copied(List<Path> files);
     }
+
+    /** The open project: its folder, test world, data packs, structure folder and saved rules. */
+    private final Workspace workspace;
 
     private StructureCopyView view;
     private Host host;
     private List<WorldStructures.Rule> rules = List.of();
     private List<WorldStructures.Copy> copies = List.of();
+
+    public StructureCopyPresenter(Workspace workspace) {
+        this.workspace = workspace;
+    }
 
     /** Binds a fresh window, or brings the open one to front, and shows the world's structures. UI thread. */
     public void attach(Supplier<StructureCopyView> views, Host newHost) {
@@ -62,7 +54,7 @@ public class StructureCopyPresenter implements StructureCopyView.Listener {
             view = views.get();
             view.setListener(this);
         }
-        rules = host.rules();
+        rules = workspace.structureRules();
         view.setRules(rules);
         refresh(null, false);
         view.open();
@@ -71,7 +63,7 @@ public class StructureCopyPresenter implements StructureCopyView.Listener {
     /** The world changed (another project opened, Project Settings changed it): read it again if the window is open. */
     public void refreshIfOpen() {
         if (view != null) {
-            rules = host.rules();
+            rules = workspace.structureRules();
             view.setRules(rules);
             refresh(null, false);
         }
@@ -89,7 +81,7 @@ public class StructureCopyPresenter implements StructureCopyView.Listener {
         }
         if (problem == null) {
             try {
-                host.saveRules(rules);
+                workspace.saveStructureRules(rules);
             } catch (IOException e) {
                 log.warn("Cannot save the structure copy rules", e);
                 problem = "Cannot save the rules: " + e.getMessage();
@@ -184,37 +176,31 @@ public class StructureCopyPresenter implements StructureCopyView.Listener {
 
     /** Why nothing can be listed, or null. */
     private String setupProblem() {
-        if (host.projectRoot().isEmpty()) {
+        if (workspace.root().isEmpty()) {
             return "Open a project first";
         }
-        if (host.world().isEmpty()) {
+        if (workspace.testWorld().isEmpty()) {
             return "The project has no test world: link one in File → Project Settings…";
         }
-        if (host.dataPacks().isEmpty() && rules.stream().allMatch(rule -> rule.pack().isEmpty())) {
+        if (workspace.dataPacks().isEmpty() && rules.stream().allMatch(rule -> rule.pack().isEmpty())) {
             return "The project has no data pack to copy structures into";
         }
         return null;
     }
 
     private Optional<WorldStructures.Setup> setup() {
-        Optional<Path> root = host.projectRoot();
-        Optional<Path> world = host.world();
-        if (root.isEmpty() || world.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(new WorldStructures.Setup(world.get(), root.get(), host.dataPacks(), host.structureFolder(),
-                rules));
+        return workspace.worldStructures(rules);
     }
 
     private String source() {
-        Optional<Path> world = host.world();
+        Optional<Path> world = workspace.testWorld();
         return world.map(dir -> "World " + dir.getFileName() + "  ·  " + dir.resolve(WorldStructures.GENERATED))
                 .orElse("No test world");
     }
 
     private List<String> packNames() {
-        Optional<Path> root = host.projectRoot();
-        return host.dataPacks().stream()
+        Optional<Path> root = workspace.root();
+        return workspace.dataPacks().stream()
                 .map(pack -> root.isPresent() && pack.startsWith(root.get()) ? root.get().relativize(pack).toString()
                         : pack.toString())
                 .map(name -> name.replace('\\', '/'))
@@ -227,7 +213,7 @@ public class StructureCopyPresenter implements StructureCopyView.Listener {
     }
 
     private String shown(Path file) {
-        Optional<Path> root = host.projectRoot();
+        Optional<Path> root = workspace.root();
         String text = root.isPresent() && file.startsWith(root.get()) ? root.get().relativize(file).toString()
                 : file.toString();
         return text.replace('\\', '/');

@@ -123,7 +123,34 @@ class NewItemPresenterTest {
         Files.writeString(data.resolve("item_modifier/item/lore.json"), "{}");
         data = data.getParent();
         assets = Files.createDirectories(root.resolve("resourcepack/assets/brt")).getParent();
-        presenter = new NewItemPresenter(PNG);
+        FakeWorkspace workspace = new FakeWorkspace(root) {
+            @Override
+            public List<JsonElement> itemModifiers() {
+                return defaults;
+            }
+
+            @Override
+            public void saveItemModifiers(List<JsonElement> ids) {
+                defaults = ids;
+            }
+        };
+        workspace.resourcePacks.add(root.resolve("resourcepack"));
+        workspace.game = new GameData() {
+            @Override
+            public String description() {
+                return "test";
+            }
+
+            @Override
+            public List<String> registryEntries(String registry) {
+                if (registry.equals("minecraft:loot_function_type")) {
+                    return referenceFunction ? List.of("minecraft:reference") : List.of("minecraft:set_name");
+                }
+                return registry.equals("minecraft:item")
+                        ? List.of("minecraft:stick", "minecraft:poisonous_potato") : List.of();
+            }
+        };
+        presenter = new NewItemPresenter(PNG, workspace);
         presenter.attach(view, new OpenDocuments() {
             @Override
             public Optional<String> text(Path file) {
@@ -140,47 +167,8 @@ class NewItemPresenterTest {
             }
         }, new NewItemPresenter.Host() {
             @Override
-            public Optional<Path> projectRoot() {
-                return Optional.of(root);
-            }
-
-            @Override
             public Optional<Path> dataFolder() {
                 return Optional.of(data);
-            }
-
-            @Override
-            public List<Path> resourcePacks() {
-                return List.of(root.resolve("resourcepack"));
-            }
-
-            @Override
-            public GameData game() {
-                return new GameData() {
-                    @Override
-                    public String description() {
-                        return "test";
-                    }
-
-                    @Override
-                    public List<String> registryEntries(String registry) {
-                        if (registry.equals("minecraft:loot_function_type")) {
-                            return referenceFunction ? List.of("minecraft:reference") : List.of("minecraft:set_name");
-                        }
-                        return registry.equals("minecraft:item")
-                                ? List.of("minecraft:stick", "minecraft:poisonous_potato") : List.of();
-                    }
-                };
-            }
-
-            @Override
-            public List<JsonElement> defaultModifiers() {
-                return defaults;
-            }
-
-            @Override
-            public void saveDefaultModifiers(List<JsonElement> ids) {
-                defaults = ids;
             }
 
             @Override

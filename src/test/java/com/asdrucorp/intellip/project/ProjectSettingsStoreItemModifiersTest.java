@@ -17,14 +17,14 @@ class ProjectSettingsStoreItemModifiersTest {
 
     @Test
     void savesItemModifiersNextToOtherSettings() throws IOException {
-        assertThat(ProjectSettingsStore.itemModifiers(root)).isEmpty();
-        ProjectSettingsStore.save(root, new ProjectSettings("26.3", null));
-        ProjectSettingsStore.saveItemModifiers(root, List.of(new JsonPrimitive("brt:item/add_tooltip_lore")));
-        assertThat(ProjectSettingsStore.itemModifiers(root)).containsExactly(new JsonPrimitive("brt:item/add_tooltip_lore"));
-        assertThat(ProjectSettingsStore.load(root).minecraftVersion()).isEqualTo("26.3");
-        ProjectSettingsStore.save(root, new ProjectSettings("26.4", null));
-        assertThat(ProjectSettingsStore.itemModifiers(root)).containsExactly(new JsonPrimitive("brt:item/add_tooltip_lore"));
-        ProjectSettingsStore.saveItemModifiers(root, List.of());
-        assertThat(ProjectSettingsStore.itemModifiers(root)).isEmpty();
+        assertThat(new ProjectSettingsStore().itemModifiers(root)).isEmpty();
+        new ProjectSettingsStore().save(root, new ProjectSettings("26.3", null));
+        new ProjectSettingsStore().saveItemModifiers(root, List.of(new JsonPrimitive("brt:item/add_tooltip_lore")));
+        assertThat(new ProjectSettingsStore().itemModifiers(root)).containsExactly(new JsonPrimitive("brt:item/add_tooltip_lore"));
+        assertThat(new ProjectSettingsStore().load(root).minecraftVersion()).isEqualTo("26.3");
+        new ProjectSettingsStore().save(root, new ProjectSettings("26.4", null));
+        assertThat(new ProjectSettingsStore().itemModifiers(root)).containsExactly(new JsonPrimitive("brt:item/add_tooltip_lore"));
+        new ProjectSettingsStore().saveItemModifiers(root, List.of());
+        assertThat(new ProjectSettingsStore().itemModifiers(root)).isEmpty();
     }
 }

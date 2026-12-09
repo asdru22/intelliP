@@ -101,19 +101,19 @@ class SoundsPresenterTest {
     }
 
     static final class FakeHost implements SoundsPresenter.Host {
-        final List<Path> packs = new ArrayList<>();
+        final FakeWorkspace workspace = new FakeWorkspace();
+        final List<Path> packs = workspace.resourcePacks;
         Path gameDirectory;
         final List<String> translations = new ArrayList<>();
         final List<String> statuses = new ArrayList<>();
         int line;
 
-        @Override
-        public List<Path> resourcePacks() {
-            return packs;
+        FakeHost() {
+            workspace.game = game();
         }
 
-        @Override
-        public GameData game() {
+        /** The workspace's game data. */
+        GameData game() {
             return new GameData() {
                 @Override
                 public String description() {
@@ -163,7 +163,7 @@ class SoundsPresenterTest {
     private final FakeDocuments documents = new FakeDocuments(text -> this.presenter.textChanged(text));
     private final FakeHost host = new FakeHost();
     private final SoundPresenterTest.FakeOutput output = new SoundPresenterTest.FakeOutput();
-    private final SoundsPresenter presenter = new SoundsPresenter(output, Runnable::run,
+    private final SoundsPresenter presenter = new SoundsPresenter(output, host.workspace, Runnable::run,
             (message, busy) -> host.showStatus(message), Runnable::run);
 
     @TempDir

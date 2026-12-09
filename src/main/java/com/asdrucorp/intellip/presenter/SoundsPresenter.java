@@ -13,6 +13,7 @@ import com.asdrucorp.intellip.presenter.SoundsView.SoundChoice.Source;
 import com.asdrucorp.intellip.sound.OggVorbis;
 import com.asdrucorp.intellip.sound.SoundOutput;
 import com.asdrucorp.intellip.sound.SoundOutput.Playback;
+import com.asdrucorp.intellip.project.Workspace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -58,15 +59,8 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     /** How deep an event naming events is followed to find a file to play. */
     private static final int MAX_EVENT_DEPTH = 8;
 
-    /** The editor's open documents: the structured view edits what the tab shows. */
     /** The rest of the IDE. */
     public interface Host {
-        /** The open project's resource pack folders (each holding {@code assets/}). */
-        List<Path> resourcePacks();
-
-        /** The active version's registries and translation keys. */
-        GameData game();
-
         /** The project's symbols: its translation keys. */
         ProjectSymbols projectSymbols();
 
@@ -81,6 +75,8 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     }
 
     private final SoundOutput output;
+    /** The open project's resource packs, and the active version's registries and translation keys. */
+    private final Workspace workspace;
     private final UiExecutor ui;
     /** Short messages for the status bar. */
     private final StatusSink status;
@@ -88,6 +84,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
 
     // Touched on the UI thread only.
     private SoundsView view;
+    /** The editor's open documents: the structured view edits what the tab shows. */
     private OpenDocuments documents;
     private Host host;
     private EditorMode mode = EditorMode.TEXT;
@@ -108,9 +105,10 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     /** Counts previews, so a slow decode of an older one does not play. */
     private final Latest previews = new Latest();
 
-    public SoundsPresenter(SoundOutput output, UiExecutor ui, StatusSink status,
+    public SoundsPresenter(SoundOutput output, Workspace workspace, UiExecutor ui, StatusSink status,
                            @Qualifier(Workers.SOUNDS) Executor background) {
         this.output = output;
+        this.workspace = workspace;
         this.ui = ui;
         this.status = status;
         this.background = background;
@@ -296,7 +294,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     }
 
     private SoundsView.Suggestions suggestions() {
-        GameData game = host.game();
+        GameData game = workspace.game();
         List<String> eventNames = List.of();
         if (file.namespace().equals("minecraft")) {
             Set<String> names = new TreeSet<>();
@@ -318,7 +316,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
     /** Lists the project's sounds and, once per version, reads the game's, off the UI thread; shows what is known. */
     private void loadChoices() {
         int generation = choiceLoads.next();
-        List<Path> packs = host.resourcePacks();
+        List<Path> packs = workspace.resourcePacks();
         boolean needLauncher = launcher == null && !launcherLoading;
         if (needLauncher) {
             launcherLoading = true;
@@ -362,7 +360,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         }
         projectChoices.forEach(choice -> put(choices, choice));
         LauncherSounds sounds = launcher == null ? LauncherSounds.EMPTY : launcher;
-        Set<String> vanillaEvents = new TreeSet<>(host.game().registryEntries("minecraft:sound_event"));
+        Set<String> vanillaEvents = new TreeSet<>(workspace.game().registryEntries("minecraft:sound_event"));
         sounds.events().forEach(event -> vanillaEvents.add("minecraft:" + event.name()));
         for (String id : vanillaEvents) {
             String detail = sounds.event(id).map(SoundsPresenter::subtitleOf).orElse("");
@@ -502,7 +500,7 @@ public class SoundsPresenter implements SoundsView.Listener, DocumentObserver {
         if (!sound.event()) {
             String namespace = id.substring(0, id.indexOf(':'));
             String path = id.substring(id.indexOf(':') + 1);
-            for (Path pack : host.resourcePacks()) {
+            for (Path pack : workspace.resourcePacks()) {
                 Path candidate = pack.resolve("assets").resolve(namespace).resolve("sounds").resolve(path + ".ogg");
                 if (Files.isRegularFile(candidate)) {
                     return Optional.of(candidate);

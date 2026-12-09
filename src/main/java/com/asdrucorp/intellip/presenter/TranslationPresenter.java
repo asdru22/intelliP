@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.presenter;
 import com.asdrucorp.intellip.language.lang.LangDocument;
 import com.asdrucorp.intellip.language.lang.LangFile;
 import com.asdrucorp.intellip.language.lang.TranslationTable;
+import com.asdrucorp.intellip.project.Workspace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -33,23 +34,17 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
 
     private static final Logger log = LoggerFactory.getLogger(TranslationPresenter.class);
 
-    /** The editor's open documents, so the table reads and edits what the tabs show rather than the disk behind them. */
-    /** The rest of the IDE: the project's resource packs, and the editor to open files in. */
-    public interface Host {
-        /** The open project's resource pack folders (each holding {@code assets/}), first one first. */
-        List<Path> resourcePacks();
-
-        /** Opens {@code file} in the editor at a 1-based {@code line} (0: wherever it was). */
-        void openFile(Path file, int line);
-    }
-
     /** Short messages for the status bar. */
     private final StatusSink status;
+    /** The open project: its resource packs hold the language files. */
+    private final Workspace workspace;
+    /** Opens language files at a key's line. */
+    private final Navigator navigator;
 
     // Touched on the UI thread only.
     private TranslationView view;
+    /** The editor's open documents, so the table reads and edits what the tabs show rather than the disk behind them. */
     private OpenDocuments documents;
-    private Host host;
     private EditorMode mode = EditorMode.TEXT;
     /** The open language file, or null when the active document is not one. */
     private LangFile file;
@@ -57,15 +52,16 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
     /** Up while an edit from the table is applied, whose text change needs no second reload. */
     private final ApplyGuard applying = new ApplyGuard();
 
-    public TranslationPresenter(StatusSink status) {
+    public TranslationPresenter(StatusSink status, Workspace workspace, Navigator navigator) {
         this.status = status;
+        this.workspace = workspace;
+        this.navigator = navigator;
     }
 
-    /** Binds the view, the documents it reads and edits, and the host. Must be called on the UI thread. */
-    public void attach(TranslationView view, OpenDocuments documents, Host host) {
+    /** Binds the view and the documents it reads and edits. Must be called on the UI thread. */
+    public void attach(TranslationView view, OpenDocuments documents) {
         this.view = view;
         this.documents = documents;
-        this.host = host;
         view.setListener(this);
         view.setModeSwitch(false, null);
         view.showMode(EditorMode.TEXT);
@@ -145,7 +141,7 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
             try {
                 LangDocument document = LangDocument.parse(read(candidate));
                 if (document.entries().containsKey(key)) {
-                    host.openFile(candidate, document.lineOf(key));
+                    navigator.open(candidate, document.lineOf(key));
                     return;
                 }
             } catch (IOException e) {
@@ -179,7 +175,7 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
     /** The {@code assets/<namespace>} folders of the project's resource packs, sorted within each pack. */
     private List<Path> namespaceFolders() {
         List<Path> folders = new ArrayList<>();
-        for (Path pack : host.resourcePacks()) {
+        for (Path pack : workspace.resourcePacks()) {
             try (Stream<Path> namespaces = Files.list(pack.resolve("assets"))) {
                 namespaces.filter(Files::isDirectory).sorted().forEach(folders::add);
             } catch (IOException e) {

@@ -2,6 +2,9 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.project.DataPackScanner;
 import com.asdrucorp.intellip.project.FileWatcher;
+import com.asdrucorp.intellip.project.ProjectOpenedEvent;
+import com.asdrucorp.intellip.project.ProjectSettingsStore;
+import com.asdrucorp.intellip.project.Workspace;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -49,7 +52,10 @@ class DataPackIndexerTest {
 
     private final FakeWatchers watchers = new FakeWatchers();
     private final List<List<String>> published = new ArrayList<>();
-    private final DataPackIndexer indexer = new DataPackIndexer(new DataPackScanner(), watchers, Runnable::run, Runnable::run);
+    private final Workspace workspace = new Workspace(new ProjectSettingsStore(), () -> null,
+            event -> this.indexer.onProjectOpened((ProjectOpenedEvent) event));
+    private final DataPackIndexer indexer = new DataPackIndexer(new DataPackScanner(), workspace, watchers, Runnable::run,
+            Runnable::run);
 
     {
         indexer.setListener(published::add);
@@ -68,7 +74,7 @@ class DataPackIndexerTest {
         file(project, "datapack/pack.mcmeta");
         file(project, "datapack/data/my_pack/function/tick.mcfunction");
 
-        indexer.open(project);
+        workspace.open(project);
 
         assertThat(published).containsExactly(List.of("my_pack/function/tick.mcfunction"));
         assertThat(watchers.root).isEqualTo(project);
@@ -80,7 +86,7 @@ class DataPackIndexerTest {
         Path project = temp.resolve("project");
         file(project, "datapack/pack.mcmeta");
         file(project, "datapack/data/my_pack/function/tick.mcfunction");
-        indexer.open(project);
+        workspace.open(project);
 
         Path folder = file(project, "datapack/data/my_pack/function/util/math.mcfunction").getParent();
         watchers.listener.accept(Set.of(folder.getParent()));
@@ -93,15 +99,15 @@ class DataPackIndexerTest {
     }
 
     @Test
-    void resolvesLinkPathsInThePacks() throws IOException {
+    void resolvesLinkPathsInTheScannedPacks() throws IOException {
         Path project = temp.resolve("project");
         file(project, "datapack/pack.mcmeta");
         Path tick = file(project, "datapack/data/my_pack/function/tick.mcfunction");
-        indexer.open(project);
+        workspace.open(project);
 
-        assertThat(indexer.resolve("my_pack/function/tick.mcfunction")).contains(tick);
-        assertThat(indexer.resolve("my_pack/function/missing.mcfunction")).isEmpty();
-        assertThat(indexer.resolve("../pack.mcmeta")).isEmpty();
+        assertThat(workspace.resolve("my_pack/function/tick.mcfunction")).contains(tick);
+        assertThat(workspace.resolve("my_pack/function/missing.mcfunction")).isEmpty();
+        assertThat(workspace.resolve("../pack.mcmeta")).isEmpty();
     }
 
     @Test
@@ -110,9 +116,9 @@ class DataPackIndexerTest {
         file(project, "datapack/pack.mcmeta");
         file(project, "datapack/data/my_pack/function/tick.mcfunction");
         Path empty = Files.createDirectories(temp.resolve("empty"));
-        indexer.open(project);
+        workspace.open(project);
 
-        indexer.open(empty);
+        workspace.open(empty);
 
         assertThat(published).containsExactly(List.of("my_pack/function/tick.mcfunction"), List.of());
         assertThat(watchers.closed).isEqualTo(1);

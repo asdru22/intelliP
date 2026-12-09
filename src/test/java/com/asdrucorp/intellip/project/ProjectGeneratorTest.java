@@ -24,7 +24,7 @@ class ProjectGeneratorTest {
         Path main = new ProjectGenerator().generate(spec(root, MODERN, true, true));
 
         assertThat(main).isEqualTo(root.resolve("datapack/data/graph/function/load.mcfunction"));
-        assertThat(ProjectSettingsStore.load(root).minecraftVersion()).isEqualTo(spec(root, MODERN, true, true).minecraftVersion());
+        assertThat(new ProjectSettingsStore().load(root).minecraftVersion()).isEqualTo(spec(root, MODERN, true, true).minecraftVersion());
         assertThat(Files.readString(main)).isEqualTo("""
                 # Runs when the world loads and on /reload (see #minecraft:load)
                 tellraw @a {"text":"Graph Thing loaded","color":"green"}

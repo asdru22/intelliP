@@ -2,17 +2,18 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.project.DataPackScanner;
 import com.asdrucorp.intellip.project.FileWatcher;
+import com.asdrucorp.intellip.project.ProjectOpenedEvent;
+import com.asdrucorp.intellip.project.Workspace;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -23,7 +24,8 @@ import java.util.function.Consumer;
  * a file below a pack's {@code data/} folder is created, deleted or renamed, in the IDE or anywhere else. Only names
  * matter, so edits to a file's contents do not rescan.
  *
- * <p>Results go to the listener on the UI thread, and only when the list changed.
+ * <p>Results go to the listener on the UI thread, and only when the list changed. The packs found go to the
+ * {@link Workspace}, which answers for them.
  */
 @Component
 public class DataPackIndexer implements AutoCloseable {
@@ -31,6 +33,7 @@ public class DataPackIndexer implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(DataPackIndexer.class);
 
     private final DataPackScanner scanner;
+    private final Workspace workspace;
     private final FileWatcher.Factory watchers;
     private final UiExecutor ui;
     private final Debouncer scans;
@@ -39,10 +42,6 @@ public class DataPackIndexer implements AutoCloseable {
     private volatile Consumer<List<String>> assetListener = files -> { };
     private volatile BiConsumer<List<Path>, List<String>> scanListener = (dataPacks, files) -> { };
     private volatile Path root;
-    /** The data packs of the last scan of {@link #root}. */
-    private volatile List<Path> packs = List.of();
-    /** The resource packs of the last scan of {@link #root}. */
-    private volatile List<Path> resourcePacks = List.of();
     /** Touched only by scans, which the debouncer runs one at a time. */
     private FileWatcher watcher;
     private Path watchedRoot;
@@ -52,12 +51,14 @@ public class DataPackIndexer implements AutoCloseable {
     private List<String> publishedAssets;
 
     @Autowired
-    public DataPackIndexer(DataPackScanner scanner, FileWatcher.Factory watchers, UiExecutor ui) {
-        this(scanner, watchers, ui, Debouncer.delayed(Duration.ofMillis(300), "data-pack-index"));
+    public DataPackIndexer(DataPackScanner scanner, Workspace workspace, FileWatcher.Factory watchers, UiExecutor ui) {
+        this(scanner, workspace, watchers, ui, Debouncer.delayed(Duration.ofMillis(300), "data-pack-index"));
     }
 
-    DataPackIndexer(DataPackScanner scanner, FileWatcher.Factory watchers, UiExecutor ui, Debouncer scans) {
+    DataPackIndexer(DataPackScanner scanner, Workspace workspace, FileWatcher.Factory watchers, UiExecutor ui,
+                    Debouncer scans) {
         this.scanner = scanner;
+        this.workspace = workspace;
         this.watchers = watchers;
         this.ui = ui;
         this.scans = scans;
@@ -84,11 +85,14 @@ public class DataPackIndexer implements AutoCloseable {
         this.scanListener = scanListener;
     }
 
+    @EventListener
+    public void onProjectOpened(ProjectOpenedEvent event) {
+        open(event.root());
+    }
+
     /** Indexes the project in {@code folder} and follows its changes. */
-    public void open(Path folder) {
+    void open(Path folder) {
         root = folder.toAbsolutePath().normalize();
-        packs = List.of();
-        resourcePacks = List.of();
         refresh();
     }
 
@@ -112,8 +116,7 @@ public class DataPackIndexer implements AutoCloseable {
         if (!current.equals(root)) {
             return;
         }
-        packs = result.packs();
-        resourcePacks = result.resourcePacks();
+        workspace.packsScanned(current, result.packs(), result.resourcePacks());
         follow(current, result.directories());
         scanListener.accept(result.packs(), result.files());
         List<String> assets = result.assetFiles();
@@ -137,51 +140,6 @@ public class DataPackIndexer implements AutoCloseable {
                 target.accept(files);
             }
         });
-    }
-
-    /**
-     * The file at {@code dataPath} (relative to a pack's {@code data/} folder, as in {@code DocumentLink#path}) in the
-     * first data pack of the open project that has it.
-     */
-    public Optional<Path> resolve(String dataPath) {
-        for (Path pack : packs) {
-            Path file = pack.resolve("data").resolve(dataPath).normalize();
-            if (file.startsWith(pack.resolve("data")) && Files.isRegularFile(file)) {
-                return Optional.of(file);
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * The {@code data/} folder new files go to: that of the pack holding {@code near} if there is one, else the first
-     * data pack's.
-     */
-    public Optional<Path> dataFolderFor(Path near) {
-        Optional<Path> own = packs.stream().map(pack -> pack.resolve("data"))
-                .filter(data -> near != null && near.toAbsolutePath().normalize().startsWith(data)).findFirst();
-        return own.or(() -> packs.stream().findFirst().map(pack -> pack.resolve("data")));
-    }
-
-    /** The data packs of the open project (folders holding {@code data/}), as last scanned. */
-    public List<Path> dataPacks() {
-        return packs;
-    }
-
-    /** The resource packs of the open project (folders holding {@code assets/}), as last scanned. */
-    public List<Path> resourcePacks() {
-        return resourcePacks;
-    }
-
-    /** The file at {@code assetPath} (relative to a resource pack's {@code assets/} folder) in the open project. */
-    public Optional<Path> resolveAsset(String assetPath) {
-        for (Path pack : resourcePacks) {
-            Path file = pack.resolve("assets").resolve(assetPath).normalize();
-            if (file.startsWith(pack.resolve("assets")) && Files.isRegularFile(file)) {
-                return Optional.of(file);
-            }
-        }
-        return Optional.empty();
     }
 
     private void follow(Path current, Set<Path> directories) {

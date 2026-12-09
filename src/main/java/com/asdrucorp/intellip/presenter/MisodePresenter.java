@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.misode.JsonSync;
 import com.asdrucorp.intellip.misode.MisodeGeneratorSource;
 import com.asdrucorp.intellip.misode.MisodeGenerators;
 import com.asdrucorp.intellip.misode.PackMirror;
+import com.asdrucorp.intellip.project.ProjectOpenedEvent;
 import com.google.gson.JsonElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,6 +110,11 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     /** Files misode leaves to another editor, such as models, which Blockbench edits. Set before {@link #attach}. */
     public void setClaimedFiles(Predicate<Path> claimed) {
         this.claimed = claimed;
+    }
+
+    @EventListener
+    public void onProjectOpened(ProjectOpenedEvent event) {
+        setProject(event.root());
     }
 
     /** The project folder whose packs misode should know; null for none. Must be called on the UI thread. */
