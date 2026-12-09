@@ -1,7 +1,7 @@
 package com.asdrucorp.intellip.project;
 
 import com.asdrucorp.intellip.git.ReleaseWorkflow;
-import com.google.gson.Gson;
+import com.asdrucorp.intellip.store.Json;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,8 +16,6 @@ import java.util.stream.Stream;
  * Folder names follow the target pack format ({@code function/} since 1.21, {@code functions/} before).
  */
 public final class ProjectGenerator {
-
-    private static final Gson GSON = new Gson();
 
     /** {@code %s} is the message as a JSON string. */
     private static final String LOAD_FUNCTION = """
@@ -63,11 +61,11 @@ public final class ProjectGenerator {
         write(datapack.resolve("pack.mcmeta"), PackMcmeta.dataPack(spec.formats(), spec.description()));
         Path functions = datapack.resolve("data").resolve(spec.namespace()).resolve(function);
         Path load = functions.resolve("load.mcfunction");
-        write(load, LOAD_FUNCTION.formatted(GSON.toJson(spec.name() + " loaded")));
+        write(load, LOAD_FUNCTION.formatted(Json.COMPACT.toJson(spec.name() + " loaded")));
         write(functions.resolve("tick.mcfunction"), TICK_FUNCTION);
         Path tags = datapack.resolve("data").resolve("minecraft").resolve("tags").resolve(function);
-        write(tags.resolve("load.json"), FUNCTION_TAG.formatted(GSON.toJson(spec.namespace() + ":load")));
-        write(tags.resolve("tick.json"), FUNCTION_TAG.formatted(GSON.toJson(spec.namespace() + ":tick")));
+        write(tags.resolve("load.json"), FUNCTION_TAG.formatted(Json.COMPACT.toJson(spec.namespace() + ":load")));
+        write(tags.resolve("tick.json"), FUNCTION_TAG.formatted(Json.COMPACT.toJson(spec.namespace() + ":tick")));
 
         if (spec.resourcePack()) {
             Path resourcepack = spec.resourcepackDir();

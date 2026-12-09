@@ -1,7 +1,6 @@
 package com.asdrucorp.intellip.project;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -14,9 +13,6 @@ import java.util.Optional;
  * ({@code [major, minor]}); older formats get the classic {@code pack_format} integer.
  */
 public final class PackMcmeta {
-
-    private static final Gson GSON = new Gson();
-    private static final Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** {@code %1$d} major, {@code %2$d} minor, {@code %3$s} description as a JSON string. */
     private static final String MIN_MAX_FORMAT = """
@@ -51,7 +47,7 @@ public final class PackMcmeta {
     }
 
     static String render(PackVersion format, int minMaxSince, String description) {
-        String jsonDescription = GSON.toJson(description);
+        String jsonDescription = Json.COMPACT.toJson(description);
         return format.major() >= minMaxSince
                 ? MIN_MAX_FORMAT.formatted(format.major(), format.minor(), jsonDescription)
                 : PACK_FORMAT.formatted(format.major(), jsonDescription);
@@ -99,7 +95,7 @@ public final class PackMcmeta {
             }
         }
         root.getAsJsonObject().add("pack", changed);
-        return PRETTY.toJson(root) + '\n';
+        return Json.PRETTY.toJson(root) + '\n';
     }
 
     private static JsonArray pair(PackVersion format) {

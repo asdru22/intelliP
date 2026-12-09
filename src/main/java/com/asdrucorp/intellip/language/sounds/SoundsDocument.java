@@ -1,15 +1,14 @@
 package com.asdrucorp.intellip.language.sounds;
 
 import com.asdrucorp.intellip.language.json.JsonDocument;
-import com.asdrucorp.intellip.language.json.JsonNode;
 import com.asdrucorp.intellip.language.json.JsonNode.ArrayNode;
 import com.asdrucorp.intellip.language.json.JsonNode.LiteralNode;
 import com.asdrucorp.intellip.language.json.JsonNode.Member;
 import com.asdrucorp.intellip.language.json.JsonNode.NumberNode;
 import com.asdrucorp.intellip.language.json.JsonNode.ObjectNode;
 import com.asdrucorp.intellip.language.json.JsonNode.StringNode;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.language.json.JsonNode;
+import com.asdrucorp.intellip.store.Json;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -30,7 +29,6 @@ import java.util.Set;
  */
 public record SoundsDocument(String text, List<SoundEvent> events, boolean valid) {
 
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
     private static final String INDENT = "  ";
     private static final Set<String> KNOWN_KEYS = Set.of("replace", "subtitle", "sounds");
 
@@ -212,10 +210,10 @@ public record SoundsDocument(String text, List<SoundEvent> events, boolean valid
             lines.add(sounds.toString());
         }
         if (event.subtitle() != null) {
-            lines.add("\"subtitle\": " + GSON.toJson(event.subtitle()));
+            lines.add("\"subtitle\": " + Json.COMPACT.toJson(event.subtitle()));
         }
         lines.addAll(unknown);
-        StringBuilder out = new StringBuilder(GSON.toJson(event.name())).append(": {");
+        StringBuilder out = new StringBuilder(Json.COMPACT.toJson(event.name())).append(": {");
         for (int i = 0; i < lines.size(); i++) {
             out.append(i == 0 ? "\n" : ",\n").append(inner).append(lines.get(i));
         }
@@ -225,10 +223,10 @@ public record SoundsDocument(String text, List<SoundEvent> events, boolean valid
     /** One element of a {@code sounds} list: a plain string when nothing but a file's name is set, else one line. */
     public static String entry(SoundEntry sound) {
         if (sound.plain()) {
-            return GSON.toJson(sound.name());
+            return Json.COMPACT.toJson(sound.name());
         }
         List<String> fields = new ArrayList<>();
-        fields.add("\"name\": " + GSON.toJson(sound.name()));
+        fields.add("\"name\": " + Json.COMPACT.toJson(sound.name()));
         if (sound.event()) {
             fields.add("\"type\": \"event\"");
         }

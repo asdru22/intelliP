@@ -1,7 +1,6 @@
 package com.asdrucorp.intellip.project;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -84,8 +83,6 @@ public final class PackFilter {
         }
     }
 
-    private static final Gson PRETTY = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
-
     private PackFilter() {
     }
 
@@ -153,7 +150,7 @@ public final class PackFilter {
             entry.addProperty("path", pattern.path());
         }
         block.add(entry);
-        return PRETTY.toJson(root) + '\n';
+        return Json.PRETTY.toJson(root) + '\n';
     }
 
     /** {@code text} with every regex metacharacter escaped by a backslash (ids only hold {@code .} of those). */

@@ -1,17 +1,13 @@
 package com.asdrucorp.intellip.project;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.JsonFile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -25,7 +21,6 @@ import java.util.List;
 public final class ProjectSettingsStore {
 
     private static final Logger log = LoggerFactory.getLogger(ProjectSettingsStore.class);
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String ITEM_MODIFIERS = "itemModifiers";
     private static final String STRUCTURE_COPIES = "structureCopies";
 
@@ -37,7 +32,7 @@ public final class ProjectSettingsStore {
     }
 
     public static ProjectSettings load(Path root) {
-        JsonObject json = read(file(root));
+        JsonObject json = store(root).readObject();
         Path world = null;
         if (string(json, "testWorld") instanceof String text && !text.isBlank()) {
             try {
@@ -50,8 +45,8 @@ public final class ProjectSettingsStore {
     }
 
     public static void save(Path root, ProjectSettings settings) throws IOException {
-        Path file = file(root);
-        JsonObject json = read(file);
+        JsonFile file = store(root);
+        JsonObject json = file.readObject();
         if (settings.minecraftVersion() == null) {
             json.remove("minecraftVersion");
         } else {
@@ -62,8 +57,7 @@ public final class ProjectSettingsStore {
         } else {
             json.addProperty("testWorld", settings.testWorld().toAbsolutePath().normalize().toString());
         }
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+        file.write(json);
     }
 
     /**
@@ -72,7 +66,7 @@ public final class ProjectSettingsStore {
      * were saved.
      */
     public static List<JsonElement> itemModifiers(Path root) {
-        JsonElement value = read(file(root)).get(ITEM_MODIFIERS);
+        JsonElement value = store(root).readObject().get(ITEM_MODIFIERS);
         List<JsonElement> functions = new ArrayList<>();
         if (value != null && value.isJsonArray()) {
             for (JsonElement function : value.getAsJsonArray()) {
@@ -86,8 +80,8 @@ public final class ProjectSettingsStore {
 
     /** Saves the default loot functions of New Item…, keeping every other setting. */
     public static void saveItemModifiers(Path root, List<JsonElement> functions) throws IOException {
-        Path file = file(root);
-        JsonObject json = read(file);
+        JsonFile file = store(root);
+        JsonObject json = file.readObject();
         if (functions.isEmpty()) {
             json.remove(ITEM_MODIFIERS);
         } else {
@@ -95,8 +89,7 @@ public final class ProjectSettingsStore {
             functions.forEach(function -> array.add(function.deepCopy()));
             json.add(ITEM_MODIFIERS, array);
         }
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+        file.write(json);
     }
 
     /**
@@ -105,7 +98,7 @@ public final class ProjectSettingsStore {
      * were saved.
      */
     public static List<WorldStructures.Rule> structureRules(Path root) {
-        JsonElement value = read(file(root)).get(STRUCTURE_COPIES);
+        JsonElement value = store(root).readObject().get(STRUCTURE_COPIES);
         List<WorldStructures.Rule> rules = new ArrayList<>();
         if (value != null && value.isJsonArray()) {
             for (JsonElement element : value.getAsJsonArray()) {
@@ -121,8 +114,8 @@ public final class ProjectSettingsStore {
 
     /** Saves the rules of Copy Structures from World…, keeping every other setting. */
     public static void saveStructureRules(Path root, List<WorldStructures.Rule> rules) throws IOException {
-        Path file = file(root);
-        JsonObject json = read(file);
+        JsonFile file = store(root);
+        JsonObject json = file.readObject();
         if (rules.isEmpty()) {
             json.remove(STRUCTURE_COPIES);
         } else {
@@ -138,21 +131,11 @@ public final class ProjectSettingsStore {
             }
             json.add(STRUCTURE_COPIES, array);
         }
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, GSON.toJson(json) + "\n", StandardCharsets.UTF_8);
+        file.write(json);
     }
 
-    private static JsonObject read(Path file) {
-        if (!Files.isRegularFile(file)) {
-            return new JsonObject();
-        }
-        try {
-            JsonElement json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-            return json.isJsonObject() ? json.getAsJsonObject() : new JsonObject();
-        } catch (IOException | RuntimeException e) {
-            log.warn("Cannot read the project settings {}", file, e);
-            return new JsonObject();
-        }
+    private static JsonFile store(Path root) {
+        return new JsonFile(file(root), "the project settings");
     }
 
     private static String string(JsonObject json, String key) {

@@ -1,15 +1,12 @@
 package com.asdrucorp.intellip.project;
 
-import com.google.gson.Gson;
+import com.asdrucorp.intellip.store.JsonFile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -29,17 +26,16 @@ public final class RecentFolders {
 
     static final int MAX = 10;
     private static final Logger log = LoggerFactory.getLogger(RecentFolders.class);
-    private static final Gson GSON = new Gson();
 
     /** {@code file} is the active one of the {@code open} files, or null. */
     private record Entry(Path folder, Path file, List<Path> open) {
     }
 
-    private final Path file;
+    private final JsonFile file;
 
     /** @param file the JSON file, e.g. {@code ~/.intellip/recent-folders.json}; created on the first {@link #opened} */
     public RecentFolders(Path file) {
-        this.file = file;
+        this.file = new JsonFile(file, "the recent folders");
     }
 
     /** The recent folders that still exist, most recent first. */
@@ -117,34 +113,22 @@ public final class RecentFolders {
             object.add("open", open);
             json.add(object);
         });
-        try {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, GSON.toJson(json), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            log.warn("Cannot save the recent folders to {}", file, e);
-        }
+        file.writeOrWarn(json);
     }
 
     private List<Entry> read() {
-        if (!Files.isRegularFile(file)) {
+        JsonElement json = file.read().orElse(null);
+        if (json == null || !json.isJsonArray()) {
             return List.of();
         }
         try {
-            JsonElement json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
             List<Entry> entries = new ArrayList<>();
-            if (json.isJsonArray()) {
-                for (JsonElement element : json.getAsJsonArray()) {
-                    entry(element).ifPresent(entries::add);
-                }
+            for (JsonElement element : json.getAsJsonArray()) {
+                entry(element).ifPresent(entries::add);
             }
             return entries;
-        } catch (IOException | RuntimeException e) {
-            // RuntimeException covers malformed JSON and InvalidPathException.
-            if (e instanceof InvalidPathException) {
-                log.warn("Cannot read the recent folders from {}", file);
-            } else {
-                log.warn("Cannot read the recent folders from {}", file, e);
-            }
+        } catch (RuntimeException e) { // InvalidPathException
+            log.warn("Cannot read the recent folders from {}: {}", file.path(), e.getMessage());
             return List.of();
         }
     }

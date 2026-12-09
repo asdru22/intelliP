@@ -1,7 +1,7 @@
 package com.asdrucorp.intellip.pixelart;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.AtomicFiles;
+import com.asdrucorp.intellip.store.Json;
 import com.google.gson.JsonParseException;
 
 import java.io.IOException;
@@ -63,7 +63,6 @@ public final class PixelArtFiles {
     private final PngCodec codec;
     private final Path fallbackFolder;
     private final PaletteLibrary palettes;
-    private final Gson gson = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** How PNG files are read and written. */
     public PngCodec codec() {
@@ -140,9 +139,7 @@ public final class PixelArtFiles {
         }
         SidecarJson json = new SidecarJson(FORMAT, hash(bytes), sprite.width(), sprite.height(), sprite.active(),
                 sprite.palette().stream().map(Colors::hex).toList(), layers, sheetJson(sprite.sheet()));
-        Path sidecar = sidecar(root, png);
-        Files.createDirectories(sidecar.getParent());
-        Files.writeString(sidecar, gson.toJson(json), StandardCharsets.UTF_8);
+        AtomicFiles.writeString(sidecar(root, png), Json.PRETTY.toJson(json));
         return stamp(png);
     }
 
@@ -232,7 +229,7 @@ public final class PixelArtFiles {
             return Optional.empty();
         }
         try {
-            SidecarJson json = gson.fromJson(Files.readString(sidecar, StandardCharsets.UTF_8), SidecarJson.class);
+            SidecarJson json = Json.PRETTY.fromJson(Files.readString(sidecar, StandardCharsets.UTF_8), SidecarJson.class);
             return json == null || json.format() > FORMAT ? Optional.empty() : Optional.of(json);
         } catch (IOException | JsonParseException e) {
             return Optional.empty();

@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.misode;
 
+import com.asdrucorp.intellip.store.AtomicFiles;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.slf4j.Logger;
@@ -13,7 +14,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
@@ -87,10 +87,7 @@ public final class MisodeCatalog implements MisodeGeneratorSource {
         try {
             String body = new String(fetcher.fetch(configUrl), StandardCharsets.UTF_8);
             MisodeGenerators generators = read(body);
-            Files.createDirectories(cacheFile.getParent());
-            Path temp = Files.createTempFile(cacheFile.getParent(), "config", ".tmp");
-            Files.writeString(temp, body, StandardCharsets.UTF_8);
-            Files.move(temp, cacheFile, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.writeString(cacheFile, body);
             return generators;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

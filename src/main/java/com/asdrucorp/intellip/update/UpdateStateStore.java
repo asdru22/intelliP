@@ -1,16 +1,9 @@
 package com.asdrucorp.intellip.update;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.JsonFile;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -22,33 +15,18 @@ import java.time.format.DateTimeParseException;
  */
 public final class UpdateStateStore {
 
-    private static final Logger log = LoggerFactory.getLogger(UpdateStateStore.class);
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private final Path file;
+    private final JsonFile file;
 
     public UpdateStateStore(Path file) {
-        this.file = file;
+        this.file = new JsonFile(file, "the update state");
     }
 
     public synchronized UpdateState load() {
-        if (!Files.isRegularFile(file)) {
-            return UpdateState.DEFAULT;
-        }
-        try {
-            JsonElement element = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-            if (!element.isJsonObject()) {
-                return UpdateState.DEFAULT;
-            }
-            JsonObject json = element.getAsJsonObject();
-            JsonElement value = json.get("checkOnStartup");
-            boolean check = value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()
-                    || value.getAsBoolean();
-            return new UpdateState(check, string(json, "skipped"), instant(string(json, "lastCheck")));
-        } catch (IOException | RuntimeException e) {
-            log.warn("Cannot read the update state from {}", file, e);
-            return UpdateState.DEFAULT;
-        }
+        JsonObject json = file.readObject();
+        JsonElement value = json.get("checkOnStartup");
+        boolean check = value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isBoolean()
+                || value.getAsBoolean();
+        return new UpdateState(check, string(json, "skipped"), instant(string(json, "lastCheck")));
     }
 
     public synchronized void save(UpdateState state) {
@@ -60,12 +38,7 @@ public final class UpdateStateStore {
         if (state.lastCheck() != null) {
             json.addProperty("lastCheck", state.lastCheck().toString());
         }
-        try {
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            Files.writeString(file, GSON.toJson(json), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            log.warn("Cannot save the update state to {}", file, e);
-        }
+        file.writeOrWarn(json);
     }
 
     private static String string(JsonObject json, String key) {

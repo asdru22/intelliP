@@ -1,12 +1,12 @@
 package com.asdrucorp.intellip.ui.blockbench;
 
-import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.BlockbenchView;
+import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.Theme;
+import com.asdrucorp.intellip.store.Json;
 import com.asdrucorp.intellip.ui.browser.BrowserPane;
 import com.asdrucorp.intellip.ui.browser.ModeSwitch;
 import com.asdrucorp.intellip.ui.editor.EditorModeIcons;
-import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,7 +32,6 @@ public final class BlockbenchPanel extends JPanel implements BlockbenchView {
 
     private static final Logger log = LoggerFactory.getLogger(BlockbenchPanel.class);
     private static final String BRIDGE = BrowserPane.readScript("/blockbench/bridge.js");
-    private static final Gson GSON = new Gson();
 
     private final BrowserPane pane = new BrowserPane("Blockbench", "Setting up Blockbench",
             "Model editor by blockbench.net");
@@ -146,7 +145,7 @@ public final class BlockbenchPanel extends JPanel implements BlockbenchView {
         JsonObject images = new JsonObject();
         textures.forEach(images::addProperty);
         message.add("textures", images);
-        pane.execute("window.__intellip && window.__intellip.open(" + GSON.toJson(message) + ");");
+        pane.execute("window.__intellip && window.__intellip.open(" + Json.COMPACT.toJson(message) + ");");
     }
 
     @Override

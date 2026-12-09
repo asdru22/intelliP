@@ -1,9 +1,10 @@
 package com.asdrucorp.intellip.minecraft;
 
+import com.asdrucorp.intellip.store.AtomicFiles;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -165,14 +166,7 @@ public final class VanillaFiles {
             return target;
         }
         byte[] bytes = VanillaDataPack.entry(versionDir, path);
-        Files.createDirectories(target.getParent());
-        Path temporary = Files.createTempFile(target.getParent(), ".extract", ".tmp");
-        try {
-            Files.write(temporary, bytes);
-            Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(temporary);
-        }
+        AtomicFiles.write(target, bytes);
         return target;
     }
 

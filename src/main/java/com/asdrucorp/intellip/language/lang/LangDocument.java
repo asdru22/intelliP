@@ -1,12 +1,11 @@
 package com.asdrucorp.intellip.language.lang;
 
 import com.asdrucorp.intellip.language.json.JsonDocument;
-import com.asdrucorp.intellip.language.json.JsonNode;
 import com.asdrucorp.intellip.language.json.JsonNode.Member;
 import com.asdrucorp.intellip.language.json.JsonNode.ObjectNode;
 import com.asdrucorp.intellip.language.json.JsonNode.StringNode;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.language.json.JsonNode;
+import com.asdrucorp.intellip.store.Json;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -22,7 +21,6 @@ import java.util.Map;
  */
 public record LangDocument(String text, Map<String, String> entries, boolean valid) {
 
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
     private static final String INDENT = "  ";
 
     public static LangDocument parse(String text) {
@@ -51,8 +49,8 @@ public record LangDocument(String text, Map<String, String> entries, boolean val
         if (!valid) {
             throw new IllegalStateException("the file is not a valid JSON object");
         }
-        String quoted = GSON.toJson(value);
-        String entry = GSON.toJson(key) + ": " + quoted;
+        String quoted = Json.COMPACT.toJson(value);
+        String entry = Json.COMPACT.toJson(key) + ": " + quoted;
         JsonNode root = JsonDocument.parse(text).root();
         if (!(root instanceof ObjectNode object)) {
             return "{\n" + INDENT + entry + "\n}\n";

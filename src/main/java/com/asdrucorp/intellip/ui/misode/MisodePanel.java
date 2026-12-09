@@ -4,10 +4,10 @@ import com.asdrucorp.intellip.misode.PackMirror;
 import com.asdrucorp.intellip.presenter.EditorMode;
 import com.asdrucorp.intellip.presenter.MisodeView;
 import com.asdrucorp.intellip.presenter.Theme;
+import com.asdrucorp.intellip.store.Json;
 import com.asdrucorp.intellip.ui.browser.BrowserPane;
 import com.asdrucorp.intellip.ui.browser.ModeSwitch;
 import com.asdrucorp.intellip.ui.editor.EditorModeIcons;
-import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -36,7 +36,6 @@ public final class MisodePanel extends JPanel implements MisodeView {
 
     private static final Logger log = LoggerFactory.getLogger(MisodePanel.class);
     private static final String BRIDGE = BrowserPane.readScript("/misode/bridge.js");
-    private static final Gson GSON = new Gson();
 
     private final BrowserPane pane = new BrowserPane("misode", "Setting up misode", "Generators by misode.github.io");
     private final ModeSwitch<EditorMode> modeSwitch;
@@ -79,7 +78,7 @@ public final class MisodePanel extends JPanel implements MisodeView {
                 .add(EditorMode.TEXT, EditorModeIcons.text(), "Text", "Editor only")
                 .add(EditorMode.SPLIT, EditorModeIcons.split(), "Split", "Editor and misode side by side, synced as you type")
                 .add(EditorMode.VIEW, EditorModeIcons.misode(), "misode", "misode only");
-        pane.setBridge(() -> BRIDGE.replace("%THEME%", theme).replace("'%MIRROR_ROOT%'", GSON.toJson(mirrorRoot)));
+        pane.setBridge(() -> BRIDGE.replace("%THEME%", theme).replace("'%MIRROR_ROOT%'", Json.COMPACT.toJson(mirrorRoot)));
         pane.setMessageHandler(this::receive);
         pane.setFailureHandler(error -> listener.onPageFailed(error));
     }
@@ -165,7 +164,7 @@ public final class MisodePanel extends JPanel implements MisodeView {
 
     @Override
     public void sendText(String text) {
-        pane.execute("window.__intellip && window.__intellip.setText(" + GSON.toJson(text) + ");");
+        pane.execute("window.__intellip && window.__intellip.setText(" + Json.COMPACT.toJson(text) + ");");
     }
 
     @Override
@@ -198,7 +197,7 @@ public final class MisodePanel extends JPanel implements MisodeView {
             meta.addProperty("version", project.version());
             message.add("project", meta);
         }
-        pane.execute("window.__intellip && window.__intellip.mirror(" + GSON.toJson(message) + ");");
+        pane.execute("window.__intellip && window.__intellip.mirror(" + Json.COMPACT.toJson(message) + ");");
     }
 
     @Override

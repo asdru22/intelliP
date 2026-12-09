@@ -1,18 +1,11 @@
 package com.asdrucorp.intellip.settings;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.JsonFile;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -29,19 +22,16 @@ import java.util.Map;
  */
 public final class SettingsStore {
 
-    private static final Logger log = LoggerFactory.getLogger(SettingsStore.class);
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-
-    private final Path file;
+    private final JsonFile file;
 
     /** @param file the JSON file, e.g. {@code ~/.intellip/settings.json}; created on the first {@link #save} */
     public SettingsStore(Path file) {
-        this.file = file;
+        this.file = new JsonFile(file, "the settings");
     }
 
     /** The stored settings, each missing value taken from {@code defaults}. */
     public synchronized UserSettings load(UserSettings defaults) {
-        JsonObject json = read();
+        JsonObject json = file.readObject();
         return new UserSettings(
                 string(json, "theme", defaults.theme()),
                 integer(json, "treeIndent", defaults.treeIndent()),
@@ -51,7 +41,7 @@ public final class SettingsStore {
     }
 
     public synchronized void save(UserSettings settings) {
-        JsonObject json = read();
+        JsonObject json = file.readObject();
         json.addProperty("theme", settings.theme());
         json.addProperty("treeIndent", settings.treeIndent());
         json.addProperty("wordWrap", settings.wordWrap());
@@ -66,26 +56,7 @@ public final class SettingsStore {
         imageEditor.addProperty("paletteWidth", settings.sidebars().palette());
         imageEditor.addProperty("sideWidth", settings.sidebars().side());
         json.add("imageEditor", imageEditor);
-        try {
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            Files.writeString(file, GSON.toJson(json), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            log.warn("Cannot save the settings to {}", file, e);
-        }
-    }
-
-    /** The file's object, keeping keys this version does not know; empty when missing or unreadable. */
-    private JsonObject read() {
-        if (!Files.isRegularFile(file)) {
-            return new JsonObject();
-        }
-        try {
-            JsonElement json = JsonParser.parseString(Files.readString(file, StandardCharsets.UTF_8));
-            return json.isJsonObject() ? json.getAsJsonObject() : new JsonObject();
-        } catch (IOException | RuntimeException e) {
-            log.warn("Cannot read the settings from {}", file, e);
-            return new JsonObject();
-        }
+        file.writeOrWarn(json);
     }
 
     /** The stored keymap changes; unknown actions and unreadable shortcuts are skipped. */

@@ -1,8 +1,7 @@
 package com.asdrucorp.intellip.project;
 
 import com.asdrucorp.intellip.language.DataPackLayout;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.asdrucorp.intellip.store.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -46,7 +45,6 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
 
     private static final Pattern NAMESPACE = Pattern.compile("[a-z0-9_.\\-]+");
     private static final Pattern PATH = Pattern.compile("[a-z0-9_.\\-]+(/[a-z0-9_.\\-]+)*");
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /**
      * The files of one item in a project: data pack files below {@code data}, resource pack files below {@code assets}
@@ -140,7 +138,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
     public static String modifiersText(List<JsonElement> functions) {
         List<String> parts = new ArrayList<>();
         for (JsonElement function : functions) {
-            parts.add(GSON.toJson(function));
+            parts.add(Json.PRETTY.toJson(function));
         }
         return String.join(",\n", parts);
     }
@@ -192,7 +190,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
     public String lootTable() {
         JsonObject customData = new JsonObject();
         customData.addProperty("type", "minecraft:set_custom_data");
-        customData.addProperty("tag", "{" + namespace + ":{id:" + GSON.toJson(path) + "}}");
+        customData.addProperty("tag", "{" + namespace + ":{id:" + Json.PRETTY.toJson(path) + "}}");
 
         JsonObject components = new JsonObject();
         components.addProperty("minecraft:item_model", id());
@@ -230,7 +228,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         JsonObject root = new JsonObject();
         root.add("pools", pools);
         root.addProperty("random_sequence", lootTableId());
-        return GSON.toJson(root) + "\n";
+        return Json.PRETTY.toJson(root) + "\n";
     }
 
     /** The item model definition ({@code assets/<ns>/items/<path>.json}): the model below. */
@@ -240,7 +238,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         model.addProperty("model", modelId());
         JsonObject root = new JsonObject();
         root.add("model", model);
-        return GSON.toJson(root) + "\n";
+        return Json.PRETTY.toJson(root) + "\n";
     }
 
     /** The model ({@code assets/<ns>/models/item/<path>.json}): a flat item of the texture. */
@@ -250,7 +248,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         JsonObject root = new JsonObject();
         root.addProperty("parent", "minecraft:item/generated");
         root.add("textures", textures);
-        return GSON.toJson(root) + "\n";
+        return Json.PRETTY.toJson(root) + "\n";
     }
 
     /** {@code brt:item/minigun}: the model's id, and its texture's. */
