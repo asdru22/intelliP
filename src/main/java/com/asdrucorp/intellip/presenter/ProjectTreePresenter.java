@@ -224,6 +224,12 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         host.openFile(file, false);
     }
 
+    /** New File from an editor tab's menu: creates it in the tab's folder. */
+    @EventListener
+    public void onEditorNewFile(EditorEvent.NewFileRequested event) {
+        onNewFileRequested(event.folder());
+    }
+
     @Override
     public void onNewFileRequested(Path selected) {
         startCreate(selected, false);

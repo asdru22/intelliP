@@ -113,6 +113,12 @@ public class SymbolIndexer {
         this.resourcePacks = resourcePacks;
     }
 
+    /** An open file's text changed in the editor, or its tab closed. */
+    @EventListener
+    public void onTextChanged(EditorEvent.TextChanged event) {
+        documentChanged(event.file(), event.text());
+    }
+
     /** The text of {@code file}'s tab changed, or its tab closed ({@code text} null): the disk counts again. */
     public void documentChanged(Path file, String text) {
         if (file == null || !file.getFileName().toString().endsWith(FUNCTION_EXTENSION) && LangFile.of(file).isEmpty()) {

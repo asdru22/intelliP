@@ -38,8 +38,10 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The editor area: a JetBrains-style tab strip ({@link #tabStrip()}, laid out by the frame above the editors) and one
@@ -274,32 +276,23 @@ public final class EditorTabsPanel extends JPanel implements EditorTabsView {
         this.listener = listener;
     }
 
-    @Override
-    public EditorView addTab(int index, String name, String tooltip) {
-        EditorPanel editor = new EditorPanel();
-        insert(index, editor, editor, name, tooltip);
-        return editor;
-    }
+    /** The content of each kind of tab, by the type the presenter asks for. A new kind of tab adds its panel here. */
+    private static final Map<Class<? extends TabView>, Supplier<? extends JComponent>> CONTENTS = Map.of(
+            EditorView.class, EditorPanel::new,
+            PixelEditorView.class, PixelEditorPanel::new,
+            SoundView.class, SoundPanel::new,
+            StructureView.class, StructurePanel::new);
 
     @Override
-    public PixelEditorView addImageTab(int index, String name, String tooltip) {
-        PixelEditorPanel editor = new PixelEditorPanel();
-        insert(index, editor, editor, name, tooltip);
-        return editor;
-    }
-
-    @Override
-    public SoundView addSoundTab(int index, String name, String tooltip) {
-        SoundPanel player = new SoundPanel();
-        insert(index, player, player, name, tooltip);
-        return player;
-    }
-
-    @Override
-    public StructureView addStructureTab(int index, String name, String tooltip) {
-        StructurePanel preview = new StructurePanel();
-        insert(index, preview, preview, name, tooltip);
-        return preview;
+    public <V extends TabView> V addTab(int index, String name, String tooltip, Class<V> type) {
+        Supplier<? extends JComponent> content = CONTENTS.get(type);
+        if (content == null) {
+            throw new IllegalArgumentException("No tab content for " + type.getSimpleName());
+        }
+        JComponent editor = content.get();
+        V tab = type.cast(editor);
+        insert(index, editor, tab, name, tooltip);
+        return tab;
     }
 
     private void insert(int index, JComponent editor, TabView tab, String name, String tooltip) {

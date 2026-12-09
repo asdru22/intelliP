@@ -8,6 +8,7 @@ import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.Languages;
+import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.json.JsonLanguageSupport;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
 import com.asdrucorp.intellip.app.ImageIoPngCodec;
@@ -22,7 +23,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -147,37 +150,31 @@ class EditorPresenterTest {
         }
 
         @Override
-        public EditorView addTab(int index, String name, String tooltip) {
-            FakeEditorView editor = new FakeEditorView();
-            editor.title = name;
-            order.add(index, editor);
+        public <V extends TabView> V addTab(int index, String name, String tooltip, Class<V> type) {
+            TabView tab;
+            if (type == EditorView.class) {
+                FakeEditorView editor = new FakeEditorView();
+                editor.title = name;
+                tab = editor;
+            } else if (type == PixelEditorView.class) {
+                PixelEditorPresenterTest.FakePixelView image = new PixelEditorPresenterTest.FakePixelView();
+                image.title = name;
+                tab = image;
+            } else if (type == SoundView.class) {
+                SoundPresenterTest.FakeSoundView sound = new SoundPresenterTest.FakeSoundView();
+                sound.title = name;
+                tab = sound;
+            } else if (type == StructureView.class) {
+                StructurePresenterTest.FakeStructureView structure = new StructurePresenterTest.FakeStructureView();
+                structure.title = name;
+                tab = structure;
+            } else {
+                throw new IllegalArgumentException("No tab content for " + type.getSimpleName());
+            }
+            order.add(index, tab);
             tabs.clear();
             order.stream().filter(FakeEditorView.class::isInstance).map(FakeEditorView.class::cast).forEach(tabs::add);
-            return editor;
-        }
-
-        @Override
-        public PixelEditorView addImageTab(int index, String name, String tooltip) {
-            PixelEditorPresenterTest.FakePixelView image = new PixelEditorPresenterTest.FakePixelView();
-            image.title = name;
-            order.add(index, image);
-            return image;
-        }
-
-        @Override
-        public SoundView addSoundTab(int index, String name, String tooltip) {
-            SoundPresenterTest.FakeSoundView sound = new SoundPresenterTest.FakeSoundView();
-            sound.title = name;
-            order.add(index, sound);
-            return sound;
-        }
-
-        @Override
-        public StructureView addStructureTab(int index, String name, String tooltip) {
-            StructurePresenterTest.FakeStructureView structure = new StructurePresenterTest.FakeStructureView();
-            structure.title = name;
-            order.add(index, structure);
-            return structure;
+            return type.cast(tab);
         }
 
         @Override
@@ -229,8 +226,31 @@ class EditorPresenterTest {
     private final FakeTabsView tabs = new FakeTabsView();
     /** What the presenter shows in the status bar. */
     private final List<String> messages = new ArrayList<>();
-    private final EditorPresenter presenter = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run,
-            (message, busy) -> messages.add(message));
+    /** Who follows the editor's events in a test; each test adds what it listens to with {@link #on}. */
+    private final List<Consumer<EditorEvent>> listeners = new ArrayList<>();
+    private final EditorEvents events = event -> List.copyOf(listeners).forEach(listener -> listener.accept(event));
+    private final EditorPresenter presenter = editor(ReadOnlyFiles.NONE, List.of(), Optional::empty);
+
+    /** An editor with the bundled grammar, synchronous threads and the tab kinds given (none: text only). */
+    private EditorPresenter editor(ReadOnlyFiles readOnly, List<TabKind> kinds, Supplier<Optional<Path>> root) {
+        return new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, Runnable::run,
+                (message, busy) -> messages.add(message), root, readOnly, events, kinds);
+    }
+
+    /** A text-only editor for tests of other presenters. */
+    static EditorPresenter textOnly(LanguagesProvider languages) {
+        return new EditorPresenter(languages, Runnable::run, Runnable::run, Runnable::run, StatusSink.NONE,
+                Optional::empty, ReadOnlyFiles.NONE, EditorEvents.NONE, List.of());
+    }
+
+    /** Calls {@code listener} with every event of {@code type} the editor publishes from now on. */
+    private <E extends EditorEvent> void on(Class<E> type, Consumer<E> listener) {
+        listeners.add(event -> {
+            if (type.isInstance(event)) {
+                listener.accept(type.cast(event));
+            }
+        });
+    }
 
     /** The selected tab's editor. */
     private FakeEditorView editor() {
@@ -242,7 +262,7 @@ class EditorPresenterTest {
         Path vanilla = Files.createDirectories(dir.resolve("cache/26.3/vanilla/data/minecraft/recipe"));
         Path recipe = Files.writeString(vanilla.resolve("stick.json"), "{}");
         Path own = Files.writeString(dir.resolve("own.mcfunction"), "say hi");
-        presenter.setReadOnlyFiles(file -> file.startsWith(dir.resolve("cache")));
+        EditorPresenter presenter = editor(new ReadOnlyFiles(dir.resolve("cache")), List.of(), Optional::empty);
         presenter.attach(tabs);
 
         presenter.openFile(recipe);
@@ -288,7 +308,7 @@ class EditorPresenterTest {
     @Test
     void textChangesProduceDiagnosticsAndProblemCount() {
         List<Integer> counts = new ArrayList<>();
-        presenter.setProblemObserver(counts::add);
+        on(EditorEvent.ProblemsCounted.class, event -> counts.add(event.count()));
         presenter.attach(tabs);
         counts.clear();
 
@@ -358,7 +378,7 @@ class EditorPresenterTest {
     @Test
     void linkClicksGoToTheLinkObserver() {
         List<DocumentLink> opened = new ArrayList<>();
-        presenter.setLinkObserver(opened::add);
+        on(EditorEvent.LinkActivated.class, event -> opened.add(event.link()));
         presenter.attach(tabs);
         var link = new DocumentLink(9, 21, "my_pack:tick", "my_pack/function/tick.mcfunction");
 
@@ -524,7 +544,7 @@ class EditorPresenterTest {
     @Test
     void caretMovesAreForwarded() {
         List<String> positions = new ArrayList<>();
-        presenter.setCaretObserver((line, column) -> positions.add(line + ":" + column));
+        on(EditorEvent.CaretMoved.class, event -> positions.add(event.line() + ":" + event.column()));
         presenter.attach(tabs);
         positions.clear();
         editor().listener.onCaretMoved(3, 7);
@@ -583,8 +603,8 @@ class EditorPresenterTest {
                 events.add("text " + text);
             }
         });
-        presenter.setProblemObserver(problems::add);
-        presenter.setCaretObserver((line, column) -> carets.add(line + ":" + column));
+        on(EditorEvent.ProblemsCounted.class, event -> problems.add(event.count()));
+        on(EditorEvent.CaretMoved.class, event -> carets.add(event.line() + ":" + event.column()));
         presenter.attach(tabs);
         presenter.openFile(a);
         editor().listener.onCaretMoved(1, 4);
@@ -657,7 +677,7 @@ class EditorPresenterTest {
         Path a = Files.writeString(dir.resolve("a.mcfunction"), "say a");
         Path b = Files.writeString(dir.resolve("b.mcfunction"), "say b");
         List<Integer> changes = new ArrayList<>();
-        presenter.setTabsObserver(() -> changes.add(presenter.openFiles().size()));
+        on(EditorEvent.OpenFilesChanged.class, event -> changes.add(presenter.openFiles().size()));
         presenter.attach(tabs);
         presenter.openFile(a);
         presenter.openFile(b);
@@ -685,7 +705,7 @@ class EditorPresenterTest {
             public void textChanged(String text) {
             }
         });
-        presenter.setProblemObserver(problems::add);
+        on(EditorEvent.ProblemsCounted.class, event -> problems.add(event.count()));
         presenter.attach(tabs);
         presenter.openFile(a);
         opened.clear();
@@ -743,7 +763,7 @@ class EditorPresenterTest {
     void newFileFromATabMenuAsksForTheFilesFolder(@TempDir Path dir) throws IOException {
         Path a = Files.writeString(dir.resolve("a.mcfunction"), "say a");
         List<Path> asked = new ArrayList<>();
-        presenter.setNewFileObserver(asked::add);
+        on(EditorEvent.NewFileRequested.class, event -> asked.add(event.folder()));
         presenter.attach(tabs);
         presenter.openFile(a);
 
@@ -912,11 +932,13 @@ class EditorPresenterTest {
     }
 
     private EditorPresenter withImages(Path dir) {
-        EditorPresenter images = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, StatusSink.NONE,
-                PixelEditorPresenter.Factory.of(new PixelArtFiles(new ImageIoPngCodec(), dir.resolve("fallback"))),
-                SoundPresenter.Factory.NONE,
-                StructurePresenter.Factory.of(new ImageIoPngCodec(), Runnable::run, Runnable::run));
-        images.setProjectRoot(() -> Optional.of(dir));
+        FakeWorkspace workspace = new FakeWorkspace(dir);
+        EditorPresenter images = editor(ReadOnlyFiles.NONE, List.of(
+                new ImageTabKind(PixelEditorPresenter.Factory.of(
+                        new PixelArtFiles(new ImageIoPngCodec(), dir.resolve("fallback"))), StatusSink.NONE, workspace,
+                        events),
+                new StructureTabKind(StructurePresenter.Factory.of(new ImageIoPngCodec(), Runnable::run, Runnable::run),
+                        StatusSink.NONE, workspace, Runnable::run)), workspace::root);
         images.attach(tabs);
         return images;
     }
@@ -1003,9 +1025,9 @@ class EditorPresenterTest {
     @Test
     void oggOpensInASoundPlayerThatStopsWhenItsTabCloses(@TempDir Path dir) throws IOException {
         SoundPresenterTest.FakeOutput output = new SoundPresenterTest.FakeOutput();
-        EditorPresenter sounds = new EditorPresenter(() -> fallback, Runnable::run, Runnable::run, StatusSink.NONE,
-                PixelEditorPresenter.Factory.NONE, SoundPresenter.Factory.of(output, Runnable::run, Runnable::run),
-                StructurePresenter.Factory.NONE);
+        EditorPresenter sounds = editor(ReadOnlyFiles.NONE,
+                List.of(new SoundTabKind(SoundPresenter.Factory.of(output, Runnable::run, Runnable::run),
+                        StatusSink.NONE)), Optional::empty);
         sounds.attach(tabs);
         Path beep = SoundPresenterTest.copy("beep.ogg", dir.resolve("sounds/beep.ogg"));
         byte[] bytes = Files.readAllBytes(beep);

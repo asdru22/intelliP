@@ -8,6 +8,7 @@ import com.asdrucorp.intellip.settings.Shortcut;
 import com.asdrucorp.intellip.settings.SidebarWidths;
 import com.asdrucorp.intellip.settings.UserSettings;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -78,6 +79,11 @@ public class SettingsPresenter implements SettingsView.Listener {
         host.setWordWrap(settings.wordWrap());
         host.applyKeymap(settings.keymap());
         host.setSidebars(settings.sidebars());
+    }
+
+    @EventListener
+    public void onSidebarsResized(EditorEvent.SidebarsResized event) {
+        sidebarsResized(event.widths());
     }
 
     /** The user dragged the image editor's side columns: their widths are kept for the next start. */

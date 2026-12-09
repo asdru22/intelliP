@@ -17,13 +17,11 @@ import com.asdrucorp.intellip.project.RecentFolders;
 import com.asdrucorp.intellip.project.Workspace;
 import com.asdrucorp.intellip.settings.Keymap;
 import com.asdrucorp.intellip.settings.SidebarWidths;
-import com.asdrucorp.intellip.structure.AssetSource;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -59,8 +57,8 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
     private final UpdatePresenter updatePresenter;
     private final NewItemPresenter newItemPresenter;
     private final StructureCopyPresenter structureCopyPresenter;
-    /** The Minecraft cache: files below it (vanilla files read out of the jars) open read-only. */
-    private final Path minecraftCache;
+    /** Keeps the image editor's side columns. */
+    private final ImageTabKind imageTabs;
     private final RecentFolders recentFolders;
     private final LanguagesProvider languages;
     private final UiExecutor ui;
@@ -86,7 +84,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
                          SymbolIndexer symbolIndexer, VanillaPresenter vanillaPresenter,
                          OutlinePresenter outlinePresenter,
                          UpdatePresenter updatePresenter, NewItemPresenter newItemPresenter,
-                         StructureCopyPresenter structureCopyPresenter,
+                         StructureCopyPresenter structureCopyPresenter, ImageTabKind imageTabs,
                          RecentFolders recentFolders,
                          LanguagesProvider languages, UiExecutor ui, StatusLine statusLine,
                          AppLifecycle lifecycle, IntelliPProperties properties) {
@@ -112,7 +110,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         this.updatePresenter = updatePresenter;
         this.newItemPresenter = newItemPresenter;
         this.structureCopyPresenter = structureCopyPresenter;
-        this.minecraftCache = properties.minecraft().resolvedCacheDir().toAbsolutePath().normalize();
+        this.imageTabs = imageTabs;
         this.recentFolders = recentFolders;
         this.languages = languages;
         this.ui = ui;
@@ -151,26 +149,13 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
 
             @Override
             public void setSidebars(SidebarWidths widths) {
-                editorPresenter.setSidebars(widths);
+                imageTabs.setSidebars(widths);
             }
         });
-        editorPresenter.setSidebarsObserver(settingsPresenter::sidebarsResized);
         projectSettingsPresenter.attach(view.projectSettings(), editorPresenter);
         searchPresenter.attach(view.search(), editorPresenter, editorPresenter::openFiles);
         view.setGrammarDescription(languages.languages().game().description());
         view.setCaretPosition(1, 1);
-        editorPresenter.setCaretObserver((line, column) -> {
-            view.setCaretPosition(line, column);
-            outlinePresenter.caretMoved(line, column);
-        });
-        editorPresenter.setProblemObserver(view::setProblemCount);
-        editorPresenter.setLinkObserver(this::openLink);
-        editorPresenter.setNewFileObserver(projectTreePresenter::onNewFileRequested);
-        editorPresenter.setTabsObserver(() -> {
-            rememberOpenFiles();
-            gitPresenter.openFilesChanged();
-        });
-        editorPresenter.setProjectRoot(workspace::root);
         // Models open in Blockbench, not in misode's model generator.
         misodePresenter.setClaimedFiles(file -> blockbenchPresenter.claims(file) || soundsPresenter.claims(file));
         misodePresenter.attach(view.misode(), editorPresenter);
@@ -214,24 +199,12 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             public void textChanged(String text) {
             }
         });
-        editorPresenter.setTextObserver(symbolIndexer::documentChanged);
         symbolIndexer.setListener(editorPresenter::setSymbols);
         dataPackIndexer.setScanListener((dataPacks, files) -> {
             symbolIndexer.projectScanned(dataPacks, files);
             gitPresenter.refreshSoon();
         });
         symbolIndexer.setResourcePacks(workspace::resourcePacks);
-        editorPresenter.setReadOnlyFiles(file -> file.toAbsolutePath().normalize().startsWith(minecraftCache));
-        editorPresenter.setStructureAssets(() -> {
-            List<AssetSource> sources = new ArrayList<>();
-            sources.add(AssetSource.folders(workspace.resourcePacks()));
-            Optional<Path> clientJar = vanillaPresenter.files().clientJar();
-            if (clientJar.isPresent()) {
-                sources.add(AssetSource.jar(clientJar.get()));
-            }
-            return AssetSource.chain(sources);
-        });
-        editorPresenter.setStructureWorld(() -> workspace.worldStructures(workspace.structureRules()));
         outlinePresenter.attach(view.outline(), new OutlinePresenter.Host() {
             @Override
             public Optional<LanguageSupport> activeLanguage() {
@@ -297,6 +270,33 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             onExitRequested();
         });
         updatePresenter.startupCheck();
+    }
+
+    /** The editor's caret moved, or another tab became active. */
+    @EventListener
+    public void onCaretMoved(EditorEvent.CaretMoved event) {
+        MainView current = view;
+        if (current != null) {
+            current.setCaretPosition(event.line(), event.column());
+        }
+    }
+
+    @EventListener
+    public void onProblemsCounted(EditorEvent.ProblemsCounted event) {
+        MainView current = view;
+        if (current != null) {
+            current.setProblemCount(event.count());
+        }
+    }
+
+    @EventListener
+    public void onLinkActivated(EditorEvent.LinkActivated event) {
+        openLink(event.link());
+    }
+
+    @EventListener
+    public void onOpenFilesChanged(EditorEvent.OpenFilesChanged event) {
+        rememberOpenFiles();
     }
 
     /** Remembers the editor's tabs as the open folder's, so the next startup or opening of the folder reopens them. */

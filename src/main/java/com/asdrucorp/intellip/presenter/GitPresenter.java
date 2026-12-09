@@ -256,6 +256,11 @@ public class GitPresenter implements GitView.Listener {
     }
 
     /** The editor's tabs changed: files opened since get the text their changed lines are marked against. */
+    @EventListener
+    public void onOpenFilesChanged(EditorEvent.OpenFilesChanged event) {
+        openFilesChanged();
+    }
+
     public void openFilesChanged() {
         if (view != null) {
             updateBaseTexts();

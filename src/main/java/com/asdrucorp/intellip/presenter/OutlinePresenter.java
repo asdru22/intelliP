@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.presenter;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.OutlineNode;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Path;
@@ -72,6 +73,11 @@ public class OutlinePresenter implements OutlineView.Listener, DocumentObserver 
     public void textChanged(String text) {
         this.text = text;
         update();
+    }
+
+    @EventListener
+    public void onCaretMoved(EditorEvent.CaretMoved event) {
+        caretMoved(event.line(), event.column());
     }
 
     /** The active document's caret moved (1-based). UI thread. */

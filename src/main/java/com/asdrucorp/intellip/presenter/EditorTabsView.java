@@ -2,7 +2,7 @@ package com.asdrucorp.intellip.presenter;
 
 /**
  * The passive editor area: one tab per open document, each with its own content: an {@link EditorView} for text, a
- * {@link PixelEditorView} for images. It shows the tabs it is told about, in the order given, and reports which tab the
+ * {@link PixelEditorView} for images, and so on ({@link #addTab}). It shows the tabs it is told about, in the order given, and reports which tab the
  * user picks or closes. Programmatic changes ({@link #selectTab}, {@link #closeTab}) are not reported back.
  */
 public interface EditorTabsView {
@@ -29,22 +29,15 @@ public interface EditorTabsView {
     void setListener(Listener listener);
 
     /**
-     * Adds a tab with a new, empty editor at {@code index} (0 = first) and returns that editor. The tab is not
-     * selected.
+     * Adds a tab at {@code index} (0 = first) with new, empty content of {@code type} ({@link EditorView} for text,
+     * {@link PixelEditorView}, {@link SoundView}, {@link StructureView}) and returns that content. The tab is not
+     * selected. A new kind of tab ({@code TabKind}) registers its content type with the view.
      *
      * @param name    the file name, shown as the tab's title (its extension picks the icon)
      * @param tooltip shown when hovering the tab, e.g. the file's full path; null for none
+     * @throws IllegalArgumentException if the view has no content of {@code type}
      */
-    EditorView addTab(int index, String name, String tooltip);
-
-    /** Like {@link #addTab}, with a new, empty pixel editor. */
-    PixelEditorView addImageTab(int index, String name, String tooltip);
-
-    /** Like {@link #addTab}, with a new, empty sound player. */
-    SoundView addSoundTab(int index, String name, String tooltip);
-
-    /** Like {@link #addTab}, with a new, empty structure preview. */
-    StructureView addStructureTab(int index, String name, String tooltip);
+    <V extends TabView> V addTab(int index, String name, String tooltip, Class<V> type);
 
     /** Updates a tab after its file was renamed, moved or deleted ({@code deleted} marks the title). */
     void setTab(TabView tab, String name, String tooltip, boolean deleted);

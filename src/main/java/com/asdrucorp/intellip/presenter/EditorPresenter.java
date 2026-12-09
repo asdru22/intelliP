@@ -2,24 +2,16 @@ package com.asdrucorp.intellip.presenter;
 
 import com.asdrucorp.intellip.git.LineChange;
 import com.asdrucorp.intellip.git.LineDiff;
-import com.asdrucorp.intellip.language.Breadcrumb;
 import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
-import com.asdrucorp.intellip.language.ExtractFunction;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
-import com.asdrucorp.intellip.minecraft.VanillaFilesChangedEvent;
 import com.asdrucorp.intellip.misode.JsonSync;
-import com.asdrucorp.intellip.pixelart.PixelArtFiles;
-import com.asdrucorp.intellip.project.WorldStructures;
-import com.asdrucorp.intellip.settings.SidebarWidths;
-import com.asdrucorp.intellip.sound.OggVorbis;
-import com.asdrucorp.intellip.structure.AssetSource;
-import com.asdrucorp.intellip.structure.NbtIo;
+import com.asdrucorp.intellip.project.Workspace;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -30,7 +22,6 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.Comparator;
@@ -38,10 +29,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
-import java.util.function.IntConsumer;
-import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -51,9 +38,13 @@ import java.util.stream.Stream;
  * The language support handed to an editor is the active Minecraft version's, extended with the open project's data
  * pack files ({@link #setDataPackFiles}) so completion suggests the project's own functions, advancements, loot tables
  * and tags, and chosen for the document's file ({@link Languages#forFile}): functions, JSON that knows which kind
- * of data pack file it is, or plain text. PNG files open in a pixel editor instead ({@link PixelEditorPresenter}) and
- * {@code .ogg} files in a sound player ({@link SoundPresenter}), which have no text: for them the text methods answer as
- * if no text were open.
+ * of data pack file it is, or plain text.
+ *
+ * <p>Files that are not text open in a tab of their {@link TabKind} (PNG images, {@code .ogg} sounds, {@code .nbt}
+ * structures): the first kind that accepts a file opens it. Those tabs have no text: the text methods answer for them
+ * as if no text were open. The editor actions of text tabs live in their own classes ({@link ReformatAction},
+ * {@link ExtractFunctionAction}, {@link FunctionWordExpander}, {@link BreadcrumbsUpdater}); what other presenters follow
+ * goes out as {@link EditorEvent}s.
  *
  * <p>The public methods act on the <em>active</em> document, the selected tab's ({@link #text}, {@link #save},
  * {@link #goToLine} …). Like JetBrains IDEs, a modified file is saved when its tab is left or closed. The bundled sample
@@ -62,23 +53,16 @@ import java.util.stream.Stream;
 @Component
 public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument, OpenDocuments {
 
-    /** Receives caret positions (1-based line and column). */
-    @FunctionalInterface
-    public interface CaretObserver {
-        void caretMoved(int line, int column);
-    }
-
     private static final String SAMPLE = "/samples/example.mcfunction";
     private static final String SAMPLE_TITLE = "example.mcfunction";
     /** Larger files are not opened: the editor re-analyzes the whole text on every edit. */
     private static final long MAX_FILE_BYTES = 4L * 1024 * 1024;
 
     /**
-     * One open tab. What it shows decides what it can do: a {@link TextDocument} is edited as text, an
-     * {@link ImageDocument} in the pixel editor, a {@link SoundDocument} and a {@link StructureDocument} are only looked
-     * at. Fields read by the analysis thread are volatile.
+     * One open tab. A {@link TextDocument} is edited as text here; a {@link KindDocument} is a tab of a
+     * {@link TabKind}, which does the rest. Fields read by the analysis thread are volatile.
      */
-    private abstract sealed class Document permits TextDocument, ImageDocument, SoundDocument, StructureDocument {
+    private abstract sealed class Document permits TextDocument, KindDocument {
         final TabView tab;
         /** The file, or null for the sample. */
         volatile Path file;
@@ -93,16 +77,16 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
 
         /** The text shown, for the presenters that follow the active document; empty for tabs without text. */
-        String text() {
+        public String text() {
             return "";
         }
 
         /** The caret's 1-based line and column, and the problem count, the status bar shows while the tab is active. */
-        int line() {
+        public int line() {
             return 1;
         }
 
-        int column() {
+        public int column() {
             return 1;
         }
 
@@ -114,9 +98,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         abstract boolean edited();
 
         /** Writes the content to {@code target}; returns false for content that is never edited, which writes nothing. */
-        boolean write(Path target) throws IOException {
-            return false;
-        }
+        abstract boolean write(Path target) throws IOException;
 
         /** Reads the file again if it changed on disk and the tab has no edits. */
         void reloadIfChanged(Path current) throws IOException {
@@ -127,12 +109,16 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
             reloadIfChanged(current);
         }
 
+        /** The file was renamed, moved or deleted, or is back. */
+        void fileChanged() {
+        }
+
         /** The tab closed: stops what it still runs (playing, loading). */
         void dispose() {
         }
 
         /** A file the user may look at but not change (a vanilla file): never saved. */
-        boolean readOnly() {
+        public boolean readOnly() {
             Path current = file;
             return current != null && readOnlyFiles.test(current);
         }
@@ -142,7 +128,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
 
         String name() {
-            return file == null ? SAMPLE_TITLE : nameOf(file);
+            return file == null ? SAMPLE_TITLE : TabKind.nameOf(file);
         }
 
         String title() {
@@ -159,7 +145,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     }
 
     /** A tab whose text is edited in a code editor, with the language of its file. */
-    private final class TextDocument extends Document implements EditorView.Listener {
+    private final class TextDocument extends Document implements EditorView.Listener, TextTab {
         final EditorView view;
         volatile String text;
         /** The text as it is on disk; the document is modified while {@link #text} differs from it. */
@@ -185,18 +171,43 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
 
         @Override
-        String text() {
+        public Path file() {
+            return file;
+        }
+
+        @Override
+        public String text() {
             return text;
         }
 
         @Override
-        int line() {
+        public LanguageSupport language() {
+            return language;
+        }
+
+        @Override
+        public DataPackLayout layout() {
+            return layout;
+        }
+
+        @Override
+        public int line() {
             return line;
         }
 
         @Override
-        int column() {
+        public int column() {
             return column;
+        }
+
+        @Override
+        public EditorView view() {
+            return view;
+        }
+
+        @Override
+        public boolean readOnly() {
+            return super.readOnly();
         }
 
         @Override
@@ -237,7 +248,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         public void onTextChanged(String newText) {
             text = newText;
             if (file != null) {
-                textObserver.accept(file, newText);
+                events.publish(new EditorEvent.TextChanged(file, newText));
             }
             scheduleAnalysis(this);
             if (this == active) {
@@ -249,330 +260,98 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         public void onCaretMoved(int newLine, int newColumn) {
             line = newLine;
             column = newColumn;
-            showTabHint(this);
-            updateBreadcrumbs(this);
+            functionWords.showHint(this);
+            breadcrumbs.update(this);
             if (this == active) {
-                caretObserver.caretMoved(newLine, newColumn);
+                events.publish(new EditorEvent.CaretMoved(newLine, newColumn));
             }
         }
 
         @Override
         public void onLinkActivated(DocumentLink link) {
-            linkObserver.accept(link);
+            events.publish(new EditorEvent.LinkActivated(link));
         }
 
         @Override
         public boolean onTabPressed(String newText, int caret) {
-            return expandFunctionWord(this, newText, caret);
+            return functionWords.expand(this, newText, caret);
         }
 
         @Override
         public boolean canExtractFunction() {
-            return !readOnly() && ownFunction(this).isPresent();
+            return extractFunction.canRun(this);
         }
 
         @Override
         public void onExtractFunction(int selectionStart, int selectionEnd) {
-            extractFunction(this, selectionStart, selectionEnd);
+            extractFunction.run(this, selectionStart, selectionEnd);
         }
 
         @Override
         public boolean canReformat() {
-            return !readOnly() && language != null && language.indentsBlocks();
+            return reformat.canRun(this);
         }
 
         @Override
         public void onReformat() {
-            reformat(this);
+            reformat.run(this);
         }
     }
 
-    /** A PNG tab: the pixel editor, which keeps its own edits and history. */
-    private final class ImageDocument extends Document {
-        final PixelEditorPresenter image;
+    /** A tab of a {@link TabKind}: an image, a sound, a structure … */
+    private final class KindDocument extends Document {
+        final OpenedTab opened;
 
-        ImageDocument(PixelEditorView tab, PixelEditorPresenter image, Path file) {
-            super(tab, file);
-            this.image = image;
+        KindDocument(OpenedTab opened, Path file) {
+            super(opened.view(), file);
+            this.opened = opened;
         }
 
         @Override
         boolean edited() {
-            return image.modified();
+            return opened.edited();
         }
 
         @Override
         boolean write(Path target) throws IOException {
-            image.save(target);
-            return true;
+            return opened.write(target);
         }
 
         @Override
         void reloadIfChanged(Path current) throws IOException {
-            image.reloadIfChanged(current);
-        }
-    }
-
-    /** An {@code .ogg} tab: a player, never edited. */
-    private final class SoundDocument extends Document {
-        final SoundPresenter sound;
-
-        SoundDocument(SoundView tab, SoundPresenter sound, Path file) {
-            super(tab, file);
-            this.sound = sound;
+            opened.reloadIfChanged(current);
         }
 
         @Override
-        boolean edited() {
-            return false;
+        void reloadFromDisk(Path current) throws IOException {
+            opened.reloadFromDisk(current);
         }
 
         @Override
-        void reloadIfChanged(Path current) {
-            sound.reloadIfChanged(current);
+        void fileChanged() {
+            opened.fileChanged(file, deleted);
         }
 
         @Override
         void dispose() {
-            sound.dispose();
+            opened.dispose();
         }
-    }
-
-    /** An {@code .nbt} tab: a structure preview, never edited. */
-    private final class StructureDocument extends Document {
-        final StructurePresenter structure;
-
-        StructureDocument(StructureView tab, StructurePresenter structure, Path file) {
-            super(tab, file);
-            this.structure = structure;
-        }
-
-        @Override
-        boolean edited() {
-            return false;
-        }
-
-        @Override
-        void reloadIfChanged(Path current) {
-            structure.reloadIfChanged(current);
-        }
-
-        @Override
-        void dispose() {
-            structure.dispose();
-        }
-    }
-
-    /** Reformat File: the language's formatting of the text, applied as the smallest edit so undo and caret survive. */
-    private void reformat(TextDocument document) {
-        if (document.readOnly() || document.language == null) {
-            return;
-        }
-        Optional<String> formatted = document.language.format(document.text);
-        if (formatted.isEmpty()) {
-            status.show("Cannot reformat: fix the syntax errors first");
-            return;
-        }
-        JsonSync.edit(document.text, formatted.get())
-                .ifPresent(edit -> document.view.replaceRange(edit.start(), edit.end(), edit.replacement()));
-    }
-
-    /** The function a document's file is: its id, and the {@code data/} folder of its pack. */
-    private record OwnFunction(String id, Path dataFolder, DataPackLayout layout) {
-        /** Where the function {@code functionId} of the same pack lives. */
-        Optional<Path> file(String functionId) {
-            return layout.path(functionId, DataPackLayout.FUNCTION).map(dataFolder::resolve);
-        }
-    }
-
-    private static Optional<OwnFunction> ownFunction(TextDocument document) {
-        Path file = document.file;
-        LanguageSupport language = document.language;
-        if (file == null || language == null) {
-            return Optional.empty();
-        }
-        DataPackLayout layout = document.layout;
-        Optional<String> dataPath = layout.dataPath(file.toString());
-        Optional<DataPackLayout.ResourceFile> own = dataPath.flatMap(layout::locate)
-                .filter(resource -> !resource.tag() && DataPackLayout.FUNCTION.equals(resource.kind().id()));
-        if (own.isEmpty()) {
-            return Optional.empty();
-        }
-        Path dataFolder = file;
-        for (int i = dataPath.get().split("/").length; i > 0 && dataFolder != null; i--) {
-            dataFolder = dataFolder.getParent();
-        }
-        return dataFolder == null ? Optional.empty() : Optional.of(new OwnFunction(own.get().id(), dataFolder, layout));
-    }
-
-    /**
-     * Extract Function: asks for the new function's folder, name and commands (the selected lines, in the open
-     * function's folder by default), writes it and puts a call to it where the lines were.
-     */
-    private void extractFunction(TextDocument document, int selectionStart, int selectionEnd) {
-        Optional<OwnFunction> found = ownFunction(document);
-        if (found.isEmpty() || document.readOnly()) {
-            return;
-        }
-        OwnFunction own = found.get();
-        String text = document.text;
-        Optional<ExtractFunction.Proposal> proposal = ExtractFunction.propose(text, selectionStart, selectionEnd,
-                own.id(), id -> own.file(id).map(Files::exists).orElse(false));
-        if (proposal.isEmpty()) {
-            status.show("Nothing to extract: select lines with commands");
-            return;
-        }
-        ExtractFunction.Proposal lines = proposal.get();
-        Optional<EditorView.Extraction> answer = document.view.askExtraction(
-                new EditorView.Extraction(lines.folder(), lines.name(), lines.commands()),
-                extraction -> checkExtraction(own, extraction));
-        if (answer.isEmpty() || !text.equals(document.text)) {
-            return;
-        }
-        EditorView.Extraction extraction = answer.get();
-        String problem = checkExtraction(own, extraction).problem();
-        if (problem != null) {
-            status.show("Could not extract: " + problem);
-            return;
-        }
-        String id = ExtractFunction.id(extraction.folder(), extraction.name());
-        Path target = own.file(id).orElseThrow();
-        try {
-            Files.createDirectories(target.getParent());
-            Files.writeString(target, ExtractFunction.content(extraction.commands()), StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE_NEW);
-        } catch (IOException | RuntimeException e) {
-            status.show("Could not create " + target.getFileName() + ": " + e.getMessage());
-            return;
-        }
-        document.view.replaceRange(lines.start(), lines.end(), ExtractFunction.call(id, extraction.commands()));
-        status.show("Extracted to " + id);
-    }
-
-    private EditorView.ExtractionCheck checkExtraction(OwnFunction own, EditorView.Extraction extraction) {
-        String problem = ExtractFunction.problem(extraction.folder(), extraction.name(), extraction.commands());
-        if (problem != null) {
-            return new EditorView.ExtractionCheck(problem, "");
-        }
-        String id = ExtractFunction.id(extraction.folder(), extraction.name());
-        Optional<Path> target = own.file(id);
-        if (target.isEmpty()) {
-            return new EditorView.ExtractionCheck("Not a function id: " + id, "");
-        }
-        Path root = projectRoot.get().orElse(null);
-        Path shown = root != null && target.get().startsWith(root) ? root.relativize(target.get()) : target.get();
-        String file = shown.toString().replace('\\', '/');
-        if (Files.exists(target.get())) {
-            return new EditorView.ExtractionCheck("Function " + id + " already exists", file);
-        }
-        return new EditorView.ExtractionCheck(null, file);
-    }
-
-    /** What Tab would do: replace {@code word} with {@code replacement}, creating {@code create} first if not null. */
-    private record TabExpansion(LanguageSupport.Word word, String replacement, Path create) {
-    }
-
-    /**
-     * Tab shortcuts in a function argument: {@code this} becomes the open function's id, and {@code /name} the id of a
-     * sibling function (same folder), which is created if missing.
-     */
-    private Optional<TabExpansion> tabExpansion(TextDocument document, String text, int caret) {
-        Path file = document.file;
-        if (file == null || document.language == null) {
-            return Optional.empty();
-        }
-        Optional<LanguageSupport.Word> word = document.language.functionWordAt(text, caret);
-        DataPackLayout layout = document.layout;
-        Optional<DataPackLayout.ResourceFile> own = layout.dataPath(file.toString()).flatMap(layout::locate)
-                .filter(resource -> !resource.tag() && DataPackLayout.FUNCTION.equals(resource.kind().id()));
-        if (word.isEmpty() || own.isEmpty()) {
-            return Optional.empty();
-        }
-        String id = own.get().id();
-        String written = word.get().text();
-        if (written.equals("this")) {
-            return Optional.of(new TabExpansion(word.get(), id, null));
-        }
-        if (!written.startsWith("/") || written.length() < 2 || written.endsWith("/")) {
-            return Optional.empty();
-        }
-        String folder = ExtractFunction.id(ExtractFunction.folderOf(id), "");
-        String name = written.substring(1);
-        Path sibling = file.resolveSibling(name + own.get().kind().extension());
-        return Optional.of(new TabExpansion(word.get(), folder + name, Files.notExists(sibling) ? sibling : null));
-    }
-
-    private boolean expandFunctionWord(TextDocument document, String text, int caret) {
-        Optional<TabExpansion> expansion = tabExpansion(document, text, caret);
-        if (expansion.isEmpty()) {
-            return false;
-        }
-        TabExpansion tab = expansion.get();
-        if (tab.create() != null) {
-            try {
-                Files.createDirectories(tab.create().getParent());
-                Files.createFile(tab.create());
-            } catch (IOException | RuntimeException e) {
-                status.show("Could not create " + tab.create().getFileName() + ": " + e.getMessage());
-                return false;
-            }
-        }
-        document.view.showHint(null);
-        document.view.replaceRange(tab.word().start(), tab.word().end(), tab.replacement());
-        document.view.setCaret(tab.word().start() + tab.replacement().length());
-        return true;
-    }
-
-    /** Tells the editor what Tab would do at the caret, so it can show it. */
-    private void showTabHint(TextDocument document) {
-        String text = document.text;
-        int caret = offsetOf(text, document.line, document.column);
-        EditorView.Hint hint = null;
-        if (caret >= 0) {
-            hint = tabExpansion(document, text, caret).map(tab -> new EditorView.Hint(tab.word().start(),
-                    tab.word().end(), (tab.create() != null ? "Tab: create function " : "Tab: insert ") + tab.replacement(),
-                    tab.create() != null)).orElse(null);
-        }
-        document.view.showHint(hint);
-    }
-
-    /**
-     * Works out, off the UI thread, where the caret of {@code document} is in its structure and shows it under the
-     * editor. Quick caret moves only work out the last one.
-     */
-    private void updateBreadcrumbs(TextDocument document) {
-        LanguageSupport language = document.language;
-        if (language == null) {
-            return;
-        }
-        String text = document.text;
-        int line = document.line;
-        int column = document.column;
-        breadcrumbs.submit(() -> {
-            int caret = offsetOf(text, line, column);
-            List<Breadcrumb> path = caret < 0 ? List.of() : language.breadcrumbs(text, caret);
-            ui.execute(() -> document.view.showBreadcrumbs(path));
-        });
     }
 
     private final LanguagesProvider languages;
     private final UiExecutor ui;
     private final Debouncer analysis;
-    /** Works out the breadcrumbs at the caret. */
-    private final Debouncer breadcrumbs;
     /** The status bar: problems such as a file that could not be saved when its tab was left. */
     private final StatusSink status;
-    /** Makes the presenters of image, sound and structure tabs. */
-    private final PixelEditorPresenter.Factory images;
-    private final SoundPresenter.Factory sounds;
-    private final StructurePresenter.Factory structures;
-    private Supplier<Optional<Path>> projectRoot = Optional::empty;
-    /** Where structure previews read block models and textures. */
-    private StructurePresenter.Assets structureAssets = () -> AssetSource.NONE;
-    private Supplier<Optional<WorldStructures.Setup>> structureWorld =
-            Optional::empty;
     /** Files opened read-only (vanilla files read out of the game's jars). */
-    private Predicate<Path> readOnlyFiles = file -> false;
+    private final ReadOnlyFiles readOnlyFiles;
+    private final EditorEvents events;
+    /** The kinds of tab other than text, the first that accepts a file opens it. */
+    private final List<TabKind> kinds;
+    private final ReformatAction reformat;
+    private final ExtractFunctionAction extractFunction;
+    private final FunctionWordExpander functionWords;
+    private final BreadcrumbsUpdater breadcrumbs;
 
     private volatile EditorTabsView view;
     /** The active Minecraft version's languages, without project files. */
@@ -588,61 +367,36 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
     private volatile Document active;
     private long activations;
     private boolean wordWrap;
-    private SidebarWidths sidebars = SidebarWidths.DEFAULT;
-    private Consumer<SidebarWidths> sidebarsObserver = widths -> { };
-    private CaretObserver caretObserver = (line, column) -> { };
-    private IntConsumer problemObserver = count -> { };
-    private Consumer<DocumentLink> linkObserver = link -> { };
-    private Consumer<Path> newFileObserver = folder -> { };
-    private BiConsumer<Path, String> textObserver = (file, text) -> { };
-    private Runnable tabsObserver = () -> { };
     /** Follow the active document and its text. */
     private final List<DocumentObserver> documentObservers = new CopyOnWriteArrayList<>();
 
     @Autowired
-    public EditorPresenter(LanguagesProvider languages, UiExecutor ui, StatusSink status,
-                           PixelEditorPresenter.Factory images, SoundPresenter.Factory sounds,
-                           StructurePresenter.Factory structures) {
+    public EditorPresenter(LanguagesProvider languages, UiExecutor ui, StatusSink status, Workspace workspace,
+                           ReadOnlyFiles readOnlyFiles, EditorEvents events, List<TabKind> kinds) {
         this(languages, ui, Debouncer.delayed(Duration.ofMillis(250), "editor-analysis"),
-                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), status, images, sounds, structures);
-    }
-
-    /** Text tabs only: images, sounds and structures cannot be opened. */
-    EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status) {
-        this(languages, ui, analysis, status, PixelEditorPresenter.Factory.NONE, SoundPresenter.Factory.NONE,
-                StructurePresenter.Factory.NONE);
-    }
-
-    EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, StatusSink status,
-                    PixelEditorPresenter.Factory images, SoundPresenter.Factory sounds,
-                    StructurePresenter.Factory structures) {
-        this(languages, ui, analysis, analysis, status, images, sounds, structures);
-    }
-
-    private EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
-                            StatusSink status, PixelEditorPresenter.Factory images, SoundPresenter.Factory sounds,
-                            StructurePresenter.Factory structures) {
-        this.languages = languages;
-        this.ui = ui;
-        this.analysis = analysis;
-        this.breadcrumbs = breadcrumbs;
-        this.status = status;
-        this.images = images;
-        this.sounds = sounds;
-        this.structures = structures;
-    }
-
-    /** Tells where the open project is: images keep their layers and palette in its {@code .intellip} folder. */
-    public void setProjectRoot(Supplier<Optional<Path>> root) {
-        this.projectRoot = root;
+                Debouncer.delayed(Duration.ofMillis(80), "editor-breadcrumbs"), status, workspace::root,
+                readOnlyFiles, events, kinds);
     }
 
     /**
-     * Which files open read-only: their editor takes no typing and they are never saved (vanilla files read out of the
-     * game's jars). Applies to tabs opened later.
+     * @param analysis    runs the analysis of edited tabs
+     * @param breadcrumbs works out the breadcrumbs at the caret
+     * @param root        the open project's folder
      */
-    public void setReadOnlyFiles(Predicate<Path> readOnly) {
-        this.readOnlyFiles = readOnly;
+    EditorPresenter(LanguagesProvider languages, UiExecutor ui, Debouncer analysis, Debouncer breadcrumbs,
+                    StatusSink status, Supplier<Optional<Path>> root, ReadOnlyFiles readOnlyFiles, EditorEvents events,
+                    List<TabKind> kinds) {
+        this.languages = languages;
+        this.ui = ui;
+        this.analysis = analysis;
+        this.status = status;
+        this.readOnlyFiles = readOnlyFiles;
+        this.events = events;
+        this.kinds = List.copyOf(kinds);
+        this.reformat = new ReformatAction(status);
+        this.extractFunction = new ExtractFunctionAction(status, root);
+        this.functionWords = new FunctionWordExpander(status);
+        this.breadcrumbs = new BreadcrumbsUpdater(breadcrumbs, ui);
     }
 
     /** Binds the view and opens the sample in its first tab. Must be called on the UI thread. */
@@ -656,10 +410,11 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
 
     /**
      * Shows {@code path} in the editor: selects its tab if it is open, else opens it in a new tab next to the active
-     * one (the sample's tab closes). Later saves write back to it. Like JetBrains IDEs, the tab that is left is saved
-     * first if it was modified. Must be called on the UI thread.
+     * one (the sample's tab closes), in a tab of the first {@link TabKind} that accepts it, else as text. Later saves
+     * write back to it. Like JetBrains IDEs, the tab that is left is saved first if it was modified. Must be called on
+     * the UI thread.
      *
-     * @throws IOException if the file cannot be read or is neither text nor a PNG; the active tab stays active
+     * @throws IOException if the file cannot be read or shown; the active tab stays active
      */
     public void openFile(Path path) throws IOException {
         Optional<Document> open = find(path);
@@ -669,10 +424,16 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
         Document current = active;
         int index = current == null ? documents.size() : documents.indexOf(current) + 1;
-        Document opened = PixelArtFiles.isImage(path) ? addImage(index, path)
-                : OggVorbis.isSound(path) ? addSound(index, path)
-                : isStructure(path) ? addStructure(index, path)
-                : add(index, path, readText(path));
+        Optional<TabKind> kind = kinds.stream().filter(candidate -> candidate.accepts(path)).findFirst();
+        Document opened;
+        if (kind.isPresent()) {
+            OpenedTab tab = kind.get().open(view, index, path, readOnlyFiles.test(path));
+            opened = new KindDocument(tab, path);
+            opened.showTab();
+            documents.add(index, opened);
+        } else {
+            opened = add(index, path, readText(path));
+        }
         activate(opened);
         documents.stream().filter(document -> document.file == null).toList().forEach(this::remove);
     }
@@ -682,7 +443,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         return documents.stream().map(document -> document.file).filter(Objects::nonNull).toList();
     }
 
-    /** The active document's text now; empty when no tab is open or it shows an image. */
+    /** The active document's text now; empty when no tab is open or it shows no text. */
     @Override
     public String text() {
         Document current = active;
@@ -757,6 +518,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
         if (document.deleted) {
             document.deleted = false;
+            document.fileChanged();
             document.showTab();
         }
         return target;
@@ -792,6 +554,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
             }
             if (document.deleted) {
                 document.deleted = false;
+                document.fileChanged();
                 document.showTab();
             }
             try {
@@ -820,7 +583,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
      * Follows a rename or move of open files, or of a folder above them. Returns whether an open file was affected.
      */
     public boolean fileMoved(Path from, Path to) {
-        images.moved(projectRoot.get().orElse(null), from, to);
+        kinds.forEach(kind -> kind.fileMoved(from, to));
         boolean affected = false;
         for (Document document : documents) {
             Path current = document.file;
@@ -829,10 +592,11 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
             }
             affected = true;
             document.file = to.resolve(from.relativize(current).toString());
+            document.fileChanged();
             document.showTab();
             if (document instanceof TextDocument text) {
-                textObserver.accept(current, null);
-                textObserver.accept(text.file, text.text);
+                events.publish(new EditorEvent.TextChanged(current, null));
+                events.publish(new EditorEvent.TextChanged(text.file, text.text));
                 // A rename can change the language (tick.txt -> tick.mcfunction) or the kind (moved into loot_table/).
                 updateLanguage(text);
                 scheduleAnalysis(text);
@@ -860,42 +624,10 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
                 text.savedText = text.text;
             }
             document.deleted = true;
+            document.fileChanged();
             document.showTab();
         }
         return affected;
-    }
-
-    public void setCaretObserver(CaretObserver observer) {
-        this.caretObserver = observer;
-    }
-
-    public void setProblemObserver(IntConsumer observer) {
-        this.problemObserver = observer;
-    }
-
-    /** Receives the links the user activates; the observer opens their target. */
-    public void setLinkObserver(Consumer<DocumentLink> observer) {
-        this.linkObserver = observer;
-    }
-
-    /** Called when the user dragged the image editor's side columns to new widths. */
-    public void setSidebarsObserver(Consumer<SidebarWidths> observer) {
-        this.sidebarsObserver = observer;
-    }
-
-    /** Sizes the side columns of every image tab, and of those opened later. */
-    public void setSidebars(SidebarWidths widths) {
-        sidebars = widths;
-        for (Document document : documents) {
-            if (document instanceof ImageDocument image) {
-                image.image.setSidebarWidths(widths.palette(), widths.side());
-            }
-        }
-    }
-
-    /** Called when the open files ({@link #openFiles}) or the active one changed. */
-    public void setTabsObserver(Runnable observer) {
-        this.tabsObserver = observer;
     }
 
     /** Adds one more follower of the active document and its text, e.g. misode; they are told in the order added. */
@@ -935,21 +667,14 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         byView(tab).ifPresent(document -> {
             documents.remove(document);
             documents.add(Math.clamp(index, 0, documents.size()), document);
-            tabsObserver.run();
+            events.publish(new EditorEvent.OpenFilesChanged());
         });
     }
 
     @Override
     public void onNewFileRequested(TabView tab) {
-        byView(tab).map(document -> document.file).map(Path::getParent).ifPresent(newFileObserver);
-    }
-
-    /**
-     * Follows the text of every open file: called with the new text on each edit and when a file opens or moves in, and
-     * with null when its tab closes or it moves away (the disk counts again). Called on the UI thread.
-     */
-    public void setTextObserver(BiConsumer<Path, String> observer) {
-        this.textObserver = observer;
+        byView(tab).map(document -> document.file).map(Path::getParent)
+                .ifPresent(folder -> events.publish(new EditorEvent.NewFileRequested(folder)));
     }
 
     /**
@@ -985,7 +710,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         if (current == null || current.language == null) {
             return Optional.empty();
         }
-        int offset = offsetOf(current.text, current.line, current.column);
+        int offset = current.caretOffset();
         if (offset < 0) {
             return Optional.empty();
         }
@@ -1030,31 +755,12 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         if (current == null) {
             return;
         }
-        int offset = offsetOf(current.text, line + 1, column + 1);
+        int offset = TextTab.offsetOf(current.text, line + 1, column + 1);
         if (offset < 0) {
             return;
         }
         current.view.goToLine(line + 1);
         current.view.select(offset, Math.min(current.text.length(), offset + length));
-    }
-
-    /** The offset of a 1-based line and column in {@code text}, or -1 when there is no such line. */
-    private static int offsetOf(String text, int line, int column) {
-        int offset = 0;
-        for (int i = 1; i < line; i++) {
-            int newline = text.indexOf('\n', offset);
-            if (newline < 0) {
-                return -1;
-            }
-            offset = newline + 1;
-        }
-        int lineEnd = text.indexOf('\n', offset);
-        return Math.min(offset + Math.max(0, column - 1), lineEnd < 0 ? text.length() : lineEnd);
-    }
-
-    /** Receives the folder of the tab on which the user chose New File. */
-    public void setNewFileObserver(Consumer<Path> observer) {
-        this.newFileObserver = observer;
     }
 
     /**
@@ -1086,7 +792,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
                 activate(next);
             } else {
                 active = null;
-                problemObserver.accept(0);
+                events.publish(new EditorEvent.ProblemsCounted(0));
                 notifyOpened(null, "");
             }
         }
@@ -1095,24 +801,18 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
 
     private void remove(Document document) {
         if (document.file != null && document instanceof TextDocument) {
-            textObserver.accept(document.file, null);
+            events.publish(new EditorEvent.TextChanged(document.file, null));
         }
         documents.remove(document);
         document.dispose();
         view.closeTab(document.tab);
-        tabsObserver.run();
-    }
-
-    /** Puts an opened tab at {@code index} of the tab order. */
-    private <D extends Document> D register(int index, D document) {
-        document.showTab();
-        documents.add(index, document);
-        return document;
+        events.publish(new EditorEvent.OpenFilesChanged());
     }
 
     /** Opens a tab for {@code text} at {@code index} without selecting it. */
     private TextDocument add(int index, Path file, String text) {
-        EditorView editor = view.addTab(index, file == null ? SAMPLE_TITLE : nameOf(file), null);
+        EditorView editor = view.addTab(index, file == null ? SAMPLE_TITLE : TabKind.nameOf(file), null,
+                EditorView.class);
         TextDocument document = new TextDocument(editor, file, text);
         document.showTab();
         editor.setListener(document);
@@ -1123,96 +823,10 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         editor.setText(text);
         documents.add(index, document);
         if (file != null) {
-            textObserver.accept(file, text);
+            events.publish(new EditorEvent.TextChanged(file, text));
         }
         scheduleAnalysis(document);
         return document;
-    }
-
-    /** Opens a pixel editor tab for the PNG {@code file} at {@code index} without selecting it. */
-    private ImageDocument addImage(int index, Path file) throws IOException {
-        PixelEditorView editor = view.addImageTab(index, nameOf(file), null);
-        PixelEditorPresenter image;
-        try {
-            image = images.create(editor, new PixelEditorPresenter.Host() {
-                @Override
-                public Optional<Path> root() {
-                    return projectRoot.get();
-                }
-
-                @Override
-                public void showMessage(String message) {
-                    status.show(message);
-                }
-
-                @Override
-                public void sidebarsResized(int paletteWidth, int sideWidth) {
-                    setSidebars(new SidebarWidths(paletteWidth, sideWidth));
-                    sidebarsObserver.accept(sidebars);
-                }
-            });
-            image.setSidebarWidths(sidebars.palette(), sidebars.side());
-            image.setReadOnly(readOnlyFiles.test(file));
-            image.open(file);
-        } catch (IOException | RuntimeException e) {
-            throw openFailed(editor, e);
-        }
-        return register(index, new ImageDocument(editor, image, file));
-    }
-
-    /** Opens a sound player tab for the {@code .ogg} {@code file} at {@code index} without selecting it. */
-    private SoundDocument addSound(int index, Path file) throws IOException {
-        SoundView player = view.addSoundTab(index, nameOf(file), null);
-        SoundPresenter sound;
-        try {
-            sound = sounds.create(player, status::show);
-        } catch (IOException | RuntimeException e) {
-            throw openFailed(player, e);
-        }
-        sound.open(file);
-        return register(index, new SoundDocument(player, sound, file));
-    }
-
-    /** Closes the tab of a file that could not be opened and gives the reason as an {@link IOException}. */
-    private IOException openFailed(TabView tab, Exception e) {
-        view.closeTab(tab);
-        return e instanceof IOException io ? io : new IOException(e.getMessage(), e);
-    }
-
-    /** Whether {@code file} opens in a structure preview: a binary NBT file ({@code .nbt}). */
-    static boolean isStructure(Path file) {
-        return NbtIo.isNbt(file);
-    }
-
-    /**
-     * Where structure previews read block models and textures: the project's resource packs, then the game's client
-     * jar. Applies to structures opened later.
-     */
-    public void setStructureAssets(StructurePresenter.Assets assets) {
-        this.structureAssets = assets;
-    }
-
-    /**
-     * Where the test world's saved structures go, so structure tabs offer Copy from World for the file one copies onto.
-     * Asked on the UI thread each time a structure tab opens or shows.
-     */
-    public void setStructureWorld(
-            Supplier<Optional<WorldStructures.Setup>> world) {
-        this.structureWorld = world;
-    }
-
-    /** Opens a structure preview tab for the {@code .nbt} {@code file} at {@code index} without selecting it. */
-    private StructureDocument addStructure(int index, Path file) throws IOException {
-        StructureView preview = view.addStructureTab(index, nameOf(file), null);
-        StructurePresenter structure;
-        try {
-            structure = structures.create(preview, structureAssets, status::show);
-        } catch (IOException | RuntimeException e) {
-            throw openFailed(preview, e);
-        }
-        structure.setWorldSource(() -> structureWorld.get());
-        structure.open(file);
-        return register(index, new StructureDocument(preview, structure, file));
     }
 
     /** Makes {@code document} the active one, saving the document that is left if it was modified. */
@@ -1228,10 +842,10 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
             saveQuietly(previous);
         }
         active = document;
-        caretObserver.caretMoved(document.line(), document.column());
-        problemObserver.accept(document.problems());
+        events.publish(new EditorEvent.CaretMoved(document.line(), document.column()));
+        events.publish(new EditorEvent.ProblemsCounted(document.problems()));
         notifyOpened(document.file, document.text());
-        tabsObserver.run();
+        events.publish(new EditorEvent.OpenFilesChanged());
     }
 
     private Optional<Document> find(Path file) {
@@ -1273,11 +887,6 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
     }
 
-    private static String nameOf(Path file) {
-        Path name = file.getFileName();
-        return name == null ? file.toString() : name.toString();
-    }
-
     /** Re-selects the language for {@code document}'s file and hands it to its editor. */
     private void updateLanguage(TextDocument document) {
         Languages project = projectSupport;
@@ -1288,7 +897,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         document.language = project.forFile(file == null ? null : file.toString());
         document.layout = project.game().dataPackLayout();
         document.view.setLanguageSupport(document.language);
-        updateBreadcrumbs(document);
+        breadcrumbs.update(document);
     }
 
     private void updateLanguages() {
@@ -1346,22 +955,6 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         });
     }
 
-    /** Another version's jars: structure previews read their block models and textures again. */
-    @EventListener
-    public void onVanillaFilesChanged(VanillaFilesChangedEvent event) {
-        if (view == null) {
-            return;
-        }
-        ui.execute(() -> {
-            for (Document document : documents) {
-                Path file = document.file;
-                if (document instanceof StructureDocument structure && file != null && !document.deleted) {
-                    structure.structure.open(file);
-                }
-            }
-        });
-    }
-
     /**
      * Marks {@code document} for analysis. One debounced job analyzes every marked document, so a quick switch to
      * another tab never drops the analysis of the one that was edited.
@@ -1394,7 +987,7 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
                     stale.view.showDiagnostics(diagnostics);
                     stale.problems = problems;
                     if (stale == active) {
-                        problemObserver.accept(problems);
+                        events.publish(new EditorEvent.ProblemsCounted(problems));
                     }
                 });
             });

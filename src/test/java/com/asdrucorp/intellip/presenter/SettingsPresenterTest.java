@@ -269,8 +269,7 @@ class SettingsPresenterTest {
     @Test
     void wordWrapReachesEveryTabAndNewOnes() {
         EditorPresenterTest.FakeTabsView tabs = new EditorPresenterTest.FakeTabsView();
-        EditorPresenter editors = new EditorPresenter(
-                FallbackGrammar::languages, Runnable::run, Runnable::run, StatusSink.NONE);
+        EditorPresenter editors = EditorPresenterTest.textOnly(FallbackGrammar::languages);
         editors.attach(tabs);
         editors.setWordWrap(true);
         assertThat(tabs.tabs).allMatch(tab -> tab.wordWrap);
