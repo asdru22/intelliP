@@ -1,14 +1,12 @@
 package com.asdrucorp.intellip.ui.explorer;
 
+import com.asdrucorp.intellip.ui.VectorIcon;
 import com.formdev.flatlaf.FlatLaf;
 
 import javax.swing.Icon;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
@@ -206,31 +204,9 @@ public final class FileTypeIcons {
     }
 
     private static Icon icon(Tint tint, Consumer<Graphics2D> painter) {
-        return new Icon() {
-            @Override
-            public void paintIcon(Component c, Graphics graphics, int x, int y) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                try {
-                    g.translate(x, y);
-                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                    g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.setColor(tint.current());
-                    painter.accept(g);
-                } finally {
-                    g.dispose();
-                }
-            }
-
-            @Override
-            public int getIconWidth() {
-                return 16;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return 16;
-            }
-        };
+        return VectorIcon.of(g -> {
+            g.setColor(tint.current());
+            painter.accept(g);
+        });
     }
 }

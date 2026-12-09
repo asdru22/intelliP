@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.ui.explorer;
 
+import com.asdrucorp.intellip.ui.VectorIcon;
 import com.formdev.flatlaf.FlatLaf;
 import com.formdev.flatlaf.icons.FlatTreeClosedIcon;
 import com.formdev.flatlaf.icons.FlatTreeOpenIcon;
@@ -7,10 +8,7 @@ import com.formdev.flatlaf.icons.FlatTreeOpenIcon;
 import javax.swing.Icon;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
@@ -100,62 +98,41 @@ final class FolderIcons {
     // --- folder body ---
 
     private static Icon folder(Color color, Consumer<Graphics2D> glyph, boolean open) {
-        return new Icon() {
-            @Override
-            public void paintIcon(Component c, Graphics graphics, int x, int y) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                try {
-                    g.translate(x, y);
-                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                    g.setStroke(new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.setColor(color);
-                    Path2D back = new Path2D.Float();
-                    back.moveTo(1.5, 13.5);
-                    back.lineTo(1.5, 3);
-                    back.lineTo(6, 3);
-                    back.lineTo(7.5, 4.5);
-                    back.lineTo(14.5, 4.5);
-                    back.lineTo(14.5, 13.5);
-                    back.closePath();
-                    if (open) {
-                        g.setColor(color.darker());
-                        g.fill(back);
-                        g.draw(back);
-                        Path2D front = new Path2D.Float();
-                        front.moveTo(0.8, 13.5);
-                        front.lineTo(3, 6.5);
-                        front.lineTo(15.5, 6.5);
-                        front.lineTo(13.3, 13.5);
-                        front.closePath();
-                        g.setColor(color);
-                        g.fill(front);
-                        g.draw(front);
-                        g.translate(8.5, 10);
-                        g.scale(0.8, 0.8);
-                    } else {
-                        g.fill(back);
-                        g.draw(back);
-                        g.translate(8, 9);
-                    }
-                    g.setColor(FlatLaf.isLafDark() ? new Color(0x2B2D30) : Color.WHITE);
-                    g.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    glyph.accept(g);
-                } finally {
-                    g.dispose();
-                }
+        return VectorIcon.of(g -> {
+            g.setStroke(new BasicStroke(1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(color);
+            Path2D back = new Path2D.Float();
+            back.moveTo(1.5, 13.5);
+            back.lineTo(1.5, 3);
+            back.lineTo(6, 3);
+            back.lineTo(7.5, 4.5);
+            back.lineTo(14.5, 4.5);
+            back.lineTo(14.5, 13.5);
+            back.closePath();
+            if (open) {
+                g.setColor(color.darker());
+                g.fill(back);
+                g.draw(back);
+                Path2D front = new Path2D.Float();
+                front.moveTo(0.8, 13.5);
+                front.lineTo(3, 6.5);
+                front.lineTo(15.5, 6.5);
+                front.lineTo(13.3, 13.5);
+                front.closePath();
+                g.setColor(color);
+                g.fill(front);
+                g.draw(front);
+                g.translate(8.5, 10);
+                g.scale(0.8, 0.8);
+            } else {
+                g.fill(back);
+                g.draw(back);
+                g.translate(8, 9);
             }
-
-            @Override
-            public int getIconWidth() {
-                return 16;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return 16;
-            }
-        };
+            g.setColor(FlatLaf.isLafDark() ? new Color(0x2B2D30) : Color.WHITE);
+            g.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            glyph.accept(g);
+        });
     }
 
     // --- glyphs, drawn around (0, 0) in a box of about 7×6 ---

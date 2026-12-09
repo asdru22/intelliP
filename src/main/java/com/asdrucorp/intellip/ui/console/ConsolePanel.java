@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.presenter.Theme;
 import com.asdrucorp.intellip.ui.editor.EditorTheme;
 import com.formdev.flatlaf.FlatClientProperties;
 import com.formdev.flatlaf.icons.FlatSearchIcon;
+import com.formdev.flatlaf.ui.FlatUIUtils;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 
@@ -364,15 +365,10 @@ public final class ConsolePanel extends JPanel implements ConsoleView {
 
     private Color sessionColor() {
         return switch (sessionState) {
-            case RUNNING -> color("Actions.Green", new Color(0x59A869));
-            case ENDED -> color("Actions.Grey", Color.GRAY);
-            case NONE -> color("Label.disabledForeground", Color.GRAY);
+            case RUNNING -> FlatUIUtils.getUIColor("Actions.Green", new Color(0x59A869));
+            case ENDED -> FlatUIUtils.getUIColor("Actions.Grey", Color.GRAY);
+            case NONE -> FlatUIUtils.getUIColor("Label.disabledForeground", Color.GRAY);
         };
-    }
-
-    private static Color color(String key, Color fallback) {
-        Color color = UIManager.getColor(key);
-        return color == null ? fallback : color;
     }
 
     private boolean atEnd() {

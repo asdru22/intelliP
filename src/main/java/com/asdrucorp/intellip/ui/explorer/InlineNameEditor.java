@@ -13,7 +13,6 @@ import javax.swing.KeyStroke;
 import javax.swing.Popup;
 import javax.swing.PopupFactory;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
 import javax.swing.border.Border;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -209,8 +208,8 @@ final class InlineNameEditor {
         if (problem != null && field.isShowing()) {
             message.setText(problem);
             message.setOpaque(true);
-            message.setBackground(color("ToolTip.background", Color.DARK_GRAY));
-            message.setForeground(color("ToolTip.foreground", Color.WHITE));
+            message.setBackground(FlatUIUtils.getUIColor("ToolTip.background", Color.DARK_GRAY));
+            message.setForeground(FlatUIUtils.getUIColor("ToolTip.foreground", Color.WHITE));
             message.setBorder(BorderFactory.createCompoundBorder(
                     BorderFactory.createLineBorder(errorColor()), BorderFactory.createEmptyBorder(3, 6, 3, 6)));
             Point below = new Point(0, field.getHeight());
@@ -278,18 +277,13 @@ final class InlineNameEditor {
     }
 
     private Border border() {
-        Color line = problem == null ? color("Component.focusedBorderColor", Color.BLUE) : errorColor();
+        Color line = problem == null ? FlatUIUtils.getUIColor("Component.focusedBorderColor", Color.BLUE) : errorColor();
         return BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(line),
                 BorderFactory.createEmptyBorder(0, 2, 0, 2));
     }
 
     private static Color errorColor() {
-        return color("Actions.Red", Color.RED);
-    }
-
-    private static Color color(String key, Color fallback) {
-        Color color = UIManager.getColor(key);
-        return color == null ? fallback : color;
+        return FlatUIUtils.getUIColor("Actions.Red", Color.RED);
     }
 
     /** A text field that draws {@link #suffix} greyed right after its text, like an inline completion. */
@@ -308,7 +302,8 @@ final class InlineNameEditor {
                 Graphics2D g2 = (Graphics2D) g.create();
                 try {
                     g2.setFont(getFont());
-                    g2.setColor(color("TextField.placeholderForeground", color("Label.disabledForeground", Color.GRAY)));
+                    g2.setColor(FlatUIUtils.getUIColor("TextField.placeholderForeground",
+                            FlatUIUtils.getUIColor("Label.disabledForeground", Color.GRAY)));
                     FontMetrics metrics = g2.getFontMetrics();
                     int baseline = (int) Math.round(end.getY() + (end.getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
                     FlatUIUtils.drawString(this, g2, suffix, (int) Math.round(end.getX()) + 1, baseline);

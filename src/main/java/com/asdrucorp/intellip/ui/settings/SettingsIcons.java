@@ -1,13 +1,8 @@
 package com.asdrucorp.intellip.ui.settings;
 
+import com.asdrucorp.intellip.ui.VectorIcon;
+
 import javax.swing.Icon;
-import javax.swing.UIManager;
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 
@@ -21,33 +16,10 @@ public final class SettingsIcons {
 
     /** A gear with eight teeth and a hole, drawn as an outline. */
     public static Icon gear() {
-        return new Icon() {
-            @Override
-            public void paintIcon(Component c, Graphics graphics, int x, int y) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                try {
-                    g.translate(x, y);
-                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                    g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.setColor(color(c));
-                    g.draw(outline(8, 8, 6.6, 4.9));
-                    g.draw(new Ellipse2D.Double(8 - 2, 8 - 2, 4, 4));
-                } finally {
-                    g.dispose();
-                }
-            }
-
-            @Override
-            public int getIconWidth() {
-                return 16;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return 16;
-            }
-        };
+        return VectorIcon.of(g -> {
+            g.draw(outline(8, 8, 6.6, 4.9));
+            g.draw(new Ellipse2D.Double(8 - 2, 8 - 2, 4, 4));
+        });
     }
 
     /** The gear's outline: each tooth is a flat top at {@code outer}, the gaps between them lie on {@code inner}. */
@@ -73,16 +45,5 @@ public final class SettingsIcons {
         }
         path.closePath();
         return path;
-    }
-
-    private static Color color(Component c) {
-        Color color = UIManager.getColor("Actions.Grey");
-        if (c != null && !c.isEnabled()) {
-            color = UIManager.getColor("Label.disabledForeground");
-        }
-        if (color != null) {
-            return color;
-        }
-        return c == null ? Color.GRAY : c.getForeground();
     }
 }

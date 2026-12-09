@@ -1,19 +1,15 @@
 package com.asdrucorp.intellip.ui.sound;
 
+import com.asdrucorp.intellip.ui.VectorIcon;
+
 import javax.swing.Icon;
-import javax.swing.UIManager;
 import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
-import java.util.function.BiConsumer;
 
 /** The 16×16 icons of the sound player, drawn in the JetBrains style; play is green like JetBrains' Run. */
 final class SoundIcons {
@@ -24,33 +20,33 @@ final class SoundIcons {
     }
 
     static Icon play() {
-        return icon((g, c) -> {
+        return VectorIcon.of((g, c) -> {
             Path2D triangle = new Path2D.Double();
             triangle.moveTo(4, 2.5);
             triangle.lineTo(13, 8);
             triangle.lineTo(4, 13.5);
             triangle.closePath();
-            g.setColor(c == null || c.isEnabled() ? RUN_GREEN : color(c));
+            g.setColor(VectorIcon.whenEnabled(c, RUN_GREEN));
             g.fill(triangle);
         });
     }
 
     static Icon pause() {
-        return icon((g, c) -> {
+        return VectorIcon.of((g, c) -> {
             g.fill(new Rectangle2D.Double(3.5, 3, 3, 10));
             g.fill(new Rectangle2D.Double(9.5, 3, 3, 10));
         });
     }
 
     static Icon stop() {
-        return icon((g, c) -> {
-            g.setColor(c == null || c.isEnabled() ? new Color(0xDB5860) : color(c));
+        return VectorIcon.of((g, c) -> {
+            g.setColor(VectorIcon.whenEnabled(c, new Color(0xDB5860)));
             g.fill(new Rectangle2D.Double(3.5, 3.5, 9, 9));
         });
     }
 
     static Icon loop() {
-        return icon((g, c) -> {
+        return VectorIcon.of((g, c) -> {
             Path2D top = new Path2D.Double();
             top.moveTo(2.5, 9);
             top.lineTo(2.5, 6.5);
@@ -71,7 +67,7 @@ final class SoundIcons {
     }
 
     static Icon volume() {
-        return icon((g, c) -> {
+        return VectorIcon.of((g, c) -> {
             Path2D speaker = new Path2D.Double();
             speaker.moveTo(2.5, 6);
             speaker.lineTo(5, 6);
@@ -88,8 +84,8 @@ final class SoundIcons {
 
     /** A plus, green like JetBrains' Add. */
     static Icon add() {
-        return icon((g, c) -> {
-            g.setColor(c == null || c.isEnabled() ? RUN_GREEN : color(c));
+        return VectorIcon.of((g, c) -> {
+            g.setColor(VectorIcon.whenEnabled(c, RUN_GREEN));
             g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(new Line2D.Double(8, 3, 8, 13));
             g.draw(new Line2D.Double(3, 8, 13, 8));
@@ -97,7 +93,7 @@ final class SoundIcons {
     }
 
     static Icon remove() {
-        return icon((g, c) -> {
+        return VectorIcon.of((g, c) -> {
             g.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(new Line2D.Double(3, 8, 13, 8));
         });
@@ -105,8 +101,8 @@ final class SoundIcons {
 
     /** A sound event: a musical note, purple. */
     static Icon event() {
-        return icon((g, c) -> {
-            g.setColor(c == null || c.isEnabled() ? new Color(0x9876AA) : color(c));
+        return VectorIcon.of((g, c) -> {
+            g.setColor(VectorIcon.whenEnabled(c, new Color(0x9876AA)));
             g.fill(new Ellipse2D.Double(3, 10, 4.5, 3.5));
             g.fill(new Ellipse2D.Double(9, 8.5, 4.5, 3.5));
             g.draw(new Line2D.Double(7, 11.5, 7, 3.5));
@@ -117,57 +113,13 @@ final class SoundIcons {
 
     /** A sound file: a waveform, blue. */
     static Icon file() {
-        return icon((g, c) -> {
-            g.setColor(c == null || c.isEnabled() ? new Color(0x3592C4) : color(c));
+        return VectorIcon.of((g, c) -> {
+            g.setColor(VectorIcon.whenEnabled(c, new Color(0x3592C4)));
             double[] heights = {2, 5, 9, 6, 10, 4, 7, 3};
             for (int i = 0; i < heights.length; i++) {
                 double x = 2 + i * 1.7;
                 g.draw(new Line2D.Double(x, 8 - heights[i] / 2, x, 8 + heights[i] / 2));
             }
         });
-    }
-
-    private static Icon icon(BiConsumer<Graphics2D, Component> painter) {
-        return new Icon() {
-            @Override
-            public void paintIcon(Component c, Graphics graphics, int x, int y) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                try {
-                    g.translate(x, y);
-                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                    g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.setColor(color(c));
-                    painter.accept(g, c);
-                } finally {
-                    g.dispose();
-                }
-            }
-
-            @Override
-            public int getIconWidth() {
-                return 16;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return 16;
-            }
-        };
-    }
-
-    private static Color color(Component c) {
-        if (c != null && !c.isEnabled()) {
-            Color disabled = UIManager.getColor("Label.disabledForeground");
-            if (disabled != null) {
-                return disabled;
-            }
-        }
-        Color grey = UIManager.getColor("Actions.Grey");
-        if (grey != null) {
-            return grey;
-        }
-        Color label = UIManager.getColor("Label.foreground");
-        return label != null ? label : Color.GRAY;
     }
 }

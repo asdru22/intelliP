@@ -1,15 +1,11 @@
 package com.asdrucorp.intellip.ui.git;
 
 import com.asdrucorp.intellip.git.GitChange;
+import com.asdrucorp.intellip.ui.VectorIcon;
+import com.formdev.flatlaf.ui.FlatUIUtils;
 
 import javax.swing.Icon;
-import javax.swing.UIManager;
-import java.awt.BasicStroke;
 import java.awt.Color;
-import java.awt.Component;
-import java.awt.Graphics;
-import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
@@ -21,15 +17,9 @@ public final class GitIcons {
     private GitIcons() {
     }
 
-    @FunctionalInterface
-    private interface Painter {
-        void paint(Graphics2D g, Color base);
-    }
-
     /** Two commits on a line and a third forking off: the branch widget. */
     static Icon branch() {
-        return icon((g, base) -> {
-            g.setColor(base);
+        return VectorIcon.of(g -> {
             g.draw(new Ellipse2D.Float(3, 1.5f, 3, 3));
             g.draw(new Ellipse2D.Float(3, 11.5f, 3, 3));
             g.draw(new Ellipse2D.Float(10, 4.5f, 3, 3));
@@ -42,8 +32,7 @@ public final class GitIcons {
     }
 
     static Icon refresh() {
-        return icon((g, base) -> {
-            g.setColor(base);
+        return VectorIcon.of(g -> {
             g.draw(new Arc2D.Float(2.5f, 2.5f, 11, 11, 90, 270, Arc2D.OPEN));
             Path2D head = new Path2D.Float();
             head.moveTo(6, 0.5);
@@ -69,8 +58,9 @@ public final class GitIcons {
     }
 
     private static Icon arrow(boolean down, boolean line) {
-        return icon((g, base) -> {
-            g.setColor(color(down ? "Actions.Blue" : "Actions.Green", base));
+        return VectorIcon.of(g -> {
+            Color base = g.getColor();
+            g.setColor(FlatUIUtils.getUIColor(down ? "Actions.Blue" : "Actions.Green", base));
             float from = down ? 2 : 13;
             float to = down ? 11 : 4;
             g.draw(new Line2D.Float(8, from, 8, to));
@@ -89,8 +79,7 @@ public final class GitIcons {
 
     /** A price tag: releases. */
     static Icon tag() {
-        return icon((g, base) -> {
-            g.setColor(base);
+        return VectorIcon.of(g -> {
             Path2D tag = new Path2D.Float();
             tag.moveTo(2, 2);
             tag.lineTo(8, 2);
@@ -104,18 +93,18 @@ public final class GitIcons {
     }
 
     static Icon diff() {
-        return icon((g, base) -> {
-            g.setColor(color("Actions.Green", base));
+        return VectorIcon.of(g -> {
+            Color base = g.getColor();
+            g.setColor(FlatUIUtils.getUIColor("Actions.Green", base));
             g.draw(new Line2D.Float(3, 5, 9, 5));
             g.draw(new Line2D.Float(6, 2, 6, 8));
-            g.setColor(color("Actions.Red", base));
+            g.setColor(FlatUIUtils.getUIColor("Actions.Red", base));
             g.draw(new Line2D.Float(7, 12, 13, 12));
         });
     }
 
     static Icon rollback() {
-        return icon((g, base) -> {
-            g.setColor(base);
+        return VectorIcon.of(g -> {
             Path2D path = new Path2D.Float();
             path.moveTo(3, 6);
             path.lineTo(10, 6);
@@ -131,42 +120,9 @@ public final class GitIcons {
     }
 
     static Icon hide() {
-        return icon((g, base) -> {
-            g.setColor(base);
+        return VectorIcon.of(g -> {
             g.draw(new Line2D.Float(3.5f, 8, 12.5f, 8));
         });
-    }
-
-    private static Icon icon(Painter painter) {
-        return new Icon() {
-            @Override
-            public void paintIcon(Component c, Graphics graphics, int x, int y) {
-                Graphics2D g = (Graphics2D) graphics.create();
-                try {
-                    g.translate(x, y);
-                    g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                    g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-                    g.setStroke(new BasicStroke(1.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    Color base = color("Actions.Grey", c == null ? Color.GRAY : c.getForeground());
-                    if (c != null && !c.isEnabled()) {
-                        base = color("Label.disabledForeground", base);
-                    }
-                    painter.paint(g, base);
-                } finally {
-                    g.dispose();
-                }
-            }
-
-            @Override
-            public int getIconWidth() {
-                return 16;
-            }
-
-            @Override
-            public int getIconHeight() {
-                return 16;
-            }
-        };
     }
 
     /**
@@ -181,10 +137,5 @@ public final class GitIcons {
             case UNTRACKED -> dark ? new Color(0xD1675A) : new Color(0x993300);
             case CONFLICTED -> dark ? new Color(0xE05555) : new Color(0xD50000);
         };
-    }
-
-    private static Color color(String key, Color fallback) {
-        Color color = UIManager.getColor(key);
-        return color == null ? fallback : color;
     }
 }
