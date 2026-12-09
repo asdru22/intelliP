@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import static java.util.Objects.requireNonNull;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.Diagnostic;
@@ -59,7 +61,8 @@ class TextComponentSchemaTest {
 
     private final JsonSchema schema = schema();
     private final JsonLanguageSupport support = (JsonLanguageSupport) new Languages(
-            FallbackGrammar.grammar(), VanillaSample.RESOURCES, new JsonResources(VanillaSample.REGISTRIES, schema))
+            FallbackGrammar.grammar(), GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES).withSchema(schema)
+                    .withResources(VanillaSample.RESOURCES))
             .forFile(ADVANCEMENT);
 
     private List<String> labels(String text) {
@@ -140,8 +143,8 @@ class TextComponentSchemaTest {
             + "\"click_event\": {\"action\": \"run_command\", \"command\": \"scoreboard players add @s deaths 1\"}}]}}";
 
     private LanguageSupport project(ProjectSymbols symbols) {
-        return new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema))
+        return new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(schema).withResources(VanillaSample.RESOURCES))
                 .withDataPackFiles(List.of("demo/function/reward.mcfunction")).withSymbols(symbols).forFile(ADVANCEMENT);
     }
 
@@ -180,8 +183,8 @@ class TextComponentSchemaTest {
     @Test
     void translateOffersTheTranslationKeys() {
         JsonLanguageSupport keys = (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(),
-                VanillaSample.RESOURCES, new JsonResources(VanillaSample.REGISTRIES, schema)
-                .withTranslationKeys(List.of("item.minecraft.diamond")))
+                GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES).withSchema(schema)
+                        .withTranslations(List.of("item.minecraft.diamond")).withResources(VanillaSample.RESOURCES))
                 .withSymbols(ProjectSymbols.of(List.of())
                         .withTranslations(List.of("item.demo.wand")))
                 .forFile(ADVANCEMENT);

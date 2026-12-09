@@ -21,20 +21,9 @@ public final class Languages {
     /** The function support for documents without a file, also the one JSON files read click commands with. */
     private final McFunctionLanguageSupport functions;
 
-    public Languages(CommandGrammar grammar) {
-        this(grammar, DataResources.EMPTY);
-    }
-
-    public Languages(CommandGrammar grammar, DataResources builtIn) {
-        this(grammar, builtIn, JsonResources.EMPTY);
-    }
-
-    /**
-     * @param builtIn the version's own resources (its layout and vanilla data pack)
-     * @param json    registries and learned schemas for the version's JSON files
-     */
-    public Languages(CommandGrammar grammar, DataResources builtIn, JsonResources json) {
-        this(LanguageContext.of(grammar, builtIn, json), null);
+    /** @param game what the IDE learned from the version: its resources, registries, schemas and the rest */
+    public Languages(CommandGrammar grammar, GameKnowledge game) {
+        this(LanguageContext.of(grammar, game.resources(), new JsonResources(game)), null);
     }
 
     /** @param analyzer the analyzer of the languages these are a copy of, or null for a new one */

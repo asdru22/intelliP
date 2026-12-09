@@ -1,5 +1,6 @@
 package com.asdrucorp.intellip.app;
 
+import com.asdrucorp.intellip.minecraft.MinecraftDataService;
 import com.asdrucorp.intellip.presenter.Workers;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,6 +45,12 @@ public class ExecutorConfiguration {
     @Bean(name = Workers.VANILLA_FILES, destroyMethod = "shutdown")
     public ExecutorService vanillaFilesExecutor() {
         return singleThread("vanilla-files");
+    }
+
+    /** One thread: Minecraft version loads, one after another (a superseded request then publishes nothing). */
+    @Bean(name = MinecraftDataService.WORKER, destroyMethod = "shutdown")
+    public ExecutorService minecraftDataExecutor() {
+        return singleThread("minecraft-data");
     }
 
     private static ExecutorService singleThread(String name) {

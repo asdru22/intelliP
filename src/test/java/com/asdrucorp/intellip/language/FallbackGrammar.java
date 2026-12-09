@@ -17,13 +17,14 @@ public final class FallbackGrammar {
 
     public static CommandGrammar grammar() {
         RegistryData registries = RegistryData.fromReport(read("/minecraft/fallback/registries.json"));
-        return new CommandTreeLoader(new ArgumentTypeFactory(registries))
+        return new CommandTreeLoader(new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries)))
                 .load(read("/minecraft/fallback/commands.json"), "fallback");
     }
 
     /** The languages of the fallback grammar with the fallback data pack layout and no vanilla data. */
     public static Languages languages() {
-        return new Languages(grammar(), new DataResources(layout(), DataPackContents.EMPTY));
+        return new Languages(grammar(), GameKnowledge.EMPTY
+                .withResources(new DataResources(layout(), DataPackContents.EMPTY)));
     }
 
     /** The function support of {@link #languages()}, for a document without a file. */

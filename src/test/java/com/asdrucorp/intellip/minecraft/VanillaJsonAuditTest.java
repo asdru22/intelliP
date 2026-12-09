@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.minecraft;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataResources;
@@ -46,14 +48,15 @@ class VanillaJsonAuditTest {
         for (Path version : cachedVersions()) {
             Path reports = version.resolve("generated/reports");
             RegistryData registries = RegistryData.fromReport(json(reports.resolve("registries.json")));
-            DataResources resources = MinecraftDataService.dataResources(version, reports);
-            DataPackContents assets = MinecraftDataService.vanillaAssets(version);
-            ClassIndex classes = MinecraftDataService.gameClasses(version);
-            JsonSchema schema = MinecraftDataService.learnJsonSchema(version, registries, resources, classes, assets,
+            DataResources resources = VersionLoader.dataResources(version, reports);
+            DataPackContents assets = VersionLoader.vanillaAssets(version);
+            ClassIndex classes = VersionLoader.gameClasses(version);
+            JsonSchema schema = VersionLoader.learnJsonSchema(version, registries, resources, classes, assets,
                     GameComponents.read(classes));
             BlockStates blocks = BlockStates.fromReport(json(reports.resolve("blocks.json")));
-            Languages support = MinecraftDataService.load(json(reports.resolve("commands.json")), registries,
-                    resources, schema, Map.of(), assets, blocks, "audit");
+            Languages support = VersionLoader.languages(json(reports.resolve("commands.json")),
+                    GameKnowledge.EMPTY.withRegistries(registries).withResources(resources).withSchema(schema)
+                            .withVanillaAssets(assets).withBlocks(blocks), "audit");
 
             int[] ranged = {0, 0};
             walk(schema, shape -> {

@@ -17,7 +17,7 @@ class RegisteredVariantsTest {
     void typesTheRegistryDoesNotHoldAreDropped() {
         RegistryData registries = new RegistryData(Map.of("minecraft:dialog_action_type", List.of("minecraft:open_url")));
 
-        Map<String, Map<String, CodecType>> kept = MinecraftDataService.registered(Map.of(
+        Map<String, Map<String, CodecType>> kept = VersionLoader.registered(Map.of(
                 "minecraft:dialog_action_type", Map.of("minecraft:open_url", ANY, "minecraft:open_file", ANY),
                 "mapper:item_models", Map.of("minecraft:model", ANY)), registries);
 

@@ -3,12 +3,12 @@ package com.asdrucorp.intellip.language.argument;
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.DataResources;
+import com.asdrucorp.intellip.language.GameKnowledge;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.TokenKind;
 import com.asdrucorp.intellip.language.component.ComponentChecker;
 import com.asdrucorp.intellip.language.component.ComponentInfo;
 import com.asdrucorp.intellip.language.nbt.NbtChecker;
-import com.asdrucorp.intellip.language.nbt.NbtSchemas;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -71,46 +71,18 @@ public final class ArgumentTypeFactory {
     private final ComponentInfo componentInfo;
     private final NbtChecker nbt;
 
-    public ArgumentTypeFactory(RegistryData registries) {
-        this(registries, Map.of());
-    }
-
     /**
-     * @param game what the game's code says about each parser, by parser id; empty when the jar could not be read
+     * @param game what the IDE learned from the version: its registries, what the game's code says about each parser
+     *             ({@link GameKnowledge#arguments}), block states, text components and entity NBT. Each part left empty
+     *             turns off what it feeds (block {@code [states]}, {@code component} checks, SNBT and NBT paths).
      */
-    public ArgumentTypeFactory(RegistryData registries, Map<String, GameArgumentInfo> game) {
-        this(registries, game, BlockStates.EMPTY);
-    }
-
-    /**
-     * @param blocks the properties of every block ({@code blocks.json}); block {@code [states]} are completed and checked
-     *               against them, and left alone when empty
-     */
-    public ArgumentTypeFactory(RegistryData registries, Map<String, GameArgumentInfo> game, BlockStates blocks) {
-        this(registries, game, blocks, ComponentInfo.EMPTY);
-    }
-
-    /**
-     * @param components what the game's text component codec accepts; {@code component} and {@code style} arguments are
-     *                   checked against it, and left alone when empty
-     */
-    public ArgumentTypeFactory(RegistryData registries, Map<String, GameArgumentInfo> game, BlockStates blocks,
-                               ComponentInfo components) {
-        this(registries, game, blocks, components, NbtSchemas.EMPTY);
-    }
-
-    /**
-     * @param nbt what each entity and block entity reads; SNBT values and NBT paths of commands are completed and
-     *            checked against it, and left alone when empty
-     */
-    public ArgumentTypeFactory(RegistryData registries, Map<String, GameArgumentInfo> game, BlockStates blocks,
-                               ComponentInfo components, NbtSchemas nbt) {
-        this.registries = registries;
-        this.game = Map.copyOf(game);
-        this.blocks = blocks;
-        this.components = new ComponentChecker(components);
-        this.componentInfo = components;
-        this.nbt = nbt.isEmpty() ? null : new NbtChecker(nbt, this.components);
+    public ArgumentTypeFactory(GameKnowledge game) {
+        this.registries = game.registries();
+        this.game = game.arguments();
+        this.blocks = game.blocks();
+        this.components = new ComponentChecker(game.components());
+        this.componentInfo = game.components();
+        this.nbt = game.nbt().isEmpty() ? null : new NbtChecker(game.nbt(), this.components);
     }
 
     public boolean isKnown(ArgumentType<?> type) {

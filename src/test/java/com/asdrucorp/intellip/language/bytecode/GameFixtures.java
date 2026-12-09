@@ -12,7 +12,7 @@ import java.util.stream.Stream;
 
 /**
  * The compiled test stand-ins for game classes ({@code src/test/java/net/minecraft/**}) as a {@link ClassIndex}, the way
- * {@code MinecraftDataService} builds one from the server jar.
+ * {@code VersionLoader} builds one from the server jar.
  */
 final class GameFixtures {
 

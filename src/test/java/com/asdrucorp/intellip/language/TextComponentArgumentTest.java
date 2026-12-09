@@ -21,11 +21,13 @@ class TextComponentArgumentTest {
     private static Languages commands(boolean withComponents) {
         RegistryData registries = RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"));
         ArgumentTypeFactory factory = withComponents
-                ? new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY, ComponentFixtures.info())
-                : new ArgumentTypeFactory(registries);
+                ? new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries)
+                        .withComponents(ComponentFixtures.info()))
+                : new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+        return new Languages(grammar, GameKnowledge.EMPTY
+                .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)));
     }
 
     private List<Diagnostic> diagnose(String text) {

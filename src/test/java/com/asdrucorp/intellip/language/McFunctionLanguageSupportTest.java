@@ -231,9 +231,9 @@ class McFunctionLanguageSupportTest {
                   "x":{"type":"argument","parser":"minecraft:brand_new_parser","executable":true}}}}}
                 """).getAsJsonObject();
         CommandGrammar grammar = new CommandTreeLoader(
-                new ArgumentTypeFactory(RegistryData.EMPTY)).load(tree, "test");
+                new ArgumentTypeFactory(GameKnowledge.EMPTY)).load(tree, "test");
         assertThat(grammar.unknownParsers()).containsExactly("minecraft:brand_new_parser");
-        assertThat(new Languages(grammar).functions().diagnose("future {a:[1,2]}")).isEmpty();
+        assertThat(new Languages(grammar, GameKnowledge.EMPTY).functions().diagnose("future {a:[1,2]}")).isEmpty();
     }
 
     @Test

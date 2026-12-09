@@ -23,8 +23,9 @@ class CommandTreeLoaderNewFormatTest {
 
     @Test
     void loadsArgumentTypeObject() {
-        CommandGrammar grammar = new CommandTreeLoader(new ArgumentTypeFactory(RegistryData.fromReport(
-                FallbackGrammar.read("/minecraft/fallback/registries.json"))))
+        CommandGrammar grammar = new CommandTreeLoader(new ArgumentTypeFactory(GameKnowledge.EMPTY
+                .withRegistries(RegistryData.fromReport(
+                FallbackGrammar.read("/minecraft/fallback/registries.json")))))
                 .load(JsonParser.parseString(REPORT).getAsJsonObject(), "test");
         assertThat(grammar.dispatcher().parse("foo 3", null).getExceptions()).isEmpty();
         assertThat(grammar.dispatcher().parse("foo 9", null).getExceptions()).isNotEmpty();

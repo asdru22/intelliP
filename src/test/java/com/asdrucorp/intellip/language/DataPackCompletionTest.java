@@ -29,8 +29,8 @@ class DataPackCompletionTest {
             "my_pack/recipe/magic_wand.json",
             "my_pack/tags/block/soft.json");
 
-    private final Languages languages = new Languages(FallbackGrammar.grammar(),
-            new DataResources(FallbackGrammar.layout(), VANILLA)).withDataPackFiles(PROJECT);
+    private final Languages languages = new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+            .withResources(new DataResources(FallbackGrammar.layout(), VANILLA))).withDataPackFiles(PROJECT);
     private final LanguageSupport support = languages.functions();
 
     private List<String> inserts(String text) {
@@ -89,7 +89,7 @@ class DataPackCompletionTest {
     @Test
     void legacyVersionsUsePluralFoldersAndNamedResourceLocations() {
         // Before 1.20.5 advancement ids were plain resource_location arguments, and folders were plural.
-        CommandGrammar legacy = new CommandTreeLoader(new ArgumentTypeFactory(RegistryData.EMPTY)).load(
+        CommandGrammar legacy = new CommandTreeLoader(new ArgumentTypeFactory(GameKnowledge.EMPTY)).load(
                 JsonParser.parseString("""
                         {"type":"root","children":{
                           "advancement":{"type":"literal","children":{"grant":{"type":"literal","children":{
@@ -100,8 +100,8 @@ class DataPackCompletionTest {
                           "function":{"type":"literal","children":{"name":{"type":"argument",
                             "parser":"minecraft:function","executable":true}}}}}
                         """).getAsJsonObject(), "1.20.4");
-        LanguageSupport old = new Languages(legacy,
-                new DataResources(DataPackLayout.legacy(false), DataPackContents.EMPTY))
+        LanguageSupport old = new Languages(legacy, GameKnowledge.EMPTY
+                .withResources(new DataResources(DataPackLayout.legacy(false), DataPackContents.EMPTY)))
                 .withDataPackFiles(List.of("my_pack/advancements/root.json", "my_pack/functions/tick.mcfunction",
                         "my_pack/function/new_style.mcfunction", "minecraft/tags/functions/load.json"))
                 .functions();

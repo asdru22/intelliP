@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.minecraft;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.CommandGrammar;
 import com.asdrucorp.intellip.language.CommandTreeLoader;
@@ -249,24 +251,25 @@ class CoverageAuditTest {
         void load() throws IOException {
             Path reports = version.resolve("generated/reports");
             registries = RegistryData.fromReport(json(reports.resolve("registries.json")));
-            resources = MinecraftDataService.dataResources(version, reports);
+            resources = VersionLoader.dataResources(version, reports);
             layout = resources.layout();
-            DataPackContents assets = MinecraftDataService.vanillaAssets(version);
-            classes = MinecraftDataService.gameClasses(version);
+            DataPackContents assets = VersionLoader.vanillaAssets(version);
+            classes = VersionLoader.gameClasses(version);
             components = GameComponents.read(classes);
             arguments = GameArguments.read(classes);
             nbt = GameNbt.read(classes);
             codecs = GameCodecs.read(classes);
-            schema = MinecraftDataService.learnJsonSchema(version, registries, resources, classes, assets, components);
-            BlockStates blocks = MinecraftDataService.blockStates(reports);
-            grammar = new CommandTreeLoader(new ArgumentTypeFactory(registries, arguments, blocks, components, nbt))
+            schema = VersionLoader.learnJsonSchema(version, registries, resources, classes, assets, components);
+            BlockStates blocks = VersionLoader.blockStates(reports);
+            GameKnowledge game = GameKnowledge.EMPTY.withRegistries(registries).withResources(resources)
+                    .withArguments(arguments).withBlocks(blocks).withComponents(components).withNbt(nbt);
+            grammar = new CommandTreeLoader(new ArgumentTypeFactory(game))
                     .load(json(reports.resolve("commands.json")), "audit " + name);
             dataFiles = VanillaDataPack.files(version);
             assetFiles = VanillaDataPack.assetFiles(version);
             dataFileSet = new HashSet<>(dataFiles);
-            audited = new Languages(grammar, resources,
-                    new JsonResources(registries, schema, assets, blocks, SchemaHistory.NONE)
-                            .withTranslationKeys(MinecraftDataService.translationKeys(version)))
+            audited = new Languages(grammar, game.withSchema(schema).withVanillaAssets(assets)
+                    .withTranslations(VersionLoader.translationKeys(version)))
                     .withDataPackFiles(dataFiles).withResourcePackFiles(assetFiles);
             support = audited.functions();
             registries.registries().values().forEach(entries -> entries.forEach(

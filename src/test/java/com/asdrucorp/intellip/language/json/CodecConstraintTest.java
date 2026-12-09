@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.Diagnostic;
@@ -66,13 +68,13 @@ class CodecConstraintTest {
         return schema(CATEGORIES, true);
     }
 
-    private static JsonLanguageSupport support(JsonResources resources, String path) {
-        return (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                resources).forFile(path);
+    private static JsonLanguageSupport support(GameKnowledge game, String path) {
+        return (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(), game.withResources(VanillaSample.RESOURCES))
+                .forFile(path);
     }
 
     private static JsonLanguageSupport support(String path) {
-        return support(new JsonResources(VanillaSample.REGISTRIES, schema()), path);
+        return support(GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES).withSchema(schema()), path);
     }
 
     private static Shape rewardsShape(JsonSchema schema) {
@@ -119,9 +121,10 @@ class CodecConstraintTest {
 
     @Test
     void everyVanillaSampleFilePasses() {
-        JsonResources resources = new JsonResources(VanillaSample.REGISTRIES, schema());
+        GameKnowledge game = GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(schema());
         VanillaSample.FILES.forEach((path, json) ->
-                assertThat(support(resources, "/p/data/" + path).diagnose(json)).as(path).isEmpty());
+                assertThat(support(game, "/p/data/" + path).diagnose(json)).as(path).isEmpty());
     }
 
     @Test
@@ -154,10 +157,10 @@ class CodecConstraintTest {
         SchemaHistory history = SchemaHistory.compare(current, "26.4", schema(CATEGORIES, false), "26.3");
 
         assertThat(history.added(rewardsShape(current))).containsExactly("loot");
-        JsonResources resources = new JsonResources(VanillaSample.REGISTRIES, current, DataPackContents.EMPTY,
-                BlockStates.EMPTY, history);
+        GameKnowledge game = GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(current).withHistory(history);
         String keys = "{\"rewards\": {\"";
-        assertThat(support(resources, ADVANCEMENT).complete(keys, keys.length()).items())
+        assertThat(support(game, ADVANCEMENT).complete(keys, keys.length()).items())
                 .filteredOn(item -> item.label().equals("loot") || item.label().equals("function"))
                 .extracting(CompletionItem::detail)
                 .containsExactlyInAnyOrder("array · since 26.4", "string · function");
@@ -167,13 +170,14 @@ class CodecConstraintTest {
     void keysRemovedSinceTheOlderVersionWarn() {
         JsonSchema current = schema(CATEGORIES, false);
         SchemaHistory history = SchemaHistory.compare(current, "26.4", schema(CATEGORIES, true), "26.3");
-        JsonResources resources = new JsonResources(VanillaSample.REGISTRIES, current, DataPackContents.EMPTY,
-                BlockStates.EMPTY, history);
+        GameKnowledge game = GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(current).withHistory(history);
 
         String quest = "{\"criteria\": {}, \"rewards\": {\"loot\": []}}";
-        assertThat(support(resources, ADVANCEMENT).diagnose(quest)).extracting(Diagnostic::message)
+        assertThat(support(game, ADVANCEMENT).diagnose(quest)).extracting(Diagnostic::message)
                 .containsExactly("'loot' was read in 26.3 but is not in 26.4");
         // without history an unknown key is left alone
-        assertThat(support(new JsonResources(VanillaSample.REGISTRIES, current), ADVANCEMENT).diagnose(quest)).isEmpty();
+        assertThat(support(GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(current), ADVANCEMENT).diagnose(quest)).isEmpty();
     }
 }

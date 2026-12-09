@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.minecraft;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.DataPackContents;
@@ -167,8 +169,9 @@ class EntityNbtAuditTest {
         DataResources resources = new DataResources(DataPackLayout.fromReport(json(reports.resolve("datapack.json"))),
                 DataPackContents.EMPTY);
         ComponentInfo components = GameComponents.read(new ClassIndex(VanillaDataPack.gameClasses(version)));
-        return MinecraftDataService.load(json(reports.resolve("commands.json")), registries, resources, JsonSchema.EMPTY,
-                Map.of(), DataPackContents.EMPTY, blocks, components, nbt, "test").functions();
+        GameKnowledge game = GameKnowledge.EMPTY.withRegistries(registries).withResources(resources).withBlocks(blocks)
+                .withComponents(components).withNbt(nbt);
+        return VersionLoader.languages(json(reports.resolve("commands.json")), game, "test").functions();
     }
 
     private static JsonObject json(Path file) throws IOException {

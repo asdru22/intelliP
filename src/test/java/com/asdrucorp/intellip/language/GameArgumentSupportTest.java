@@ -47,8 +47,8 @@ class GameArgumentSupportTest {
               "minecraft:worldgen/feature": {"elements": true, "tags": true}}}""").getAsJsonObject());
 
     private final LanguageSupport support = new Languages(
-            new CommandTreeLoader(new ArgumentTypeFactory(RegistryData.EMPTY, GAME)).load(TREE, "test"),
-            new DataResources(LAYOUT, DataPackContents.EMPTY))
+            new CommandTreeLoader(new ArgumentTypeFactory(GameKnowledge.EMPTY.withArguments(GAME))).load(TREE, "test"),
+                    GameKnowledge.EMPTY.withResources(new DataResources(LAYOUT, DataPackContents.EMPTY)))
             .withDataPackFiles(List.of("demo/slot_source/hands.json", "demo/loot_table/chest.json",
                     "demo/worldgen/feature/tree.json")).functions();
 

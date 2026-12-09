@@ -51,11 +51,12 @@ class EntityNbtArgumentTest {
 
     private static Languages commands(NbtSchemas nbt) {
         RegistryData registries = RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"));
-        ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY,
-                ComponentFixtures.info(), nbt);
+        ArgumentTypeFactory factory = new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries)
+                .withComponents(ComponentFixtures.info()).withNbt(nbt));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+        return new Languages(grammar, GameKnowledge.EMPTY
+                .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)));
     }
 
     private List<Diagnostic> diagnose(String line) {

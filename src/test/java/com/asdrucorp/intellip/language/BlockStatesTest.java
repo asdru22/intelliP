@@ -32,10 +32,11 @@ class BlockStatesTest {
         RegistryData withStairs = new RegistryData(Map.of("minecraft:block",
                 List.of("minecraft:stone", "minecraft:oak_stairs", "minecraft:oak_log"),
                 "minecraft:item", registries.entries("minecraft:item")));
-        CommandGrammar grammar = new CommandTreeLoader(new ArgumentTypeFactory(withStairs, Map.of(), BLOCKS))
+        CommandGrammar grammar = new CommandTreeLoader(new ArgumentTypeFactory(GameKnowledge.EMPTY
+                .withRegistries(withStairs).withBlocks(BLOCKS)))
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
-                new JsonResources(withStairs, JsonSchema.EMPTY, DataPackContents.EMPTY, BLOCKS));
+        return new Languages(grammar, GameKnowledge.EMPTY.withRegistries(withStairs).withBlocks(BLOCKS)
+                .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)));
     }
 
     private List<String> inserts(String text) {

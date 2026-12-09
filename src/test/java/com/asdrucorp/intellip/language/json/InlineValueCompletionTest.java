@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.Diagnostic;
@@ -109,8 +111,9 @@ class InlineValueCompletionTest {
         builder.addArgumentKinds(Map.of("minecraft:loot_table", "minecraft:loot_table"));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES);
         assertThat(schema.root(JsonSchema.argumentKind("minecraft:loot_table"))).isNotNull();
-        LanguageSupport lists = new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema)).functions();
+        LanguageSupport lists = new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+                .withRegistries(VanillaSample.REGISTRIES).withSchema(schema)
+                .withResources(VanillaSample.RESOURCES)).functions();
         String line = "loot give @s loot [{";
         assertThat(lists.complete(line, line.length()).items()).extracting(CompletionItem::insertText)
                 .contains("pools:", "type:");
@@ -157,8 +160,9 @@ class InlineValueCompletionTest {
         VanillaSample.FILES.forEach((path, json) -> builder.add(path, JsonParser.parseString(json)));
         builder.addCodecs(List.of(table, pool, entry), Map.of("minecraft:loot_table", table));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES);
-        LanguageSupport project = new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema)).withDataPackFiles(List.of("demo/loot_table/chest.json")).functions();
+        LanguageSupport project = new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+                .withRegistries(VanillaSample.REGISTRIES).withSchema(schema).withResources(VanillaSample.RESOURCES))
+                .withDataPackFiles(List.of("demo/loot_table/chest.json")).functions();
         String line = "loot give @s loot {pools:[{rolls:1,fallback:'demo:chest',entries:[]}]}";
         var link = project.linkAt(line, line.indexOf("demo:chest") + 2);
         assertThat(link).isPresent();

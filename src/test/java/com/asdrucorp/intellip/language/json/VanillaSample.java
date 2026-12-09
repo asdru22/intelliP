@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.FallbackGrammar;
@@ -82,10 +84,10 @@ final class VanillaSample {
         return builder.build(REGISTRIES, RESOURCES);
     }
 
-    /** The version's root language support, as {@code MinecraftDataService} builds it. */
+    /** The version's root language support, as {@code VersionLoader} builds it. */
     static Languages languages() {
-        return new Languages(FallbackGrammar.grammar(), RESOURCES,
-                new JsonResources(REGISTRIES, schema()));
+        return new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY.withRegistries(REGISTRIES)
+                .withSchema(schema()).withResources(RESOURCES));
     }
 
     /** JSON support for {@code path} in a project with {@code projectFiles} (relative to {@code data/}). */

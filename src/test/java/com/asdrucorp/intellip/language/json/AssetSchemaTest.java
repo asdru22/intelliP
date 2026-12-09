@@ -1,5 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
+import com.asdrucorp.intellip.language.GameKnowledge;
+
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.DataPackContents;
@@ -57,8 +59,8 @@ class AssetSchemaTest {
                 Map.of(itemModelTypes, Map.of("minecraft:model", model, "minecraft:empty", new CodecType.Record("empty"))),
                 Map.of("items", clientItem));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, VANILLA_FILES);
-        return new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema, VANILLA_FILES));
+        return new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(schema).withVanillaAssets(VANILLA_FILES).withResources(VanillaSample.RESOURCES));
     }
 
     private static LanguageSupport file(String path, String... projectAssets) {
@@ -175,8 +177,9 @@ class AssetSchemaTest {
                         "c", IntStream.range(0, 16).mapToObj(String::valueOf).toList())));
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, VANILLA_FILES);
-        Languages languages = new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema, VANILLA_FILES, blocks));
+        Languages languages = new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+                .withRegistries(VanillaSample.REGISTRIES).withSchema(schema).withVanillaAssets(VANILLA_FILES)
+                .withBlocks(blocks).withResources(VanillaSample.RESOURCES));
         LanguageSupport lamp = languages.forFile("/p/assets/demo/blockstates/lamp.json");
 
         // nothing written yet: every property, in name order
@@ -214,8 +217,8 @@ class AssetSchemaTest {
         JsonSchemaBuilder builder = new JsonSchemaBuilder(FallbackGrammar.layout());
         vanilla.forEach((file, json) -> builder.addAsset(file, JsonParser.parseString(json)));
         JsonSchema schema = builder.build(VanillaSample.REGISTRIES, VanillaSample.RESOURCES, files);
-        return new Languages(FallbackGrammar.grammar(), VanillaSample.RESOURCES,
-                new JsonResources(VanillaSample.REGISTRIES, schema, files))
+        return new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY.withRegistries(VanillaSample.REGISTRIES)
+                .withSchema(schema).withVanillaAssets(files).withResources(VanillaSample.RESOURCES))
                 .withResourcePackFiles(List.of(projectAssets)).forFile(path);
     }
 

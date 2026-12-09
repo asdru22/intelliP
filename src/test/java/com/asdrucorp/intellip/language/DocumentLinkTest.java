@@ -12,8 +12,8 @@ class DocumentLinkTest {
 
     private static final DataPackContents VANILLA = DataPackContents.of(List.of("minecraft/advancement/story/root.json"));
 
-    private final Languages languages = new Languages(FallbackGrammar.grammar(),
-            new DataResources(FallbackGrammar.layout(), VANILLA)).withDataPackFiles(List.of(
+    private final Languages languages = new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+            .withResources(new DataResources(FallbackGrammar.layout(), VANILLA))).withDataPackFiles(List.of(
             "my_pack/function/tick.mcfunction",
             "my_pack/function/util/math.mcfunction",
             "minecraft/function/hello.mcfunction",

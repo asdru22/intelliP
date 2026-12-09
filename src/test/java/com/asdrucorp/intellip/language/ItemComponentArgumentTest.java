@@ -47,10 +47,12 @@ class ItemComponentArgumentTest {
                     "rarity", CodecType.Plain.names(List.of("common", "uncommon", "rare", "epic")),
                     "use_cooldown", USE_COOLDOWN));
         }
-        ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY, info);
+        ArgumentTypeFactory factory = new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries)
+                .withComponents(info));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
-        return new Languages(grammar, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
+        return new Languages(grammar, GameKnowledge.EMPTY
+                .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)));
     }
 
     private static String line(String item) {
@@ -134,9 +136,10 @@ class ItemComponentArgumentTest {
     @Test
     void withoutTheGamesComponentsNothingIsChecked() {
         LanguageSupport bare = new Languages(
-                new CommandTreeLoader(new ArgumentTypeFactory(RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json"))))
-                        .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test"),
-                new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)).functions();
+                new CommandTreeLoader(new ArgumentTypeFactory(GameKnowledge.EMPTY
+                        .withRegistries(RegistryData.fromReport(FallbackGrammar.read("/minecraft/fallback/registries.json")))))
+                        .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test"), GameKnowledge.EMPTY
+                                .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY))).functions();
 
         assertThat(bare.diagnose(line("diamond[whatever=1]"))).isEmpty();
     }
@@ -176,13 +179,13 @@ class ItemComponentArgumentTest {
                 new JsonSchemaBuilder(FallbackGrammar.layout());
         builder.addItemComponentCodecs(codecs);
         var schema = builder.build(registries, new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY));
-        ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY,
-                ComponentFixtures.info().withItems(codecs));
+        ArgumentTypeFactory factory = new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries)
+                .withComponents(ComponentFixtures.info().withItems(codecs)));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
         LanguageSupport items = new Languages(grammar,
-                new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
-                new JsonResources(registries, schema))
+                GameKnowledge.EMPTY.withRegistries(registries).withSchema(schema)
+                        .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)))
                 .withDataPackFiles(List.of("demo/loot_table/chest.json")).functions();
 
         String line = line("diamond[rarity=rare,use_cooldown={");
@@ -206,15 +209,14 @@ class ItemComponentArgumentTest {
     @Test
     void translateOffersTheTranslationKeys() {
         RegistryData registries = RegistryData.fromReport(REPORT);
-        ArgumentTypeFactory factory = new ArgumentTypeFactory(registries, Map.of(), BlockStates.EMPTY,
-                ComponentFixtures.info().withItems(Map.of("item_name", CodecType.TEXT)));
+        ArgumentTypeFactory factory = new ArgumentTypeFactory(GameKnowledge.EMPTY.withRegistries(registries)
+                .withComponents(ComponentFixtures.info().withItems(Map.of("item_name", CodecType.TEXT))));
         CommandGrammar grammar = new CommandTreeLoader(factory)
                 .load(FallbackGrammar.read("/minecraft/fallback/commands.json"), "test");
         LanguageSupport keys = new Languages(grammar,
-                new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY),
-                new JsonResources(registries,
-                        JsonSchema.EMPTY)
-                        .withTranslationKeys(List.of("item.minecraft.diamond")))
+                GameKnowledge.EMPTY.withRegistries(registries)
+                        .withTranslations(List.of("item.minecraft.diamond"))
+                        .withResources(new DataResources(FallbackGrammar.layout(), DataPackContents.EMPTY)))
                 .withSymbols(ProjectSymbols.of(List.of())
                         .withTranslations(List.of("item.demo.wand"))).functions();
         for (String line : List.of("tellraw @s {translate:\"", "give @s diamond[item_name={translate:'")) {
