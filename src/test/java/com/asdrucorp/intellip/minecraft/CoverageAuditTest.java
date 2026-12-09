@@ -111,12 +111,16 @@ class CoverageAuditTest {
         List<Path> versions = cachedVersions();
         List<Allowed> allowed = allowList();
         StringBuilder report = new StringBuilder();
-        report.append("# intelliP coverage audit\n\n")
-                .append("Written by `CoverageAuditTest` from the real game jars cached in `~/.intellip/minecraft/`. ")
-                .append("Each gap is triaged in `src/test/resources/coverage-allowlist.txt`: **bug** (the IDE should ")
-                .append("do it and does not), **unreadable** (the game's code or reports do not say it in a way the ")
-                .append("readers follow), **free-form** (any value goes: names, texts, numbers), **by-design** ")
-                .append("(deliberately left out). A gap without an entry fails the test.\n\n");
+        report.append("""
+                # intelliP coverage audit
+
+                Written by `CoverageAuditTest` from the real game jars cached in `~/.intellip/minecraft/`. \
+                Each gap is triaged in `src/test/resources/coverage-allowlist.txt`: **bug** (the IDE should \
+                do it and does not), **unreadable** (the game's code or reports do not say it in a way the \
+                readers follow), **free-form** (any value goes: names, texts, numbers), **by-design** \
+                (deliberately left out). A gap without an entry fails the test.
+
+                """);
         Set<String> unlisted = new TreeSet<>();
         Set<Allowed> used = new HashSet<>();
         for (Path version : versions) {
@@ -135,7 +139,10 @@ class CoverageAuditTest {
         }
         List<Allowed> stale = allowed.stream().filter(entry -> !used.contains(entry)).toList();
         if (!stale.isEmpty()) {
-            report.append("## Allow-list lines no gap matched (fixed? delete them)\n\n");
+            report.append("""
+                    ## Allow-list lines no gap matched (fixed? delete them)
+
+                    """);
             stale.forEach(entry -> report.append("- `").append(entry.glob()).append("`\n"));
         }
         Files.createDirectories(REPORT.getParent());
@@ -1315,19 +1322,27 @@ class CoverageAuditTest {
         // ------------------------------------------------------------------------------------------- report
 
         void write(StringBuilder out, List<Allowed> allowed, long seconds) {
-            out.append("## Minecraft ").append(name).append("\n\n")
-                    .append("Audit took ").append(seconds).append(" s. ")
-                    .append(dataFiles.size()).append(" vanilla data files, ").append(assetFiles.size())
-                    .append(" client jar assets.\n\n");
-            out.append("| Area | Checked | Covered | % | Skipped | How |\n|---|---:|---:|---:|---:|---|\n");
+            out.append("""
+                    ## Minecraft %s
+
+                    Audit took %d s. %d vanilla data files, %d client jar assets.
+
+                    | Area | Checked | Covered | %% | Skipped | How |
+                    |---|---:|---:|---:|---:|---|
+                    """.formatted(name, seconds, dataFiles.size(), assetFiles.size()));
             scores.forEach((area, score) -> out.append("| ").append(area).append(" | ").append(score.checked)
                     .append(" | ").append(score.passed).append(" | ").append(score.percent()).append(" | ")
                     .append(score.skipped).append(" | ").append(score.note).append(" |\n"));
             out.append('\n');
             notes.forEach(note -> out.append("- ").append(note).append('\n'));
 
-            out.append("\n### Gaps by area and triage\n\n| Area | Gaps | Occurrences | bug | unreadable | free-form"
-                    + " | by-design | unlisted |\n|---|---:|---:|---:|---:|---:|---:|---:|\n");
+            out.append("""
+
+                    ### Gaps by area and triage
+
+                    | Area | Gaps | Occurrences | bug | unreadable | free-form | by-design | unlisted |
+                    |---|---:|---:|---:|---:|---:|---:|---:|
+                    """);
             Map<String, List<Gap>> byArea = gaps.values().stream()
                     .collect(Collectors.groupingBy(g -> g.area, TreeMap::new, Collectors.toList()));
             byArea.forEach((area, list) -> {
@@ -1341,22 +1356,49 @@ class CoverageAuditTest {
                 out.append(" |\n");
             });
 
-            out.append("\n### Unknowns (what the readers gave up on)\n\n| What | Count |\n|---|---:|\n");
+            out.append("""
+
+                    ### Unknowns (what the readers gave up on)
+
+                    | What | Count |
+                    |---|---:|
+                    """);
             unknowns.forEach((what, count) -> out.append("| ").append(what).append(" | ").append(count).append(" |\n"));
 
-            out.append("\n### Command parsers\n\n| Parser | IDE argument type | Nodes | Nodes completing |"
-                    + " Links (checked) |\n|---|---|---:|---:|---:|\n");
+            out.append("""
+
+                    ### Command parsers
+
+                    | Parser | IDE argument type | Nodes | Nodes completing | Links (checked) |
+                    |---|---|---:|---:|---:|
+                    """);
             parserRows.forEach(row -> out.append("| `").append(row[0]).append("` | ").append(row[1]).append(" | ")
                     .append(row[2]).append(" | ").append(row[3]).append(" | ").append(row[4]).append(" |\n"));
 
-            out.append("\n### File kinds\n\n| Folder + extension | Files | Opened as |\n|---|---:|---|\n");
+            out.append("""
+
+                    ### File kinds
+
+                    | Folder + extension | Files | Opened as |
+                    |---|---:|---|
+                    """);
             fileRows.forEach(row -> out.append("| `").append(row[0]).append("` | ").append(row[1]).append(" | ")
                     .append(row[2]).append(" |\n"));
 
-            out.append("\n### Every gap\n\nSorted by area, then occurrences. `triage` comes from the allow-list.\n");
+            out.append("""
+
+                    ### Every gap
+
+                    Sorted by area, then occurrences. `triage` comes from the allow-list.
+                    """);
             byArea.forEach((area, list) -> {
-                out.append("\n#### ").append(area).append(" (").append(list.size()).append(")\n\n")
-                        .append("| Gap | Count | Triage | Reason | Examples |\n|---|---:|---|---|---|\n");
+                out.append("""
+
+                        #### %s (%d)
+
+                        | Gap | Count | Triage | Reason | Examples |
+                        |---|---:|---|---|---|
+                        """.formatted(area, list.size()));
                 list.stream().sorted(Comparator.comparingInt((Gap g) -> -g.count).thenComparing(g -> g.key))
                         .forEach(g -> out.append("| `").append(g.key.replace("|", "\\|")).append("` | ")
                                 .append(g.count).append(" | ").append(triageOf(allowed, g)).append(" | ")

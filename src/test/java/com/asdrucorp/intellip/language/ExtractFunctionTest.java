@@ -8,7 +8,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class ExtractFunctionTest {
 
-    private static final String TEXT = "say a\nsay b\nsay c\n";
+    private static final String TEXT = """
+            say a
+            say b
+            say c
+            """;
 
     @Test
     void selectionGrowsToWholeLinesInTheSourceFunctionsFolder() {
@@ -39,7 +43,10 @@ class ExtractFunctionTest {
 
     @Test
     void onlyCommentsAndBlanksGiveNothing() {
-        assertThat(ExtractFunction.propose("# note\n\nsay a", 0, 8, "my_pack:tick", id -> false)).isEmpty();
+        assertThat(ExtractFunction.propose("""
+                # note
+
+                say a""", 0, 8, "my_pack:tick", id -> false)).isEmpty();
     }
 
     @Test

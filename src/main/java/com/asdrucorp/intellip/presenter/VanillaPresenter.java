@@ -171,11 +171,16 @@ public class VanillaPresenter implements VanillaView.Listener {
         PackFilter.Pattern pattern = target.pattern();
         String what = target.path().isEmpty() ? "every file of namespace " + target.namespace()
                 : target.folder() ? "every file below " + target.display() : target.display();
-        if (!view.confirm("Remove from " + kind,
-                "Remove " + what + " from the game?\n\nThis adds a filter pattern to "
-                        + pack.get().getFileName() + "/pack.mcmeta:\n  namespace: " + pattern.namespace()
-                        + (pattern.path() == null ? "" : "\n  path: " + pattern.path())
-                        + "\n\nPacks below this one, vanilla included, then lose matching files.")) {
+        String question = """
+                Remove %s from the game?
+
+                This adds a filter pattern to %s/pack.mcmeta:
+                  namespace: %s%s
+
+                Packs below this one, vanilla included, then lose matching files.\
+                """.formatted(what, pack.get().getFileName(), pattern.namespace(),
+                pattern.path() == null ? "" : "\n  path: " + pattern.path());
+        if (!view.confirm("Remove from " + kind, question)) {
             return;
         }
         String changed;

@@ -22,7 +22,15 @@ class JsonFormatterTest {
     @Test
     void keepsEmptyBlocksLiteralsAndTheFinalLineBreak() {
         assertThat(JsonFormatter.format("{ \"a\" : { } , \"b\":[ ], \"c\": \"x\\\"{,\", \"d\": 1.50e3, \"e\": null }\n"))
-                .hasValue("{\n  \"a\": {},\n  \"b\": [],\n  \"c\": \"x\\\"{,\",\n  \"d\": 1.50e3,\n  \"e\": null\n}\n");
+                .hasValue("""
+                        {
+                          "a": {},
+                          "b": [],
+                          "c": "x\\"{,",
+                          "d": 1.50e3,
+                          "e": null
+                        }
+                        """);
     }
 
     @Test

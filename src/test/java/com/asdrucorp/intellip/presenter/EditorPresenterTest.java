@@ -310,7 +310,11 @@ class EditorPresenterTest {
         assertThat(editor().lineChanges).containsExactly(
                 new LineChange(1, 1, LineChange.Kind.MODIFIED));
 
-        editor().type("say one\nsay 2\nsay three\n");
+        editor().type("""
+                say one
+                say 2
+                say three
+                """);
         assertThat(editor().lineChanges).containsExactly(
                 new LineChange(2, 1, LineChange.Kind.ADDED));
 
@@ -419,7 +423,10 @@ class EditorPresenterTest {
         Path file = functionFile(dir, "my_pack/function/util/math.mcfunction");
         presenter.attach(tabs);
         presenter.openFile(file);
-        editor().type("say a\nsay b\nsay c");
+        editor().type("""
+                say a
+                say b
+                say c""");
         editor().extractionAnswer = proposal -> proposal;
 
         assertThat(editor().listener.canExtractFunction()).isTrue();
@@ -487,7 +494,13 @@ class EditorPresenterTest {
         assertThat(editor().listener.canReformat()).isTrue();
         editor().listener.onReformat();
 
-        assertThat(editor().text).isEqualTo("{\n  \"a\": [\n    1,\n    2\n  ]\n}");
+        assertThat(editor().text).isEqualTo("""
+                {
+                  "a": [
+                    1,
+                    2
+                  ]
+                }""");
     }
 
     @Test

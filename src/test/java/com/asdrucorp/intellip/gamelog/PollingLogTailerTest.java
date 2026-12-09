@@ -59,7 +59,10 @@ class PollingLogTailerTest {
     @Test
     void readsTheWholeLogThenFollowsWhatIsAppended() throws IOException {
         Path log = temp.resolve("latest.log");
-        append(log, "[10:00:00] [main/INFO]: Booting\n[10:00:01] [main/WARN]: Careful\n");
+        append(log, """
+                [10:00:00] [main/INFO]: Booting
+                [10:00:01] [main/WARN]: Careful
+                """);
         try (PollingLogTailer tailer = PollingLogTailer.manual(log, recorder)) {
 
             tailer.poll();
@@ -68,7 +71,11 @@ class PollingLogTailerTest {
             tailer.poll();
             assertThat(recorder.take()).containsExactly("WARN Careful");
 
-            append(log, "[10:00:02] [Server thread/ERROR]: Failed\njava.lang.Exception: boom\n\tat x.y(Z.java:1)\n");
+            append(log, """
+                    [10:00:02] [Server thread/ERROR]: Failed
+                    java.lang.Exception: boom
+                    \tat x.y(Z.java:1)
+                    """);
             tailer.poll();
             tailer.poll();
             assertThat(recorder.take()).containsExactly("ERROR Failed +2");
@@ -94,7 +101,10 @@ class PollingLogTailerTest {
     @Test
     void aReplacedLogIsANewSession() throws IOException {
         Path log = temp.resolve("latest.log");
-        append(log, "[10:00:00] [main/INFO]: First game started\n[10:00:05] [Render thread/INFO]: Stopping!\n");
+        append(log, """
+                [10:00:00] [main/INFO]: First game started
+                [10:00:05] [Render thread/INFO]: Stopping!
+                """);
         try (PollingLogTailer tailer = PollingLogTailer.manual(log, recorder)) {
             tailer.poll();
             tailer.poll();

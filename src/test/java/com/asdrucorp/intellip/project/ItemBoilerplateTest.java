@@ -51,7 +51,9 @@ class ItemBoilerplateTest {
 
     @Test
     void modifiersComeLastAsIds() {
-        String written = "\"brt:item/lore\",\n{\"function\": \"minecraft:reference\", \"name\": \"brt:lore\"}";
+        String written = """
+                "brt:item/lore",
+                {"function": "minecraft:reference", "name": "brt:lore"}""";
         ItemBoilerplate.Modifiers parsed = ItemBoilerplate.parseModifiers(written);
         assertThat(parsed.problem()).isNull();
         assertThat(parsed.functions()).hasSize(2);

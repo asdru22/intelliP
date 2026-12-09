@@ -58,7 +58,11 @@ class SpriteSheetAndPaletteLibraryTest {
                 255   0   0	Red
                   0   0 255	Blue
                 """);
-        Files.writeString(folder.resolve("brass.txt"), "; Paint.NET\nFFFFFFFF\n80000000\n");
+        Files.writeString(folder.resolve("brass.txt"), """
+                ; Paint.NET
+                FFFFFFFF
+                80000000
+                """);
         library.save(root, "copper", List.of(0xFF102030, 0x80FFFFFF));
 
         assertThat(library.names(root)).containsExactly("brass", "copper", "Oak");

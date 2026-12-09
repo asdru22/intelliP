@@ -110,17 +110,45 @@ class SoundsDocumentTest {
     void emptyOrBlankFileGetsItsFirstEvent() {
         SoundEvent event = new SoundEvent("a", false, null, List.of());
 
-        assertThat(SoundsDocument.parse("").with(null, event)).isEqualTo("{\n  \"a\": {\n    \"sounds\": []\n  }\n}\n");
-        assertThat(SoundsDocument.parse("{}").with(null, event)).isEqualTo("{\n  \"a\": {\n    \"sounds\": []\n  }\n}");
+        assertThat(SoundsDocument.parse("").with(null, event)).isEqualTo("""
+                {
+                  "a": {
+                    "sounds": []
+                  }
+                }
+                """);
+        assertThat(SoundsDocument.parse("{}").with(null, event)).isEqualTo("""
+                {
+                  "a": {
+                    "sounds": []
+                  }
+                }""");
     }
 
     @Test
     void withoutRemovesTheMemberAndItsComma() {
-        SoundsDocument document = SoundsDocument.parse("{\n  \"a\": {},\n  \"b\": {},\n  \"c\": {}\n}");
+        SoundsDocument document = SoundsDocument.parse("""
+                {
+                  "a": {},
+                  "b": {},
+                  "c": {}
+                }""");
 
-        assertThat(document.without("a")).isEqualTo("{\n  \"b\": {},\n  \"c\": {}\n}");
-        assertThat(document.without("b")).isEqualTo("{\n  \"a\": {},\n  \"c\": {}\n}");
-        assertThat(document.without("c")).isEqualTo("{\n  \"a\": {},\n  \"b\": {}\n}");
+        assertThat(document.without("a")).isEqualTo("""
+                {
+                  "b": {},
+                  "c": {}
+                }""");
+        assertThat(document.without("b")).isEqualTo("""
+                {
+                  "a": {},
+                  "c": {}
+                }""");
+        assertThat(document.without("c")).isEqualTo("""
+                {
+                  "a": {},
+                  "b": {}
+                }""");
         assertThat(SoundsDocument.parse("{\"a\": {}}").without("a")).isEqualTo("{}");
         assertThat(document.without("missing")).isEqualTo(document.text());
     }

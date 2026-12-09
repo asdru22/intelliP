@@ -52,7 +52,11 @@ class JsonOutlineTest {
 
     @Test
     void unclosedBlocksDoNotFold() {
-        String text = "{\n  \"pools\": [\n    {\n";
+        String text = """
+                {
+                  "pools": [
+                    {
+                """;
 
         assertThat(JsonOutline.folds(JsonDocument.parse(text), text)).isEmpty();
     }

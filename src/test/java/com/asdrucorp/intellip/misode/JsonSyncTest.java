@@ -9,7 +9,12 @@ class JsonSyncTest {
     @Test
     void comparesByMeaningNotFormatting() {
         assertThat(JsonSync.parse("{\"a\": 1, \"b\": [true]}"))
-                .isEqualTo(JsonSync.parse("{\n    \"b\": [ true ],\n    \"a\": 1.0\n}\n"));
+                .isEqualTo(JsonSync.parse("""
+                        {
+                            "b": [ true ],
+                            "a": 1.0
+                        }
+                        """));
         assertThat(JsonSync.parse("{\"a\": 1}")).isNotEqualTo(JsonSync.parse("{\"a\": 2}"));
     }
 
@@ -25,8 +30,16 @@ class JsonSyncTest {
 
     @Test
     void editCoversOnlyWhatChanged() {
-        String from = "{\n  \"rolls\": 1,\n  \"entries\": []\n}";
-        String to = "{\n  \"rolls\": 3,\n  \"entries\": []\n}";
+        String from = """
+                {
+                  "rolls": 1,
+                  "entries": []
+                }""";
+        String to = """
+                {
+                  "rolls": 3,
+                  "entries": []
+                }""";
         JsonSync.TextEdit edit = JsonSync.edit(from, to).orElseThrow();
         assertThat(edit.replacement()).isEqualTo("3");
         assertThat(from.substring(0, edit.start()) + edit.replacement() + from.substring(edit.end())).isEqualTo(to);

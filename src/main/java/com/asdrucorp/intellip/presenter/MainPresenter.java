@@ -695,7 +695,10 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         }
         Path file = data.get().resolve(link.path()).normalize();
         if (!file.startsWith(data.get())
-                || !view.confirm("Create function", link.target() + " does not exist.\n\nCreate " + link.displayPath() + "?", "Create")) {
+                || !view.confirm("Create function", """
+                        %s does not exist.
+
+                        Create %s?""".formatted(link.target(), link.displayPath()), "Create")) {
             return;
         }
         try {

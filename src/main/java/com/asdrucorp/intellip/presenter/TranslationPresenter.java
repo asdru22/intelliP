@@ -123,8 +123,10 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
             return;
         }
         String value = fill.get().value();
-        String question = language + " has no translation for \"" + key + "\".\n\nAdd the " + fill.get().language()
-                + " value \"" + abbreviate(value) + "\"?";
+        String question = """
+                %s has no translation for "%s".
+
+                Add the %s value "%s"?""".formatted(language, key, fill.get().language(), abbreviate(value));
         if (view.confirm("Add translation", question, "Add")) {
             set(key, language, value);
         }
@@ -159,8 +161,11 @@ public class TranslationPresenter implements TranslationView.Listener, DocumentO
         }
         Path target = defaultLangFile(namespace.get());
         String shown = "assets/" + namespace.get().getFileName() + "/lang/" + target.getFileName();
-        Optional<String> value = view.ask("Add translation", "\"" + key + "\" has no " + LangFile.DEFAULT_LANGUAGE
-                + " translation.\n\nAdd it to " + shown + " as:", LangDocument.suggestValue(key));
+        String question = """
+                "%s" has no %s translation.
+
+                Add it to %s as:""".formatted(key, LangFile.DEFAULT_LANGUAGE, shown);
+        Optional<String> value = view.ask("Add translation", question, LangDocument.suggestValue(key));
         if (value.isEmpty()) {
             return;
         }

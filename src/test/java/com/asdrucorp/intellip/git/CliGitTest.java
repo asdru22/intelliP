@@ -60,7 +60,10 @@ class CliGitTest {
         assertThat(fresh.changes()).extracting(GitChange::kind).containsOnly(GitChange.Kind.UNTRACKED);
         assertThat(git.log(root, 10)).isEmpty();
 
-        git.commit(root, "First\n\nWith \"quotes\" and a second paragraph", List.of("datapack/pack.mcmeta",
+        git.commit(root, """
+                First
+
+                With "quotes" and a second paragraph""", List.of("datapack/pack.mcmeta",
                 "datapack/data/ns/function/load.mcfunction"));
 
         GitStatus status = git.status(root);

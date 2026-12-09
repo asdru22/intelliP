@@ -308,12 +308,19 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         boolean trash = fileManager.supportsTrash();
         String what = targets.size() == 1
                 ? "Are you sure you want to delete '" + targets.getFirst().getFileName() + "'?"
-                : "Are you sure you want to delete the following " + targets.size() + " files and folders?\n\n"
-                        + targets.stream().map(p -> p.getFileName().toString()).collect(Collectors.joining("\n"));
+                : """
+                        Are you sure you want to delete the following %d files and folders?
+
+                        %s""".formatted(targets.size(),
+                        targets.stream().map(p -> p.getFileName().toString()).collect(Collectors.joining("\n")));
         String detail = trash
                 ? "You can restore " + (targets.size() == 1 ? "it" : "them") + " from the " + fileManager.trashName() + "."
                 : "This cannot be undone.";
-        if (!view.confirm("Delete", what + "\n\n" + detail, trash ? "Move to " + fileManager.trashName() : "Delete")) {
+        String message = """
+                %s
+
+                %s""".formatted(what, detail);
+        if (!view.confirm("Delete", message, trash ? "Move to " + fileManager.trashName() : "Delete")) {
             return;
         }
         int gen = generation.current();

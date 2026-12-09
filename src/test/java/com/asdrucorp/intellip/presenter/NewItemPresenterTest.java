@@ -215,7 +215,9 @@ class NewItemPresenterTest {
         view.type("brt:minigun", "stick", "Minigun", "brt:item/lore");
         assertThat(view.problem).contains("not JSON");
         view.type("brt:minigun", "stick", "Minigun",
-                "\"brt:item/lore\",\n{\"function\": \"minecraft:reference\", \"name\": \"brt:glow\"}");
+                """
+                        "brt:item/lore",
+                        {"function": "minecraft:reference", "name": "brt:glow"}""");
         view.listener.onCreateRequested();
         assertThat(Files.readString(data.resolve("brt/loot_table/items/minigun.json")))
                 .contains("\"brt:item/lore\"", "\"name\": \"brt:glow\"");
@@ -246,7 +248,11 @@ class NewItemPresenterTest {
     void createsEveryFileAndTheTranslation() throws IOException {
         Path lang = assets.resolve("brt/lang/en_us.json");
         Files.createDirectories(lang.getParent());
-        Files.writeString(lang, "{\n  \"item.brt.other\": \"Other\"\n}\n");
+        Files.writeString(lang, """
+                {
+                  "item.brt.other": "Other"
+                }
+                """);
         view.type("brt:minigun", "poisonous_potato", "");
         assertThat(view.problem).isNull();
         assertThat(view.files).contains("datapack/data/brt/loot_table/items/minigun.json",

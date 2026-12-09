@@ -210,8 +210,12 @@ public class SearchPresenter implements SearchView.Listener {
         int total = counts.values().stream().mapToInt(Integer::intValue).sum();
         String what = total + (total == 1 ? " match" : " matches") + " in " + counts.size()
                 + (counts.size() == 1 ? " file" : " files");
-        if (!view.confirm("Replace in project", "Replace " + what + " of \"" + query.text() + "\" with \"" + replacement
-                + "\"?\n\nThis changes the files on disk and cannot be undone for files that are not open.", "Replace")) {
+        String question = """
+                Replace %s of "%s" with "%s"?
+
+                This changes the files on disk and cannot be undone for files that are not open.\
+                """.formatted(what, query.text(), replacement);
+        if (!view.confirm("Replace in project", question, "Replace")) {
             return;
         }
         background.execute(() -> {

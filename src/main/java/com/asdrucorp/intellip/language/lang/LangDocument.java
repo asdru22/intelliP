@@ -53,7 +53,11 @@ public record LangDocument(String text, Map<String, String> entries, boolean val
         String entry = Json.COMPACT.toJson(key) + ": " + quoted;
         JsonNode root = JsonDocument.parse(text).root();
         if (!(root instanceof ObjectNode object)) {
-            return "{\n" + INDENT + entry + "\n}\n";
+            return """
+                    {
+                    %s%s
+                    }
+                    """.formatted(INDENT, entry);
         }
         Member existing = null;
         for (Member member : object.members()) {

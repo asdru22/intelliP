@@ -64,7 +64,11 @@ class GameArgumentSupportTest {
 
     @Test
     void slotRangesAndInlineValuesAreNoErrors() {
-        assertThat(support.diagnose("item armor.*\nitem demo:hands\nitem {type: \"minecraft:empty\"}\nswing whack"))
+        assertThat(support.diagnose("""
+                item armor.*
+                item demo:hands
+                item {type: "minecraft:empty"}
+                swing whack"""))
                 .isEmpty();
         assertThat(support.highlightLine("item armor.*").getLast().kind()).isEqualTo(TokenKind.IDENTIFIER);
     }
@@ -75,7 +79,9 @@ class GameArgumentSupportTest {
         assertThat(support.diagnose("item #demo:hands")).isNotEmpty();
         assertThat(support.diagnose("item armor.bogus")).isEmpty();
         assertThat(support.diagnose("place #demo:trees")).isNotEmpty();
-        assertThat(support.diagnose("place demo:tree\nplace {type: \"minecraft:tree\"}")).isEmpty();
+        assertThat(support.diagnose("""
+                place demo:tree
+                place {type: "minecraft:tree"}""")).isEmpty();
     }
 
     @Test

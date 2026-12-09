@@ -69,7 +69,10 @@ class JsonLanguageSupportTest {
 
     @Test
     void syntaxErrorsAreErrorsWithLines() {
-        List<Diagnostic> diagnostics = VanillaSample.json(LOOT_TABLE).diagnose("{\n  \"type\": \"minecraft:chest\",\n}");
+        List<Diagnostic> diagnostics = VanillaSample.json(LOOT_TABLE).diagnose("""
+                {
+                  "type": "minecraft:chest",
+                }""");
 
         assertThat(diagnostics).singleElement().satisfies(d -> {
             assertThat(d.message()).contains("Trailing comma");
@@ -143,14 +146,19 @@ class JsonLanguageSupportTest {
         JsonLanguageSupport support = VanillaSample.json(ADVANCEMENT);
 
         assertThat(inserts(support, "{\"par|\"}")).containsExactly("parent");
-        assertThat(inserts(support, "{\"par|\n}")).containsExactly("parent\": ");
+        assertThat(inserts(support, """
+                {"par|
+                }""")).containsExactly("parent\": ");
         assertThat(inserts(support, "{par|}")).containsExactly("\"parent\": ");
         assertThat(complete(support, "{\"par|\"}").replaceStart()).isEqualTo(2);
     }
 
     @Test
     void anEmptyObjectSuggestsTheRootKeys() {
-        assertThat(labels(VanillaSample.json(ADVANCEMENT), "{\n  |\n}"))
+        assertThat(labels(VanillaSample.json(ADVANCEMENT), """
+                {
+                  |
+                }"""))
                 .containsExactly("criteria", "display", "parent", "requirements");
     }
 
@@ -193,7 +201,9 @@ class JsonLanguageSupportTest {
 
     @Test
     void unclosedStringsGetTheirClosingQuote() {
-        assertThat(inserts(VanillaSample.json(RECIPE), "{\"type\": \"minecraft:smel|\n}"))
+        assertThat(inserts(VanillaSample.json(RECIPE), """
+                {"type": "minecraft:smel|
+                }"""))
                 .containsExactly("minecraft:smelting\"");
     }
 

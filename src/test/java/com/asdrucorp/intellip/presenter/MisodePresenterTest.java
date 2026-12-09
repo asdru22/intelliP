@@ -263,11 +263,23 @@ class MisodePresenterTest {
     void misodeEditsReachTheEditorAndEchoesDoNot() {
         readySplit("{\"pools\": []}", "{}");
         // misode reformats what it was sent: same meaning, nothing to do.
-        view.listener.onPageTextChanged("{\n  \"pools\": []\n}\n");
+        view.listener.onPageTextChanged("""
+                {
+                  "pools": []
+                }
+                """);
         assertThat(document.replacements).isZero();
 
-        view.listener.onPageTextChanged("{\n  \"pools\": [{\"rolls\": 1}]\n}\n");
-        assertThat(document.text).isEqualTo("{\n  \"pools\": [{\"rolls\": 1}]\n}\n");
+        view.listener.onPageTextChanged("""
+                {
+                  "pools": [{"rolls": 1}]
+                }
+                """);
+        assertThat(document.text).isEqualTo("""
+                {
+                  "pools": [{"rolls": 1}]
+                }
+                """);
         // The editor reporting that change back does not bounce it to misode again.
         edit(document.text);
         assertThat(view.sent).hasSize(1);

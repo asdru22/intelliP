@@ -15,7 +15,10 @@ class PageJsonTest {
 
     @Test
     void validTextIsSentAsWritten() {
-        String text = "{\n  \"a\": 1\n}";
+        String text = """
+                {
+                  "a": 1
+                }""";
         assertThat(PageJson.fromEditor(text)).contains(new PageJson(text, JsonParser.parseString("{\"a\":1}")));
     }
 

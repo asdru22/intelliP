@@ -116,7 +116,11 @@ public record SoundsDocument(String text, List<SoundEvent> events, boolean valid
         requireValid();
         JsonNode root = JsonDocument.parse(text).root();
         if (!(root instanceof ObjectNode object)) {
-            return "{\n" + INDENT + member(event, INDENT, List.of()) + "\n}\n";
+            return """
+                    {
+                    %s%s
+                    }
+                    """.formatted(INDENT, member(event, INDENT, List.of()));
         }
         Member existing = original == null ? null : last(object, original);
         if (existing != null && existing.value() != null) {

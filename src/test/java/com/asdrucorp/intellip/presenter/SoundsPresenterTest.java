@@ -223,7 +223,11 @@ class SoundsPresenterTest {
 
     @Test
     void createdEventIsWrittenThroughTheTabAndSelected() {
-        openStructured("{\n  \"a\": {\"sounds\": []}\n}\n");
+        openStructured("""
+                {
+                  "a": {"sounds": []}
+                }
+                """);
 
         view.listener.onEventCreated(new SoundEvent("b", false, "subtitles.demo.b",
                 List.of(SoundEntry.of("demo:b", false))));
@@ -265,7 +269,13 @@ class SoundsPresenterTest {
         view.listener.onEventChanged("a", new SoundEvent("c", true, null, List.of(SoundEntry.of("demo:a", false))));
 
         assertThat(documents.open.get(sounds)).isEqualTo(
-                "{\"c\": {\n  \"replace\": true,\n  \"sounds\": [\n    \"demo:a\"\n  ]\n}}");
+                """
+                        {"c": {
+                          "replace": true,
+                          "sounds": [
+                            "demo:a"
+                          ]
+                        }}""");
         assertThat(view.selected).isEqualTo("c");
     }
 
@@ -345,7 +355,11 @@ class SoundsPresenterTest {
 
     @Test
     void subtitleTranslationAndShowInRawGoToTheHost() {
-        openStructured("{\n  \"a\": {},\n  \"b\": {}\n}");
+        openStructured("""
+                {
+                  "a": {},
+                  "b": {}
+                }""");
 
         view.listener.onTranslationRequested(" subtitles.demo.a ");
         view.listener.onShowInRaw("b");

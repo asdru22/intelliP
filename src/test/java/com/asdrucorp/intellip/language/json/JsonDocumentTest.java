@@ -54,7 +54,9 @@ class JsonDocumentTest {
 
     @Test
     void missingCommaIsReportedAndTheRestStillParses() {
-        String text = "{\"a\": 1\n \"b\": 2}";
+        String text = """
+                {"a": 1
+                 "b": 2}""";
         JsonDocument document = JsonDocument.parse(text);
 
         assertThat(document.problems()).singleElement()
@@ -76,7 +78,9 @@ class JsonDocumentTest {
 
     @Test
     void strictJsonRejectsCommentsUnquotedKeysSingleQuotesAndBadNumbers() {
-        assertThat(onlyProblem("{\"a\": 1 // note\n}").message()).contains("Comments are not allowed");
+        assertThat(onlyProblem("""
+                {"a": 1 // note
+                }""").message()).contains("Comments are not allowed");
         assertThat(onlyProblem("{a: 1}").message()).contains("Keys must be in double quotes");
         assertThat(JsonDocument.parse("{\"a\": 'x'}").problems()).extracting(JsonDocument.Problem::message)
                 .contains("Strings must be in double quotes");

@@ -112,8 +112,17 @@ class TranslationPresenterTest {
     @BeforeEach
     void setUp() throws IOException {
         lang = Files.createDirectories(dir.resolve("resourcepack/assets/demo/lang"));
-        english = Files.writeString(lang.resolve("en_us.json"), "{\n  \"item.wand\": \"Wand\",\n  \"item.ore\": \"Ore\"\n}\n");
-        italian = Files.writeString(lang.resolve("it_it.json"), "{\n  \"item.wand\": \"Bacchetta\"\n}\n");
+        english = Files.writeString(lang.resolve("en_us.json"), """
+                {
+                  "item.wand": "Wand",
+                  "item.ore": "Ore"
+                }
+                """);
+        italian = Files.writeString(lang.resolve("it_it.json"), """
+                {
+                  "item.wand": "Bacchetta"
+                }
+                """);
         host.packs.add(dir.resolve("resourcepack"));
         presenter.attach(view, documents, host);
     }
@@ -175,7 +184,12 @@ class TranslationPresenterTest {
         assertThat(view.questions).singleElement().satisfies(question -> assertThat(question)
                 .contains("it_it has no translation for \"item.ore\"").contains("en_us value \"Ore\""));
         assertThat(Files.readString(italian))
-                .isEqualTo("{\n  \"item.wand\": \"Bacchetta\",\n  \"item.ore\": \"Ore\"\n}\n");
+                .isEqualTo("""
+                        {
+                          "item.wand": "Bacchetta",
+                          "item.ore": "Ore"
+                        }
+                        """);
         assertThat(view.table.isMissing("item.ore", "it_it")).isFalse();
     }
 
@@ -186,7 +200,11 @@ class TranslationPresenterTest {
 
         view.listener.onMissingActivated("item.ore", "it_it");
 
-        assertThat(Files.readString(italian)).isEqualTo("{\n  \"item.wand\": \"Bacchetta\"\n}\n");
+        assertThat(Files.readString(italian)).isEqualTo("""
+                {
+                  "item.wand": "Bacchetta"
+                }
+                """);
     }
 
     @Test
@@ -195,8 +213,16 @@ class TranslationPresenterTest {
 
         view.listener.onValueEdited("item.wand", "it_it", "Bacchetta magica");
 
-        assertThat(documents.open.get(italian)).isEqualTo("{\n  \"item.wand\": \"Bacchetta magica\"\n}\n");
-        assertThat(Files.readString(italian)).isEqualTo("{\n  \"item.wand\": \"Bacchetta\"\n}\n");
+        assertThat(documents.open.get(italian)).isEqualTo("""
+                {
+                  "item.wand": "Bacchetta magica"
+                }
+                """);
+        assertThat(Files.readString(italian)).isEqualTo("""
+                {
+                  "item.wand": "Bacchetta"
+                }
+                """);
         assertThat(view.table.value("item.wand", "it_it")).isEqualTo("Bacchetta magica");
     }
 
@@ -220,12 +246,20 @@ class TranslationPresenterTest {
         view.listener.onMissingActivated("item.wand", "en_us");
 
         assertThat(view.questions).singleElement().satisfies(question -> assertThat(question).contains("it_it value"));
-        assertThat(Files.readString(english)).isEqualTo("{\n  \"item.wand\": \"Bacchetta\"\n}\n");
+        assertThat(Files.readString(english)).isEqualTo("""
+                {
+                  "item.wand": "Bacchetta"
+                }
+                """);
     }
 
     @Test
     void filesWithJsonErrorsAreReportedAndNotEdited() throws IOException {
-        String broken = "{\n  \"item.wand\": \"Bacchetta\",\n}\n";
+        String broken = """
+                {
+                  "item.wand": "Bacchetta",
+                }
+                """;
         Files.writeString(italian, broken);
         openTable(english);
 
@@ -266,7 +300,11 @@ class TranslationPresenterTest {
         assertThat(view.asked).contains("\"item.brt.minigun\" has no en_us translation")
                 .contains("assets/brt/lang/en_us.json").endsWith("[Minigun]");
         assertThat(Files.readString(brt.resolve("lang/en_us.json")))
-                .isEqualTo("{\n  \"item.brt.minigun\": \"Minigun\"\n}\n");
+                .isEqualTo("""
+                        {
+                          "item.brt.minigun": "Minigun"
+                        }
+                        """);
         assertThat(host.status).isEqualTo("Added \"item.brt.minigun\" to assets/brt/lang/en_us.json");
         assertThat(host.opened).isNull();
     }
@@ -277,7 +315,11 @@ class TranslationPresenterTest {
 
         presenter.translationKeyActivated("gui.title");
 
-        assertThat(Files.readString(english)).endsWith("  \"item.ore\": \"Ore\",\n  \"gui.title\": \"Minigun\"\n}\n");
+        assertThat(Files.readString(english)).endsWith("""
+                  "item.ore": "Ore",
+                  "gui.title": "Minigun"
+                }
+                """);
     }
 
     @Test

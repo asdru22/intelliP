@@ -37,7 +37,11 @@ class JsonFileTest {
         JsonObject json = new JsonObject();
         json.addProperty("name", "<a & b='c'>");
         new JsonFile(path, "the state").write(json);
-        assertThat(Files.readString(path)).isEqualTo("{\n  \"name\": \"<a & b='c'>\"\n}\n");
+        assertThat(Files.readString(path)).isEqualTo("""
+                {
+                  "name": "<a & b='c'>"
+                }
+                """);
         try (var files = Files.list(path.getParent())) {
             assertThat(files).containsExactly(path);
         }

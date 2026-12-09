@@ -28,7 +28,11 @@ class LangDocumentTest {
 
     @Test
     void brokenOrNonObjectFilesAreInvalidButKeepWhatParsed() {
-        LangDocument broken = LangDocument.parse("{\n  \"a\": \"A\",\n  \"b\": \n}");
+        LangDocument broken = LangDocument.parse("""
+                {
+                  "a": "A",
+                  "b":\s
+                }""");
         assertThat(broken.valid()).isFalse();
         assertThat(broken.entries()).containsOnlyKeys("a");
         assertThat(LangDocument.parse("[]").valid()).isFalse();
@@ -38,24 +42,52 @@ class LangDocumentTest {
 
     @Test
     void replacesAnExistingValueInPlace() {
-        String text = "{\n    \"a\": \"A\",\n    \"b\": \"B\"\n}\n";
+        String text = """
+                {
+                    "a": "A",
+                    "b": "B"
+                }
+                """;
 
         assertThat(LangDocument.parse(text).with("a", "Ä \"quoted\" <tag> §6")).isEqualTo(
-                "{\n    \"a\": \"Ä \\\"quoted\\\" <tag> §6\",\n    \"b\": \"B\"\n}\n");
+                """
+                        {
+                            "a": "Ä \\"quoted\\" <tag> §6",
+                            "b": "B"
+                        }
+                        """);
     }
 
     @Test
     void appendsANewKeyIndentedLikeTheLastOne() {
-        String text = "{\n\t\"a\": \"A\",\n\t\"b\": \"B\"\n}\n";
+        String text = """
+                {
+                \t"a": "A",
+                \t"b": "B"
+                }
+                """;
 
         assertThat(LangDocument.parse(text).with("c", "line\nbreak")).isEqualTo(
-                "{\n\t\"a\": \"A\",\n\t\"b\": \"B\",\n\t\"c\": \"line\\nbreak\"\n}\n");
+                """
+                        {
+                        \t"a": "A",
+                        \t"b": "B",
+                        \t"c": "line\\nbreak"
+                        }
+                        """);
     }
 
     @Test
     void fillsEmptyObjectsBlankFilesAndOneLineObjects() {
-        assertThat(LangDocument.parse("{}").with("a", "A")).isEqualTo("{\n  \"a\": \"A\"\n}");
-        assertThat(LangDocument.parse("").with("a", "A")).isEqualTo("{\n  \"a\": \"A\"\n}\n");
+        assertThat(LangDocument.parse("{}").with("a", "A")).isEqualTo("""
+                {
+                  "a": "A"
+                }""");
+        assertThat(LangDocument.parse("").with("a", "A")).isEqualTo("""
+                {
+                  "a": "A"
+                }
+                """);
         assertThat(LangDocument.parse("{\"a\": \"A\"}").with("b", "B")).isEqualTo("{\"a\": \"A\", \"b\": \"B\"}");
     }
 

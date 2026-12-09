@@ -66,7 +66,11 @@ class McFunctionLanguageSupportTest {
     void commentsAndMacros() {
         assertThat(kindAt("# hello", "hello")).isEqualTo(TokenKind.COMMENT);
         assertThat(kindAt("$say $(name)", "$(name)")).isEqualTo(TokenKind.MACRO);
-        assertThat(support.diagnose("# just a comment\n$tp @s $(x) 0 0\n\n")).isEmpty();
+        assertThat(support.diagnose("""
+                # just a comment
+                $tp @s $(x) 0 0
+
+                """)).isEmpty();
     }
 
     @Test
