@@ -69,6 +69,8 @@ final class JsonLinks {
             return Optional.of(DocumentLink.translation(string.start(), string.end(), string.value()));
         }
         List<Shape> at = shapes.shapesAt(path, false);
+        // a data pack file the value names but nobody has written yet: still a link, which offers to create it
+        Optional<DocumentLink> missing = Optional.empty();
         for (Shape shape : at) {
             Reference reference = shape.reference;
             if (reference == null) {
@@ -99,11 +101,15 @@ final class JsonLinks {
             if (target.isPresent()) {
                 return Optional.of(new DocumentLink(string.start(), string.end(), string.value(), target.get()));
             }
+            if (missing.isEmpty()) {
+                missing = resources.layout().creatablePath(written, reference.id()).map(file -> new DocumentLink(
+                        string.start(), string.end(), string.value(), file, DocumentLink.Root.DATA, false));
+            }
         }
         String id = RegistryData.normalize(string.value());
         int colon = id.indexOf(':');
         if (!folders.namedAt(at) || colon == id.length() - 1 || string.value().startsWith("#")) {
-            return Optional.empty();
+            return missing;
         }
         // the folders the keys around the value suggest, innermost first: the first that has the file wins
         // ("particle" would be the particles folder, but in a model's "textures" it names a texture)
@@ -115,7 +121,7 @@ final class JsonLinks {
                         DocumentLink.Root.ASSETS));
             }
         }
-        return Optional.empty();
+        return missing;
     }
 
     /**

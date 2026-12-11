@@ -40,8 +40,6 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.GridBagLayout;
 import java.awt.KeyboardFocusManager;
-import java.awt.Point;
-import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.MouseEvent;
@@ -283,6 +281,14 @@ public final class BrowserPane extends JPanel {
         });
         client.addFocusHandler(new CefFocusHandlerAdapter() {
             @Override
+            public boolean onSetFocus(CefBrowser source, FocusSource focusSource) {
+                // Loading a page (a file switch navigates to another generator, the mirror reloads) would give the
+                // windowed browser the native keyboard focus behind AWT's back: typing would go to the page while the
+                // editor still looks focused. Only the user's own click may focus the page.
+                return focusSource == FocusSource.FOCUS_SOURCE_NAVIGATION;
+            }
+
+            @Override
             public void onGotFocus(CefBrowser source) {
                 SwingUtilities.invokeLater(BrowserPane.this::browserTookFocus);
             }
@@ -322,16 +328,21 @@ public final class BrowserPane extends JPanel {
      * A mouse press anywhere outside the page while it holds the keyboard hands the keyboard back to Swing. AWT event
      * listeners run before the component's own listeners, so a text area or tree that focuses itself on click still
      * wins over the fallback to the component that had the focus before the page took it.
+     *
+     * <p>A press inside the page counts as the page taking the keyboard, even when Chromium's {@code onGotFocus} does
+     * not come: otherwise the next press outside would find {@link #browserFocused} false and leave Chromium the
+     * keyboard.
      */
     private void returnFocusOnClick(AWTEvent event) {
-        if (!browserFocused || browser == null || event.getID() != MouseEvent.MOUSE_PRESSED
+        if (browser == null || event.getID() != MouseEvent.MOUSE_PRESSED
                 || !(event instanceof MouseEvent press) || !(press.getSource() instanceof Component target)) {
             return;
         }
-        // JCEF forwards the page's own mouse events to Swing with the window as their source: skip those by position.
-        Component page = browser.getUIComponent();
-        if (inBrowser(target) || page.isShowing() && windowOf(target) == SwingUtilities.getWindowAncestor(page)
-                && pageBoundsOnScreen(page).contains(press.getLocationOnScreen())) {
+        if (inBrowser(target) || isForwardedFromPage(target)) {
+            browserTookFocus();
+            return;
+        }
+        if (!browserFocused) {
             return;
         }
         browserFocused = false;
@@ -349,9 +360,17 @@ public final class BrowserPane extends JPanel {
         return browser != null && SwingUtilities.isDescendingFrom(component, browser.getUIComponent());
     }
 
-    private static Rectangle pageBoundsOnScreen(Component page) {
-        Point origin = page.getLocationOnScreen();
-        return new Rectangle(origin.x, origin.y, page.getWidth(), page.getHeight());
+    /**
+     * JCEF forwards the page's own mouse events to Swing with the page's root window as their source ({@code
+     * CefBrowserWr}). Swing's own presses never have a window as source while a component lies under the mouse
+     * (the lightweight dispatcher retargets them), so the source tells them apart. Not the position: JCEF passes
+     * native screen coordinates, device pixels on a scaled screen, which miss the page's bounds in user space and
+     * took the keyboard away from Blockbench in the middle of a drag.
+     */
+    private boolean isForwardedFromPage(Component source) {
+        // misode and Blockbench share one window but never show at once: only the page on screen can be clicked.
+        Component page = browser.getUIComponent();
+        return source instanceof Window && page.isShowing() && source == SwingUtilities.getRoot(page);
     }
 
     private static Window windowOf(Component component) {

@@ -249,7 +249,7 @@ class SettingsPresenterTest {
         assertThat(view.listener.onShortcutProbed(KeyAction.SAVE, shortcut("ctrl shift F")))
                 .containsExactly("Find in Files… (Main menu)");
         // Image editor and project tree keys are never read at the same time: no conflict.
-        assertThat(view.listener.onShortcutProbed(KeyAction.COPY_PATH, shortcut("ctrl Z"))).isEmpty();
+        assertThat(view.listener.onShortcutProbed(KeyAction.COPY_PATH, shortcut("B"))).isEmpty();
 
         view.listener.onShortcutAdded(KeyAction.SAVE, shortcut("ctrl shift F"), false);
         assertThat(view.row(KeyAction.SAVE).conflicts()).containsExactly("Find in Files… (Main menu)");

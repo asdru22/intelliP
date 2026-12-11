@@ -105,6 +105,8 @@ class ProjectTreePresenterTest {
             revealed = path;
         }
 
+        final List<String> errors = new ArrayList<>();
+
         @Override
         public boolean confirm(String title, String message, String confirmLabel) {
             lastQuestion = message;
@@ -113,6 +115,7 @@ class ProjectTreePresenterTest {
 
         @Override
         public void showError(String message) {
+            errors.add(message);
         }
 
         @Override
@@ -437,6 +440,60 @@ class ProjectTreePresenterTest {
         assertThat(view.lastQuestion).contains("'README.md' into 'datapack'");
         assertThat(host.events).containsExactly("moved README.md -> README.md");
         assertThat(view.revealed).isEqualTo(datapack.resolve("README.md"));
+    }
+
+    @Test
+    void undoMovesBackAndRedoMovesAgain() {
+        presenter.open(root);
+        Path readme = root.resolve("README.md");
+        Path datapack = root.resolve("datapack");
+        view.listener.onMoveRequested(List.of(readme), datapack);
+        host.events.clear();
+
+        view.listener.onUndoRequested();
+        assertThat(readme).exists();
+        assertThat(datapack.resolve("README.md")).doesNotExist();
+        assertThat(host.events).containsExactly("moved README.md -> README.md");
+        assertThat(view.revealed).isEqualTo(readme);
+
+        view.listener.onRedoRequested();
+        assertThat(readme).doesNotExist();
+        assertThat(datapack.resolve("README.md")).exists();
+
+        view.listener.onUndoRequested();
+        view.listener.onUndoRequested();
+        assertThat(readme).exists();
+        assertThat(view.errors).isEmpty();
+    }
+
+    @Test
+    void undoRenamesBackAndANewChangeDropsTheRedo() {
+        presenter.open(root);
+        Path readme = root.resolve("README.md");
+        view.listener.onRenameCommitted(readme, "CHANGELOG.md");
+
+        view.listener.onUndoRequested();
+        assertThat(readme).exists();
+        assertThat(root.resolve("CHANGELOG.md")).doesNotExist();
+
+        view.listener.onRenameCommitted(readme, "NOTES.md");
+        view.listener.onRedoRequested();
+        assertThat(root.resolve("NOTES.md")).exists();
+        assertThat(root.resolve("CHANGELOG.md")).doesNotExist();
+    }
+
+    @Test
+    void undoOfAFileMovedElsewhereMeanwhileShowsAnError() throws IOException {
+        presenter.open(root);
+        Path readme = root.resolve("README.md");
+        Path datapack = root.resolve("datapack");
+        view.listener.onMoveRequested(List.of(readme), datapack);
+        Files.delete(datapack.resolve("README.md"));
+
+        view.listener.onUndoRequested();
+
+        assertThat(readme).doesNotExist();
+        assertThat(view.errors).anySatisfy(error -> assertThat(error).contains("Could not undo moving 'README.md'"));
     }
 
     @Test

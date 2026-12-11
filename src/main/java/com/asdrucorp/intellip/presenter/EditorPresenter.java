@@ -916,6 +916,8 @@ public class EditorPresenter implements EditorTabsView.Listener, ActiveDocument,
         }
         projectSupport = withProjectFiles(base);
         updateLanguages();
+        // a function created or deleted changes which calls are errors
+        textDocuments().forEach(this::scheduleAnalysis);
     }
 
     /** Wraps long lines in every tab, and in the tabs opened later, or stops wrapping them. */

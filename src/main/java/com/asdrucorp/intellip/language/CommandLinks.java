@@ -135,7 +135,7 @@ final class CommandLinks {
                 link.target(), link.path(), link.root(), link.exists()));
     }
 
-    /** The project's file, else the vanilla one (opened read-only from the game's jar), else a function to create. */
+    /** The project's file, else the vanilla one (opened read-only from the game's jar), else a file to create. */
     private Optional<DocumentLink> referenceLink(String line, Reference reference, int lineStart) {
         String written = reference.value() != null ? reference.value()
                 : line.substring(reference.start(), reference.end());
@@ -153,10 +153,8 @@ final class CommandLinks {
         if (path.isPresent() && (project.contains(path.get()) || builtIn.contents().contains(path.get()))) {
             return Optional.of(new DocumentLink(start, end, written, path.get()));
         }
-        boolean creatable = path.isPresent() && DataPackLayout.FUNCTION.equals(reference.kind())
-                && !written.startsWith("#") && written.indexOf(':') > 0 && !written.startsWith("minecraft:");
-        return creatable ? Optional.of(new DocumentLink(start, end, written, path.get(),
-                DocumentLink.Root.DATA, false)) : Optional.empty();
+        return builtIn.layout().creatablePath(written, reference.kind())
+                .map(file -> new DocumentLink(start, end, written, file, DocumentLink.Root.DATA, false));
     }
 
     private Optional<DocumentLink> assetLinkAt(String line, int column, int lineStart) {

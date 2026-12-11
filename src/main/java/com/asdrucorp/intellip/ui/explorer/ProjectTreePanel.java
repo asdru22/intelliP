@@ -486,6 +486,8 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             bind(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "intellip.open", this::openSelection);
             KeyBindings.bind(tree, JComponent.WHEN_FOCUSED, KeyAction.TREE_RENAME, this::renameSelection);
             KeyBindings.bind(tree, JComponent.WHEN_FOCUSED, KeyAction.TREE_DELETE, this::deleteSelection);
+            KeyBindings.bind(tree, JComponent.WHEN_FOCUSED, KeyAction.TREE_UNDO, () -> fire(Listener::onUndoRequested));
+            KeyBindings.bind(tree, JComponent.WHEN_FOCUSED, KeyAction.TREE_REDO, () -> fire(Listener::onRedoRequested));
             KeyBindings.bind(tree, JComponent.WHEN_FOCUSED, KeyAction.COPY_PATH,
                     () -> fire(l -> l.onCopyPathRequested(selectedPaths(), false)));
             KeyBindings.bind(tree, JComponent.WHEN_FOCUSED, KeyAction.COPY_RELATIVE_PATH,

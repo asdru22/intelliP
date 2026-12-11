@@ -96,7 +96,6 @@ class DocumentLinkTest {
     @Test
     void noLinkWithoutAFile() {
         // missing, or not a resource reference at all
-        assertThat(linkAt("loot give @s loot my_pack:missing", "missing")).isEmpty();
         assertThat(linkAt("say my_pack:tick", "my_pack")).isEmpty();
         assertThat(linkAt("function my_pack:tick", "function")).isEmpty();
         assertThat(support.linkAt("function my_pack:tick", 999)).isEmpty();
@@ -115,6 +114,15 @@ class DocumentLinkTest {
 
         assertThat(link.exists()).isFalse();
         assertThat(link.path()).isEqualTo("my_pack/function/nope.mcfunction");
+    }
+
+    @Test
+    void anyMissingDataPackFileStillLinksButIsMarkedMissing() {
+        DocumentLink link = linkAt("loot give @s loot my_pack:missing", "missing").orElseThrow();
+
+        assertThat(link.exists()).isFalse();
+        assertThat(link.path()).isEqualTo("my_pack/loot_table/missing.json");
+        assertThat(linkAt("loot give @s loot minecraft:missing", "missing")).isEmpty();
     }
 
     @Test

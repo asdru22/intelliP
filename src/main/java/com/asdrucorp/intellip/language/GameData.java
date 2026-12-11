@@ -33,4 +33,9 @@ public interface GameData {
     default DataPackLayout dataPackLayout() {
         return DataPackLayout.DEFAULT;
     }
+
+    /** How this version's loot tables name an entry's functions ({@code modifier} / {@code type} in 26.x). */
+    default LootTableFormat lootTableFormat() {
+        return LootTableFormat.CURRENT;
+    }
 }

@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.presenter;
 import com.asdrucorp.intellip.language.CompletionResult;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.GameData;
+import com.asdrucorp.intellip.language.LootTableFormat;
 import com.asdrucorp.intellip.language.SemanticToken;
 import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
@@ -149,6 +150,12 @@ class NewItemPresenterTest {
                 return registry.equals("minecraft:item")
                         ? List.of("minecraft:stick", "minecraft:poisonous_potato") : List.of();
             }
+
+            @Override
+            public LootTableFormat lootTableFormat() {
+                // versions that still register minecraft:reference are the ones before 26.x
+                return referenceFunction ? LootTableFormat.LEGACY : LootTableFormat.CURRENT;
+            }
         };
         presenter = new NewItemPresenter(PNG, workspace);
         presenter.attach(view, new OpenDocuments() {
@@ -208,7 +215,9 @@ class NewItemPresenterTest {
                         {"function": "minecraft:reference", "name": "brt:glow"}""");
         view.listener.onCreateRequested();
         assertThat(Files.readString(data.resolve("brt/loot_table/items/minigun.json")))
-                .contains("\"brt:item/lore\"", "\"name\": \"brt:glow\"");
+                .contains("\"brt:item/lore\"", "\"name\": \"brt:glow\"", "\"modifier\": [",
+                        "\"type\": \"minecraft:set_name\"")
+                .doesNotContain("\"functions\"");
         assertThat(defaults).hasSize(2);
         assertThat(defaults.get(1).getAsJsonObject().get("name").getAsString()).isEqualTo("brt:glow");
     }

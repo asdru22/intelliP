@@ -247,6 +247,24 @@ public final class DataPackLayout {
                 + (tag ? ".json" : kind.extension()));
     }
 
+    /**
+     * The file a reference to a missing resource would be created as, relative to {@code data/}: a data pack's own
+     * function or JSON file of a kind this layout knows ({@code my_pack:nope} of kind {@code minecraft:loot_table} is
+     * {@code my_pack/loot_table/nope.json}). Empty for tags (other packs may add to them), {@code minecraft:} ids (the
+     * game's own), ids without a namespace, kinds the version has no folder for and structures (binary files).
+     */
+    public Optional<String> creatablePath(String written, String kindId) {
+        if (written.startsWith("#") || written.indexOf(':') <= 0 || written.startsWith("minecraft:")) {
+            return Optional.empty();
+        }
+        Kind kind = kinds.containsKey(kindId) ? kinds.get(kindId) : kinds.get(RegistryData.normalize(kindId));
+        if (kind == null || kind.folder() == null
+                || !(kind.extension().equals(".mcfunction") || kind.extension().equals(".json"))) {
+            return Optional.empty();
+        }
+        return path(written, kindId);
+    }
+
     /** {@code minecraft:worldgen/biome -> worldgen/biome}, {@code foo:bar -> foo/bar}. */
     private static String registryFolder(String registryId) {
         int colon = registryId.indexOf(':');

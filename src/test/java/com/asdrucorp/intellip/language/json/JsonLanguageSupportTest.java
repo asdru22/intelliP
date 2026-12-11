@@ -289,6 +289,23 @@ class JsonLanguageSupportTest {
     }
 
     @Test
+    void referencesToMissingDataPackFilesLinkMarkedMissing() {
+        JsonLanguageSupport tag = VanillaSample.json("C:/p/data/demo/tags/function/load.json");
+        String values = "{\"values\": [\"demo:nope\"]}";
+        assertThat(tag.linkAt(values, values.indexOf("nope"))).hasValueSatisfying(link -> {
+            assertThat(link.exists()).isFalse();
+            assertThat(link.path()).isEqualTo("demo/function/nope.mcfunction");
+        });
+
+        JsonLanguageSupport advancement = VanillaSample.json(ADVANCEMENT);
+        String parent = "{\"parent\": \"demo:nope\"}";
+        assertThat(advancement.linkAt(parent, parent.indexOf("nope"))).hasValueSatisfying(link -> {
+            assertThat(link.exists()).isFalse();
+            assertThat(link.path()).isEqualTo("demo/advancement/nope.json");
+        });
+    }
+
+    @Test
     void anAdvancementsParentLinksToTheProjectsAdvancement() {
         JsonLanguageSupport support = VanillaSample.json(ADVANCEMENT, "demo/advancement/root.json");
         String text = "{\"parent\": \"demo:root\"}";

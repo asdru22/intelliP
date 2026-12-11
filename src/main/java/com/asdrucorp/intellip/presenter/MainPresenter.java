@@ -536,7 +536,10 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         return a != null && b != null && a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
     }
 
-    /** The function a link names does not exist: asks, then creates it in the data pack of the open file and opens it. */
+    /**
+     * The data pack file a link names (function, loot table, predicate …) does not exist: asks, then creates it in the data
+     * pack of the open file (empty function, {@code {}} for JSON) and opens it.
+     */
     private void offerToCreate(DocumentLink link) {
         Optional<Path> data = workspace.dataFolderFor(editorPresenter.currentFile().orElse(null));
         if (data.isEmpty()) {
@@ -545,7 +548,7 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         }
         Path file = data.get().resolve(link.path()).normalize();
         if (!file.startsWith(data.get())
-                || !view.confirm("Create function", """
+                || !view.confirm("Create file", """
                         %s does not exist.
 
                         Create %s?""".formatted(link.target(), link.displayPath()), "Create")) {
@@ -554,6 +557,9 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
         try {
             Files.createDirectories(file.getParent());
             Files.createFile(file);
+            if (file.getFileName().toString().endsWith(".json")) {
+                Files.writeString(file, "{}" + System.lineSeparator());
+            }
         } catch (IOException | RuntimeException e) {
             view.setBackgroundStatus("Cannot create " + link.target() + ": " + e.getMessage(), false);
             return;

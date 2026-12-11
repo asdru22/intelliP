@@ -116,7 +116,7 @@ public class NewItemPresenter implements NewItemView.Listener {
         JsonElement function;
         if (workspace.game().registryEntries("minecraft:loot_function_type").contains("minecraft:reference")) {
             JsonObject reference = new JsonObject();
-            reference.addProperty("function", "minecraft:reference");
+            reference.addProperty(workspace.game().lootTableFormat().typeKey(), "minecraft:reference");
             reference.addProperty("name", id);
             function = reference;
         } else {
@@ -229,7 +229,7 @@ public class NewItemPresenter implements NewItemView.Listener {
     private String write(ItemBoilerplate item, ItemBoilerplate.Files files) {
         Path current = files.lootTable();
         try {
-            writeText(files.lootTable(), item.lootTable());
+            writeText(files.lootTable(), item.lootTable(workspace.game().lootTableFormat()));
             if (files.itemDefinition() != null) {
                 current = files.itemDefinition();
                 writeText(files.itemDefinition(), item.itemDefinition());

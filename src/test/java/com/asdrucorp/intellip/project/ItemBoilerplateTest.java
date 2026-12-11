@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.project;
 
 import com.asdrucorp.intellip.language.DataPackLayout;
+import com.asdrucorp.intellip.language.LootTableFormat;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -35,18 +36,31 @@ class ItemBoilerplateTest {
 
     @Test
     void lootTableGivesTheBaseItemWithDataModelAndName() {
-        JsonObject root = JsonParser.parseString(item.lootTable()).getAsJsonObject();
+        JsonObject root = JsonParser.parseString(item.lootTable(LootTableFormat.CURRENT)).getAsJsonObject();
         assertThat(root.get("random_sequence").getAsString()).isEqualTo("brt:items/minigun");
         JsonObject entry = root.getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0)
                 .getAsJsonObject();
         assertThat(entry.get("name").getAsString()).isEqualTo("minecraft:poisonous_potato");
-        var functions = entry.getAsJsonArray("functions");
+        var functions = entry.getAsJsonArray("modifier");
+        assertThat(entry.has("functions")).isFalse();
+        assertThat(functions.get(0).getAsJsonObject().get("type").getAsString()).isEqualTo("minecraft:set_custom_data");
         assertThat(functions.get(0).getAsJsonObject().get("tag").getAsString()).isEqualTo("{brt:{id:\"minigun\"}}");
         assertThat(functions.get(1).getAsJsonObject().getAsJsonObject("components").get("minecraft:item_model")
                 .getAsString()).isEqualTo("brt:minigun");
         JsonObject setName = functions.get(2).getAsJsonObject();
         assertThat(setName.getAsJsonObject("name").get("translate").getAsString()).isEqualTo("item.brt.minigun");
         assertThat(setName.get("target").getAsString()).isEqualTo("item_name");
+    }
+
+    @Test
+    void lootTableUsesTheVersionsKeys() {
+        JsonObject entry = JsonParser.parseString(item.lootTable(LootTableFormat.LEGACY)).getAsJsonObject()
+                .getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();
+        assertThat(entry.has("modifier")).isFalse();
+        var functions = entry.getAsJsonArray("functions");
+        assertThat(functions).hasSize(3);
+        functions.forEach(function -> assertThat(function.getAsJsonObject().has("type")).isFalse());
+        assertThat(functions.get(2).getAsJsonObject().get("function").getAsString()).isEqualTo("minecraft:set_name");
     }
 
     @Test
@@ -66,8 +80,8 @@ class ItemBoilerplateTest {
                 .isEqualTo(parsed.functions());
 
         var functions = JsonParser.parseString(ItemBoilerplate.of("brt:minigun", "stick", "M", parsed.functions())
-                .lootTable()).getAsJsonObject().getAsJsonArray("pools").get(0).getAsJsonObject()
-                .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("functions");
+                .lootTable(LootTableFormat.CURRENT)).getAsJsonObject().getAsJsonArray("pools").get(0).getAsJsonObject()
+                .getAsJsonArray("entries").get(0).getAsJsonObject().getAsJsonArray("modifier");
         assertThat(functions).hasSize(5);
         assertThat(functions.get(3).getAsString()).isEqualTo("brt:item/lore");
         assertThat(functions.get(4).getAsJsonObject().get("name").getAsString()).isEqualTo("brt:lore");

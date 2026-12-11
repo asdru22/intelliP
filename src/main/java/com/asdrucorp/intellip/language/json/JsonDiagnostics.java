@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language.json;
 
 import com.asdrucorp.intellip.language.BlockStates;
+import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.LanguageContext;
 import com.asdrucorp.intellip.language.RegistryData;
@@ -35,6 +36,7 @@ final class JsonDiagnostics {
     private final JsonShapeResolver shapes;
     private final JsonResources json;
     private final ProjectSymbols project;
+    private final LanguageContext context;
     private final JsonDocumentCache documents;
     private final Function<String, List<SymbolUse>> symbols;
 
@@ -47,6 +49,7 @@ final class JsonDiagnostics {
         this.shapes = shapes;
         this.json = context.json();
         this.project = context.symbols();
+        this.context = context;
         this.documents = documents;
         this.symbols = symbols;
     }
@@ -141,6 +144,7 @@ final class JsonDiagnostics {
             case StringNode string -> {
                 if (known) {
                     checkReference(string, at, lineStarts, diagnostics);
+                    checkFunction(string, at, lineStarts, diagnostics);
                     checkName(string, at, lineStarts, diagnostics);
                 }
             }
@@ -190,6 +194,27 @@ final class JsonDiagnostics {
         String message = "Unknown " + reference.shortName() + " '" + string.value() + "'"
                 + Typos.hint(id, json.entries(reference.id()));
         diagnostics.add(diagnostic(lineStarts, string.start(), string.end(), message, Diagnostic.Severity.WARNING));
+    }
+
+    /**
+     * Warns about a function the position names that neither the project nor the game has: the game loads the file,
+     * but logs and skips the call when it runs ({@code CacheableFunction}).
+     */
+    private void checkFunction(StringNode string, List<Shape> at, int[] lineStarts, List<Diagnostic> diagnostics) {
+        if (at.isEmpty() || string.value().isEmpty()) {
+            return;
+        }
+        for (Shape shape : at) {
+            Reference reference = shape.reference;
+            if (reference == null || reference.registry() || !DataPackLayout.FUNCTION.equals(reference.id())) {
+                return;
+            }
+        }
+        if (context.isMissingDataFile(string.value(), DataPackLayout.FUNCTION)) {
+            diagnostics.add(diagnostic(lineStarts, string.start(), string.end(), (string.value().startsWith("#")
+                    ? "Unknown function tag '" : "Unknown function '") + string.value() + "'",
+                    Diagnostic.Severity.WARNING));
+        }
     }
 
     /** Warns about a number outside the range every shape at its position gives. */

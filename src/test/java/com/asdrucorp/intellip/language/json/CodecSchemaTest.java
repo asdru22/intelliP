@@ -7,7 +7,9 @@ import com.asdrucorp.intellip.language.CompletionItem;
 import com.asdrucorp.intellip.language.Diagnostic;
 import com.asdrucorp.intellip.language.DocumentLink;
 import com.asdrucorp.intellip.language.FallbackGrammar;
+import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.Languages;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 
@@ -136,6 +138,41 @@ class CodecSchemaTest {
         assertThat(rewards.fields().get("function").reference()).isEqualTo(new Reference("function", false, false, false));
         assertThat(rewards.fields().get("recipes").items().reference().id()).isEqualTo("minecraft:recipe");
         assertThat(rewards.fields().get("experience").types()).isEqualTo(Shape.NUMBER);
+    }
+
+    @Test
+    void aRewardFunctionNobodyWroteYetStillLinksSoItCanBeCreated() {
+        JsonLanguageSupport support = (JsonLanguageSupport) new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+                .withRegistries(VanillaSample.REGISTRIES).withSchema(schema())
+                .withResources(VanillaSample.RESOURCES)).forFile(ADVANCEMENT);
+        String text = "{\"rewards\": {\"function\": \"demo:nope\"}}";
+
+        DocumentLink link = support.linkAt(text, text.indexOf("nope")).orElseThrow();
+        assertThat(link.exists()).isFalse();
+        assertThat(link.path()).isEqualTo("demo/function/nope.mcfunction");
+        // the game's own functions and tags are never created
+        String vanilla = text.replace("demo:nope", "minecraft:nope");
+        assertThat(support.linkAt(vanilla, vanilla.indexOf("nope"))).isEmpty();
+        String tag = text.replace("demo:nope", "#demo:nope");
+        assertThat(support.linkAt(tag, tag.indexOf("nope"))).isEmpty();
+    }
+
+    @Test
+    void aRewardFunctionNobodyWroteIsAWarning() {
+        Languages languages = new Languages(FallbackGrammar.grammar(), GameKnowledge.EMPTY
+                .withRegistries(VanillaSample.REGISTRIES).withSchema(schema())
+                .withResources(VanillaSample.RESOURCES))
+                .withSymbols(ProjectSymbols.of(List.of()))
+                .withDataPackFiles(List.of("demo/function/real.mcfunction"));
+        LanguageSupport support = languages.forFile(ADVANCEMENT);
+        String text = "{\"rewards\": {\"function\": \"demo:nope\"}}";
+
+        assertThat(support.diagnose(text)).singleElement().satisfies(diagnostic -> {
+            assertThat(diagnostic.severity()).isEqualTo(Diagnostic.Severity.WARNING);
+            assertThat(text.substring(diagnostic.start(), diagnostic.end())).isEqualTo("\"demo:nope\"");
+        });
+        assertThat(support.diagnose(text.replace("nope", "real"))).isEmpty();
+        assertThat(support.diagnose(text.replace("demo:nope", "minecraft:nope"))).isEmpty();
     }
 
     @Test

@@ -160,6 +160,26 @@ class ProjectSymbolsTest {
     }
 
     @Test
+    void missingFunctionIsAnError() {
+        Languages indexed = base.withSymbols(project()).withDataPackFiles(List.of(
+                "my_pack/function/tick.mcfunction", "my_pack/function/spawn.mcfunction"));
+        LanguageSupport support = function(indexed, "load");
+        String text = "function my_pack:spawn\nfunction my_pack:nope\nfunction minecraft:nope\n$function my_pack:$(x)\n";
+
+        assertThat(support.diagnose(text)).singleElement().satisfies(diagnostic -> {
+            assertThat(diagnostic.severity()).isEqualTo(Diagnostic.Severity.ERROR);
+            assertThat(diagnostic.line()).isEqualTo(1);
+            assertThat(text.substring(diagnostic.start(), diagnostic.end())).isEqualTo("my_pack:nope");
+        });
+        // creating the file clears it
+        assertThat(function(indexed.withDataPackFiles(List.of("my_pack/function/nope.mcfunction",
+                "my_pack/function/spawn.mcfunction")), "load").diagnose(text)).isEmpty();
+        // before the project is indexed nothing is known, so nothing is flagged
+        assertThat(function(base.withDataPackFiles(List.of("my_pack/function/tick.mcfunction")), "load")
+                .diagnose(text)).isEmpty();
+    }
+
+    @Test
     void symbolsAreLinks() {
         LanguageSupport support = function(base.withSymbols(project()), "tick");
         int kills = TICK.indexOf("kills 1");

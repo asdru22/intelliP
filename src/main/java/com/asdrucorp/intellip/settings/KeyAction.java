@@ -47,6 +47,8 @@ public enum KeyAction {
 
     TREE_RENAME(Scope.PROJECT_TREE, "Rename…", "F2"),
     TREE_DELETE(Scope.PROJECT_TREE, "Delete", "DELETE"),
+    TREE_UNDO(Scope.PROJECT_TREE, "Undo Move or Rename", "ctrl Z"),
+    TREE_REDO(Scope.PROJECT_TREE, "Redo Move or Rename", "ctrl Y", "ctrl shift Z"),
     COPY_PATH(Scope.PROJECT_TREE, "Copy Path", "ctrl shift C"),
     COPY_RELATIVE_PATH(Scope.PROJECT_TREE, "Copy Relative Path", "ctrl alt shift C"),
 

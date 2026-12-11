@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language;
 
 import com.asdrucorp.intellip.language.LineAnalysis.Problem;
+import com.asdrucorp.intellip.language.LineAnalysis.Reference;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolKey;
 import com.asdrucorp.intellip.language.symbol.SymbolKind;
@@ -73,6 +74,19 @@ public final class McFunctionLanguageSupport implements LanguageSupport {
             for (Problem warning : analysis.warnings()) {
                 diagnostics.add(new Diagnostic(lineIndex, lineStart + warning.start(), lineStart + warning.end(),
                         warning.message(), Diagnostic.Severity.WARNING));
+            }
+            if (!line.stripLeading().startsWith("$")) {
+                // the game refuses to load a function that calls one nobody wrote
+                for (Reference reference : analysis.references()) {
+                    String written = reference.value() != null ? reference.value()
+                            : line.substring(reference.start(), reference.end());
+                    if (DataPackLayout.FUNCTION.equals(reference.kind())
+                            && context.isMissingDataFile(written, reference.kind())) {
+                        diagnostics.add(new Diagnostic(lineIndex, lineStart + reference.start(),
+                                lineStart + reference.end(), (written.startsWith("#") ? "Unknown function tag '"
+                                : "Unknown function '") + written + "'", Diagnostic.Severity.ERROR));
+                    }
+                }
             }
             ProjectSymbols symbols = context.symbols();
             if (symbols.indexed()) {

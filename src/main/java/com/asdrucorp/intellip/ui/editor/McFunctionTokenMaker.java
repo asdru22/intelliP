@@ -90,6 +90,15 @@ public final class McFunctionTokenMaker extends TokenMakerBase {
         return comment == null ? null : new String[]{comment, null};
     }
 
+    /**
+     * The brackets RSyntaxTextArea matches. Its default is none (only its JFlex C-style token makers list any), which
+     * turns bracket matching off whatever the text area's settings say.
+     */
+    @Override
+    public String getBracketPairs() {
+        return "{}[]()";
+    }
+
     @Override
     public boolean getCurlyBracesDenoteCodeBlocks(int languageIndex) {
         LanguageSupport support = languageSupport;

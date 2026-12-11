@@ -65,6 +65,12 @@ public interface ProjectTreeView {
         /** Entries of this tree were dragged onto {@code targetDirectory}. */
         void onMoveRequested(List<Path> sources, Path targetDirectory);
 
+        /** Undo the last move or rename made in the tree. */
+        void onUndoRequested();
+
+        /** Redo the last undone move or rename. */
+        void onRedoRequested();
+
         /** Files were dropped from outside the IDE, or dragged with the copy modifier. */
         void onCopyRequested(List<Path> sources, Path targetDirectory);
 

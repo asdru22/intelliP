@@ -22,7 +22,9 @@ import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,6 +46,9 @@ import java.util.stream.Collectors;
  * <p>With the pack tabs option on and at least two packs in the project folder, each pack is its own section with a
  * tab, so the data pack and the resource pack can be switched without scrolling. Otherwise the whole project is
  * one section.
+ *
+ * <p>Moves and renames made in the tree can be undone and redone ({@link #onUndoRequested}). Each step is the list of
+ * {@code {from, to}} pairs one gesture moved; undo moves them back, last first. The history is per project folder.
  */
 @Component
 public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoCloseable {
@@ -80,6 +85,10 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
     /** Roots of the sections the view shows; empty until the project folder was listed. */
     private volatile List<Path> sections = List.of();
     private volatile Path activeSection;
+    /** Moves and renames that can be undone, oldest first. Touched only on the background thread. */
+    private final Deque<List<Path[]>> undoable = new ArrayDeque<>();
+    /** Undone moves and renames that can be redone, oldest first. Touched only on the background thread. */
+    private final Deque<List<Path[]>> redoable = new ArrayDeque<>();
     /** What the active version reads below {@code data/<namespace>/}; null until grammar loaded. */
     private volatile Set<String> dataFolders;
 
@@ -151,6 +160,8 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
         view.setRoot(newRoot, displayName(newRoot));
         background.execute(() -> {
             closeWatcher();
+            undoable.clear();
+            redoable.clear();
             if (!generation.isCurrent(gen)) {
                 return;
             }
@@ -304,6 +315,7 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
             if (renamed.equals(path) && renamed.toString().equals(path.toString())) {
                 return;
             }
+            remember(List.<Path[]>of(new Path[]{path, renamed}));
             forget(path);
             reload(Set.of(path.getParent()), gen);
             revealLater(renamed, gen);
@@ -383,6 +395,9 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
                     problems.add("Could not move '" + source.getFileName() + "': " + e.getMessage());
                 }
             }
+            if (!moved.isEmpty()) {
+                remember(moved);
+            }
             moved.forEach(pair -> forget(pair[0]));
             Set<Path> changed = parents(moving);
             changed.add(targetDirectory);
@@ -393,6 +408,85 @@ public class ProjectTreePresenter implements ProjectTreeView.Listener, AutoClose
             ui.execute(() -> moved.forEach(pair -> host.pathMoved(pair[0], pair[1])));
             showErrors(problems);
         });
+    }
+
+    @Override
+    public void onUndoRequested() {
+        int gen = generation.current();
+        background.execute(() -> replay(true, gen));
+    }
+
+    @Override
+    public void onRedoRequested() {
+        int gen = generation.current();
+        background.execute(() -> replay(false, gen));
+    }
+
+    /** A new move or rename: it can be undone, and what was undone before can no longer be redone. Background thread. */
+    private void remember(List<Path[]> moves) {
+        undoable.addLast(List.copyOf(moves));
+        redoable.clear();
+    }
+
+    /**
+     * Undoes (moves every {@code to} back to its {@code from}, last first) or redoes the latest step. What could be
+     * moved becomes a step of the other history, so a partly failed undo can still be redone. Background thread.
+     */
+    private void replay(boolean undo, int gen) {
+        if (!generation.isCurrent(gen)) {
+            return;
+        }
+        List<Path[]> step = (undo ? undoable : redoable).pollLast();
+        if (step == null) {
+            return;
+        }
+        List<Path[]> moves = new ArrayList<>();
+        for (Path[] pair : step) {
+            moves.add(undo ? new Path[]{pair[1], pair[0]} : pair);
+        }
+        if (undo) {
+            moves = moves.reversed();
+        }
+        List<String> problems = new ArrayList<>();
+        List<Path[]> done = new ArrayList<>();
+        for (Path[] move : moves) {
+            try {
+                done.add(new Path[]{move[0], relocate(move[0], move[1])});
+            } catch (IOException | RuntimeException e) {
+                problems.add("Could not " + (undo ? "undo" : "redo") + " moving '" + move[0].getFileName() + "': "
+                        + e.getMessage());
+            }
+        }
+        if (!done.isEmpty()) {
+            List<Path[]> original = new ArrayList<>();
+            for (Path[] move : done) {
+                original.add(undo ? new Path[]{move[1], move[0]} : move);
+            }
+            (undo ? redoable : undoable).addLast(List.copyOf(undo ? original.reversed() : original));
+        }
+        done.forEach(move -> forget(move[0]));
+        Set<Path> changed = new LinkedHashSet<>();
+        for (Path[] move : done) {
+            changed.add(move[0].getParent());
+            changed.add(move[1].getParent());
+        }
+        reload(changed, gen);
+        if (!done.isEmpty()) {
+            revealLater(done.getLast()[1], gen);
+        }
+        ui.execute(() -> done.forEach(move -> host.pathMoved(move[0], move[1])));
+        showErrors(problems);
+    }
+
+    /** Moves {@code source} to exactly {@code target}: a rename in the same folder, else a move keeping the name. */
+    private Path relocate(Path source, Path target) throws IOException {
+        if (target.getParent().equals(source.getParent())) {
+            return files.rename(source, target.getFileName().toString());
+        }
+        if (!target.getFileName().equals(source.getFileName())) {
+            throw new IOException("it was moved and renamed at once");
+        }
+        return files.move(source, target.getParent());
     }
 
     @Override

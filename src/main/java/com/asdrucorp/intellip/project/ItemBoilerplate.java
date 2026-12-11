@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.project;
 
 import com.asdrucorp.intellip.language.DataPackLayout;
+import com.asdrucorp.intellip.language.LootTableFormat;
 import com.asdrucorp.intellip.store.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -29,7 +30,7 @@ import java.util.regex.Pattern;
  * @param name      its default ({@code en_us}) name, e.g. "Minigun"
  * @param modifiers loot functions the entry applies last, as written: an item modifier's id
  *                  ({@code "brt:item/add_tooltip_lore"}, 26.x) or any function object
- *                  ({@code {"function": "minecraft:reference", "name": "brt:add_tooltip_lore"}}, before)
+ *                  ({@code {"function": "minecraft:reference", "name": "brt:add_tooltip_lore"}}, before 26.x)
  */
 public record ItemBoilerplate(String namespace, String path, String baseItem, String name,
                               List<JsonElement> modifiers) {
@@ -101,7 +102,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
     }
 
     /**
-     * The loot functions written in one field: JSON values separated by commas, as they go into {@code functions}
+     * The loot functions written in one field: JSON values separated by commas, as they go into the entry's list
      * ({@code "brt:item/lore", {"function": "minecraft:reference", "name": "brt:lore"}}); blank = none. An enclosing
      * {@code [ ]} is optional. Each value is an id in quotes or an object.
      */
@@ -186,22 +187,27 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         return new Files(data.resolve(lootTable), itemDefinition, model, texture, lang);
     }
 
-    /** The loot table: one entry of the base item, with the item's custom data, item model and name. */
-    public String lootTable() {
+    /**
+     * The loot table: one entry of the base item, with the item's custom data, item model and name, written with the
+     * keys of {@code format} (the version's: {@code modifier} / {@code type} in 26.x, {@code functions} /
+     * {@code function} before).
+     */
+    public String lootTable(LootTableFormat format) {
+        String type = format.typeKey();
         JsonObject customData = new JsonObject();
-        customData.addProperty("type", "minecraft:set_custom_data");
+        customData.addProperty(type, "minecraft:set_custom_data");
         customData.addProperty("tag", "{" + namespace + ":{id:" + Json.PRETTY.toJson(path) + "}}");
 
         JsonObject components = new JsonObject();
         components.addProperty("minecraft:item_model", id());
         JsonObject setComponents = new JsonObject();
-        setComponents.addProperty("type", "minecraft:set_components");
+        setComponents.addProperty(type, "minecraft:set_components");
         setComponents.add("components", components);
 
         JsonObject translate = new JsonObject();
         translate.addProperty("translate", translationKey());
         JsonObject setName = new JsonObject();
-        setName.addProperty("type", "minecraft:set_name");
+        setName.addProperty(type, "minecraft:set_name");
         setName.add("name", translate);
         setName.addProperty("target", "item_name");
 
@@ -215,7 +221,7 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         JsonObject entry = new JsonObject();
         entry.addProperty("type", "minecraft:item");
         entry.addProperty("name", baseItem);
-        entry.add("functions", functions);
+        entry.add(format.modifiersKey(), functions);
         JsonArray entries = new JsonArray();
         entries.add(entry);
 

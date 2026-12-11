@@ -5,6 +5,7 @@ import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Everything the languages of one Minecraft version and one open project know, immutable: the version's grammar, its
@@ -75,6 +76,24 @@ public final class LanguageContext implements GameData {
     }
 
     /**
+     * Whether a reference to a data pack resource names a file neither the project's data packs nor the vanilla one
+     * has ({@code my_pack:nope} of kind {@code function}, {@code #my_pack:missing}). Only once the project is indexed and
+     * has data pack files; never for {@code minecraft:} ids (the game's own, maybe built in), ids holding a macro
+     * placeholder or kinds without a folder.
+     */
+    public boolean isMissingDataFile(String written, String kindId) {
+        if (!symbols.indexed() || project.isEmpty() || written.contains("$(")) {
+            return false;
+        }
+        String id = RegistryData.normalize(written.startsWith("#") ? written.substring(1) : written);
+        if (id.startsWith("minecraft:")) {
+            return false;
+        }
+        Optional<String> path = builtIn.layout().path(written, kindId);
+        return path.isPresent() && !resources.contents().contains(path.get());
+    }
+
+    /**
      * This context with the project's data pack files.
      *
      * @param dataPackFiles every file in the project's {@code data/} folders, relative to {@code data/} with {@code /}
@@ -128,5 +147,10 @@ public final class LanguageContext implements GameData {
     @Override
     public DataPackLayout dataPackLayout() {
         return builtIn.layout();
+    }
+
+    @Override
+    public LootTableFormat lootTableFormat() {
+        return LootTableFormat.of(json.schema());
     }
 }
