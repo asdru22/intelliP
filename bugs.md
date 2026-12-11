@@ -41,12 +41,18 @@ Each entry: cause found (or hypothesis), fix, and the Claude model that best fit
 - [x] **Selectors: no error for `@s[!predicate=...]`, no completion for predicates** `Opus` (done, tests and audit pass; check in app)
   - Option names now come from the game: `GameArguments.selectorOptions` reads `EntitySelectorOptions.register("name", modifier, …)` and the registry each modifier reads a key of (`Registries.PREDICATE`, `Registries.ENTITY_TYPE`); `SelectorOptions` in `GameKnowledge` (defaults when unreadable; `advancements` names no registry in code, default kind).
   - Unknown option (with "did you mean"), `!` before the key and a key without `=` are errors (unknown only when read from the game). `predicate=` completes and links predicates (and their tags), `type=` adds entity type tags (link), `advancements={` completes advancement ids then `true`/`false`/`{`, ids link.
-  - Still open: `nbt=` is not checked with `NbtChecker` against the selector's `type=`; `team=` completes nothing (teams are not tracked, see below).
+  - Still open: `nbt=` is not checked with `NbtChecker` against the selector's `type=`.
 
-- [ ] **Gaps the new cross-reference audit found** `Sonnet`/`Opus` (triaged `bug` in `coverage-allowlist.txt`; table "Where the ids of each kind are offered" in `target/coverage-report.md`)
-  - `waypoint modify <e> style set <style>`: `resource_location` with no kind. Commands only complete and link data pack files (`ParseSource` has no resource pack contents); needs asset kinds in commands, then map node `style` under `waypoint` to `assets/waypoint_style`.
+- [x] **Names the project defines, sound events, time markers** `Opus` (done, tests and audit pass; check in app)
+  - New `SymbolKind`s: `TEAM` (`team add` defines, `minecraft:team`, selector `team=`), `BOSSBAR` (`bossbar add`, `execute store … bossbar`), `STOPWATCH` (`stopwatch create`, `execute if stopwatch`), `RANDOM_SEQUENCE`, `ATTRIBUTE_MODIFIER` (`… modifier add` defines), `JIGSAW` (`place jigsaw … <target>`), `SOUND`, `TIME_MARKER`. Collected, completed (creating commands offer only names never created) and linked like objectives.
+  - Sound events: `playsound`/`stopsound` complete registry `minecraft:sound_event` plus the project's events; resource packs' `assets/<ns>/sounds.json` keys are their definitions (indexed by `SymbolIndexer`, Ctrl+click from a command goes there).
+  - Time markers: `time set`/`time of … set` complete vanilla markers (keys of `time_markers` the schema learned from vanilla timelines) and the project's (keys of its `timeline` files, which define them).
+  - Audit gives the project one name of every kind (`probeSymbols`), so a node not wired to the project's names is a gap; `resource_location` gaps are keyed by node name. Command argument nodes with completion: 62.4% → 73.7%.
+  - Not done: jigsaw names in project/vanilla structure `.nbt` files are not definitions (only commands' uses complete).
+
+- [ ] **Resource pack ids in commands** `Sonnet`/`Opus` (triaged `bug` in `coverage-allowlist.txt`)
+  - `waypoint modify <e> style set <style>` (`assets/waypoint_style`) and `posteffect add|remove <targets> <posteffect>` (`assets/post_effect`): plain `resource_location`s. Commands only complete and link data pack files (`ParseSource` has no resource pack contents); needs asset kinds in commands, then map those nodes.
   - Text component `object` sprite `atlas` (`mapper:text_component/minecraft:object`, `mapper:object_infos/minecraft:atlas`): bare string, should name `assets/atlases`.
-  - Names the project defines but the IDE does not track like objectives/storages (allowlist calls them free-form): bossbar ids, stopwatch ids, attribute modifier ids (`attribute … modifier add <id>`), random sequences (`random … <sequence>`, also loot tables' `random_sequence`), teams (`team add`, selector `team=`), jigsaw target names (`place jigsaw <pool> <target>`). Each = new `SymbolKind`, definition and use in `SymbolCollector`, completion where the grammar reads it.
 
 ## Need runtime confirmation
 

@@ -15,13 +15,16 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Finds the scoreboard objectives, entity tags, storages, storage paths and macro arguments a parsed command line names.
+ * Finds the scoreboard objectives, entity tags, storages, storage paths, macro arguments, teams, boss bars, stopwatches,
+ * random sequences, attribute modifiers, jigsaw names and sound events a parsed command line names.
  * Works on the nodes Brigadier parsed, so a word is an objective only where the game's grammar reads one:
  *
  * <ul>
  *   <li>objectives: every {@code minecraft:objective} argument, the new name of {@code scoreboard objectives add}
  *       (a definition), and the keys of a selector's {@code scores={…}};</li>
  *   <li>tags: the name of {@code tag <targets> add|remove} ({@code add} defines it) and a selector's {@code tag=};</li>
+ *   <li>teams, boss bars, stopwatches, random sequences, attribute modifiers, jigsaw names, sound events: the argument
+ *       of their command that names one ({@link #named}); a selector's {@code team=};</li>
  *   <li>storages: the id after a {@code storage} literal, a definition where it is the {@code target} of
  *       {@code data modify|merge} or {@code execute store}; the path after it and the keys of a compound written to it
  *       are its storage paths;</li>
@@ -31,6 +34,10 @@ import java.util.Set;
  * {@code $(name)} in macro lines is found lexically ({@link #macroParameters}), as macro lines are not parsed.
  */
 public final class SymbolCollector {
+
+    /** The data pack kind whose files define time markers, and the key holding them. */
+    public static final String TIMELINE = "minecraft:timeline";
+    public static final String TIME_MARKERS = "time_markers";
 
     private static final Set<String> WRITES = Set.of("modify", "merge", "store");
     private static final Set<String> VALUE_MODES = Set.of("set", "merge", "append", "prepend", "insert");
@@ -91,6 +98,12 @@ public final class SymbolCollector {
                 storageWritten = writes && "target".equals(node.name());
                 path = null;
                 uses.add(new SymbolUse(SymbolKey.of(SymbolKind.STORAGE, storage), node.start(), node.end(), storageWritten));
+                continue;
+            }
+            Named named = named(nodes.subList(0, i), node.name(), parser);
+            if (named != null) {
+                String name = named.namespaced() ? RegistryData.normalize(text) : text;
+                uses.add(new SymbolUse(SymbolKey.of(named.kind(), name), node.start(), node.end(), named.definition()));
                 continue;
             }
             switch (parser) {
@@ -170,6 +183,10 @@ public final class SymbolCollector {
         if (previous != null && previous.isLiteral("storage")) {
             return new Completion(SymbolKind.STORAGE, false);
         }
+        Named named = named(before, name, parser);
+        if (named != null) {
+            return new Completion(named.kind(), named.undefinedOnly());
+        }
         if ("minecraft:objective".equals(parser)) {
             return new Completion(SymbolKind.OBJECTIVE, false);
         }
@@ -185,6 +202,67 @@ public final class SymbolCollector {
             return new Completion(SymbolKind.TAG, false);
         }
         return null;
+    }
+
+    /**
+     * A name of the world the grammar reads at an argument: teams, boss bars, stopwatches, random sequences, attribute
+     * modifiers, jigsaw names and sound events.
+     *
+     * @param definition    whether the argument creates it ({@code team add}, {@code bossbar add}, {@code stopwatch create},
+     *                      {@code attribute … modifier add})
+     * @param undefinedOnly whether completion offers only names used but never created (creating one twice fails)
+     * @param namespaced    whether the name is an id ({@code minecraft:} when written without a namespace)
+     */
+    private record Named(SymbolKind kind, boolean definition, boolean undefinedOnly, boolean namespaced) {
+    }
+
+    /** The name the argument {@code name} (parser {@code parser}) reads after {@code before}; null for none of these. */
+    private static Named named(List<Node> before, String name, String parser) {
+        if (before.isEmpty() || parser == null) {
+            return null;
+        }
+        Node first = before.getFirst();
+        Node previous = before.getLast();
+        switch (parser) {
+            case "minecraft:team" -> {
+                return new Named(SymbolKind.TEAM, false, false, false);
+            }
+            case "brigadier:string" -> {
+                boolean add = "team".equals(name) && first.isLiteral("team") && previous.isLiteral("add");
+                return add ? new Named(SymbolKind.TEAM, true, true, false) : null;
+            }
+            case "minecraft:resource_location" -> {
+                if ("id".equals(name) && (previous.isLiteral("bossbar") || first.isLiteral("bossbar"))) {
+                    boolean add = previous.isLiteral("add");
+                    return new Named(SymbolKind.BOSSBAR, add, add, true);
+                }
+                if ("id".equals(name) && (previous.isLiteral("stopwatch") || first.isLiteral("stopwatch"))) {
+                    boolean create = previous.isLiteral("create");
+                    return new Named(SymbolKind.STOPWATCH, create, create, true);
+                }
+                if ("sequence".equals(name) && first.isLiteral("random")) {
+                    return new Named(SymbolKind.RANDOM_SEQUENCE, false, false, true);
+                }
+                if ("id".equals(name) && first.isLiteral("attribute")
+                        && before.stream().anyMatch(node -> node.isLiteral("modifier"))) {
+                    return new Named(SymbolKind.ATTRIBUTE_MODIFIER, previous.isLiteral("add"), false, true);
+                }
+                if ("target".equals(name) && first.isLiteral("place")
+                        && before.stream().anyMatch(node -> node.isLiteral("jigsaw"))) {
+                    return new Named(SymbolKind.JIGSAW, false, false, true);
+                }
+                if ("timemarker".equals(name) && first.isLiteral("time")) {
+                    return new Named(SymbolKind.TIME_MARKER, false, false, true);
+                }
+                if ("sound".equals(name) && (first.isLiteral("playsound") || first.isLiteral("stopsound"))) {
+                    return new Named(SymbolKind.SOUND, false, false, true);
+                }
+                return null;
+            }
+            default -> {
+                return null;
+            }
+        }
     }
 
     private static SymbolUse use(SymbolKind kind, String name, Node node, boolean definition) {
@@ -206,12 +284,13 @@ public final class SymbolCollector {
             String key = line.substring(option[0], eq).trim();
             int valueStart = skipSpaces(line, eq + 1, option[1]);
             int valueEnd = trimEnd(line, valueStart, option[1]);
-            if (key.equals("tag")) {
+            if (key.equals("tag") || key.equals("team")) {
                 if (valueStart < valueEnd && line.charAt(valueStart) == '!') {
                     valueStart = skipSpaces(line, valueStart + 1, valueEnd);
                 }
                 if (valueStart < valueEnd) {
-                    uses.add(new SymbolUse(SymbolKey.of(SymbolKind.TAG, line.substring(valueStart, valueEnd)),
+                    SymbolKind kind = key.equals("tag") ? SymbolKind.TAG : SymbolKind.TEAM;
+                    uses.add(new SymbolUse(SymbolKey.of(kind, line.substring(valueStart, valueEnd)),
                             valueStart, valueEnd, false));
                 }
             } else if (key.equals("scores") && valueStart < valueEnd && line.charAt(valueStart) == '{') {

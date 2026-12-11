@@ -4,6 +4,7 @@ import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.LanguagesProvider;
 import com.asdrucorp.intellip.language.lang.LangFile;
+import com.asdrucorp.intellip.language.sounds.SoundsFile;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolIndex;
 import com.asdrucorp.intellip.minecraft.MinecraftDataChangedEvent;
@@ -21,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,8 +34,9 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * Keeps the index of the objectives, tags, storages and macro parameters the open project's functions name
- * ({@link SymbolIndex}), and the text components of its JSON files. Files are read off the UI thread, and read again only when their size or modification
+ * Keeps the index of the objectives, tags, storages, macro parameters, teams, boss bars and other names the open
+ * project's functions name ({@link SymbolIndex}), the text components of its JSON files and the sound events its resource
+ * packs' {@code sounds.json} files define. Files are read off the UI thread, and read again only when their size or modification
  * time changed; the text of open tabs wins over the disk, so the index follows typing. Work is debounced and done one
  * pass at a time.
  *
@@ -107,7 +110,8 @@ public class SymbolIndexer {
 
     /**
      * Where the project's resource packs are (folders holding {@code assets/}), asked at each pass: the keys of their
-     * lang files ({@code assets/<ns>/lang/<language>.json}) become the project's translation keys.
+     * lang files ({@code assets/<ns>/lang/<language>.json}) become the project's translation keys, the keys of their
+     * {@code assets/<ns>/sounds.json} its sound events.
      */
     public void setResourcePacks(Supplier<List<Path>> resourcePacks) {
         this.resourcePacks = resourcePacks;
@@ -121,7 +125,8 @@ public class SymbolIndexer {
 
     /** The text of {@code file}'s tab changed, or its tab closed ({@code text} null): the disk counts again. */
     public void documentChanged(Path file, String text) {
-        if (file == null || !file.getFileName().toString().endsWith(FUNCTION_EXTENSION) && LangFile.of(file).isEmpty()) {
+        if (file == null || !file.getFileName().toString().endsWith(FUNCTION_EXTENSION) && LangFile.of(file).isEmpty()
+                && SoundsFile.of(file).isEmpty()) {
             return;
         }
         Path normalized = file.toAbsolutePath().normalize();
@@ -154,6 +159,7 @@ public class SymbolIndexer {
         Set<Path> functions = functionFiles();
         functions.addAll(open.keySet().stream().filter(file -> packs.stream()
                 .anyMatch(pack -> file.startsWith(pack.toAbsolutePath().normalize().resolve("data")))).toList());
+        functions.addAll(soundsFiles());
         SymbolIndex next = index.retain(functions::contains);
         stamps.keySet().retainAll(functions);
         for (Path file : functions) {
@@ -253,6 +259,32 @@ public class SymbolIndexer {
         } catch (RuntimeException e) {
             return Set.of();
         }
+    }
+
+    /**
+     * The sound definitions ({@code assets/<ns>/sounds.json}) of the project's resource packs, on disk or open: their keys
+     * are the project's sound events.
+     */
+    private Set<Path> soundsFiles() {
+        Set<Path> found = new LinkedHashSet<>();
+        List<Path> assetFolders = new ArrayList<>();
+        for (Path pack : resourcePacks.get()) {
+            Path assets = pack.toAbsolutePath().normalize().resolve("assets");
+            assetFolders.add(assets);
+            try (var namespaces = Files.newDirectoryStream(assets, Files::isDirectory)) {
+                for (Path namespace : namespaces) {
+                    Path sounds = namespace.resolve(SoundsFile.FILE_NAME).normalize();
+                    if (Files.isRegularFile(sounds)) {
+                        found.add(sounds);
+                    }
+                }
+            } catch (IOException e) {
+                log.debug("Cannot list the sound definitions of {}", pack, e);
+            }
+        }
+        open.keySet().stream().filter(file -> SoundsFile.of(file).isPresent()
+                && assetFolders.stream().anyMatch(file::startsWith)).forEach(found::add);
+        return found;
     }
 
     /** The function and JSON files of the project's data packs, as last scanned. */

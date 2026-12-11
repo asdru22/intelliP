@@ -36,7 +36,7 @@ unconnected: assets/items [resource pack folder] | by-design | one file per item
 unconnected: assets/particles [resource pack folder] | by-design | one file per particle type, named by its id
 unconnected: assets/lang [resource pack folder] | by-design | one file per language code; keys link instead (translation table)
 unconnected: assets/texts [resource pack folder] | by-design | credits, splashes, end poem: read by the client by name
-unconnected: assets/post_effect [resource pack folder] | by-design | post effects are picked by the game's code (spectating, outlines), never by pack files
+unconnected: assets/post_effect [resource pack folder] | bug | 'posteffect add <targets> <posteffect>' names one: a plain resource_location, commands complete and link data pack files only
 # data pack kinds only the game's code (or block entity NBT) names
 unconnected: minecraft:trial_spawner [data kind*] | by-design | named in trial spawner NBT (normal_config / ominous_config), which links there; no JSON or command position
 unconnected: minecraft:chat_type [data kind*] | by-design | chosen by the game's code (/say, /msg, chat): never named in packs
@@ -84,10 +84,10 @@ command-completion: minecraft:uuid | free-form | any UUID
 command-completion: minecraft:hex_color | free-form | any color
 command-completion: minecraft:int_range | free-form | any range
 command-completion: minecraft:float_range | free-form | any range
-command-completion: minecraft:objective | free-form | objectives come from the project's functions; the audit's project (vanilla) has none
-command-completion: minecraft:team | free-form | teams are named by the project; not tracked as symbols
-command-completion: minecraft:resource_location | free-form | storage, bossbar, stopwatch ids … are named by the project; vanilla has none
-command-completion: minecraft:nbt_path | free-form | storage paths come from the project's symbols; vanilla has none
+command-completion: minecraft:resource_location <id> | by-design | 'bossbar add', 'stopwatch create': only names used but never created are offered (the audit's probe name is created); 'test create': any new test id
+command-completion: minecraft:resource_location <function> | by-design | 'schedule clear <function>': vanilla ships no functions
+command-completion: minecraft:resource_location <posteffect> | bug | 'posteffect add|remove': names assets/<ns>/post_effect files; commands complete and link data pack files only
+command-completion: minecraft:resource_location <style> | bug | 'waypoint modify … style set': names assets/<ns>/waypoint_style files; commands complete and link data pack files only
 command-completion: minecraft:nbt_tag | free-form | the value after a probe path the audit made up ('x'), which names nothing
 command-completion: minecraft:function | by-design | vanilla ships no functions; project functions are offered
 command-link: minecraft:function [no vanilla file offered] | by-design | vanilla ships no functions

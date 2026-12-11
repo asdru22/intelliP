@@ -9,9 +9,17 @@ import com.asdrucorp.intellip.language.FoldRegion;
 import com.asdrucorp.intellip.language.LanguageContext;
 import com.asdrucorp.intellip.language.LanguageSupport;
 import com.asdrucorp.intellip.language.OutlineNode;
+import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.SemanticToken;
+import com.asdrucorp.intellip.language.sounds.SoundsFile;
+import com.asdrucorp.intellip.language.symbol.SymbolCollector;
+import com.asdrucorp.intellip.language.symbol.SymbolKey;
+import com.asdrucorp.intellip.language.symbol.SymbolKind;
 import com.asdrucorp.intellip.language.symbol.SymbolUse;
 
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,6 +46,8 @@ public final class JsonLanguageSupport implements LanguageSupport {
     private final JsonDiagnostics diagnostics;
     private final JsonCompletion completion;
     private final JsonLinks links;
+    /** The namespace of the sound events the file defines, when it is a resource pack's {@code sounds.json}; else null. */
+    private final String soundNamespace;
 
     /**
      * @param context  the version's data and the project's: what completion suggests and links point at
@@ -53,6 +63,7 @@ public final class JsonLanguageSupport implements LanguageSupport {
     private JsonLanguageSupport(LanguageContext context, LanguageSupport commands, String path,
                                 DataPackLayout.ResourceFile file, JsonShapeResolver shapes) {
         this.file = file;
+        this.soundNamespace = soundNamespace(path);
         JsonAssetFolders folders = new JsonAssetFolders(path, file, context.assets());
         this.links = new JsonLinks(shapes, context, folders, commands, documents);
         this.diagnostics = new JsonDiagnostics(shapes, context, documents, links::symbols);
@@ -142,15 +153,76 @@ public final class JsonLanguageSupport implements LanguageSupport {
         return completion.complete(text, caret);
     }
 
-    /** The objectives and storages the text components of {@code text} name, and what their click commands name. */
+    /**
+     * The objectives and storages the text components of {@code text} name, and what their click commands name; in a
+     * resource pack's {@code sounds.json}, the sound events it defines (its keys).
+     */
     @Override
     public List<SymbolUse> symbols(String text) {
-        return links.symbols(text);
+        List<SymbolUse> uses = links.symbols(text);
+        List<SymbolUse> defined = definitions(text);
+        if (defined.isEmpty()) {
+            return uses;
+        }
+        List<SymbolUse> all = new ArrayList<>(defined);
+        all.addAll(uses);
+        return all;
     }
 
     @Override
     public Optional<DocumentLink> linkAt(String text, int offset) {
+        for (SymbolUse use : definitions(text)) {
+            if (offset >= use.start() && offset < use.end()) {
+                return Optional.of(DocumentLink.symbol(use.start(), use.end(), use.key(), true));
+            }
+        }
         return links.linkAt(text, offset);
+    }
+
+    /**
+     * The names the file defines by its keys: a {@code sounds.json}'s top-level keys are sound events
+     * ({@code namespace:event}), a timeline's {@code time_markers} keys time markers.
+     */
+    private List<SymbolUse> definitions(String text) {
+        boolean timeline = file != null && !file.tag() && SymbolCollector.TIMELINE.equals(file.kind().id());
+        if (soundNamespace == null && !timeline) {
+            return List.of();
+        }
+        List<SymbolUse> found = new ArrayList<>();
+        if (!(documents.parse(text).root() instanceof JsonNode.ObjectNode root)) {
+            return found;
+        }
+        if (soundNamespace != null) {
+            keys(root, SymbolKind.SOUND, soundNamespace, found);
+        } else if (root.get(SymbolCollector.TIME_MARKERS) instanceof JsonNode.ObjectNode markers) {
+            keys(markers, SymbolKind.TIME_MARKER, "minecraft", found);
+        }
+        return found;
+    }
+
+    /** The keys of {@code object} as definitions of {@code kind}, ids in {@code namespace} unless they name one. */
+    private static void keys(JsonNode.ObjectNode object, SymbolKind kind, String namespace, List<SymbolUse> found) {
+        for (JsonNode.Member member : object.members()) {
+            JsonNode.StringNode key = member.key();
+            String name = key.value();
+            if (name.isEmpty() || !key.closed()) {
+                continue;
+            }
+            int start = key.contentStart();
+            String id = RegistryData.normalize(name.indexOf(':') < 0 ? namespace + ":" + name : name);
+            found.add(new SymbolUse(SymbolKey.of(kind, id), start, start + name.length(), true));
+        }
+    }
+
+    private static String soundNamespace(String path) {
+        if (path == null || !path.endsWith(SoundsFile.FILE_NAME)) {
+            return null;
+        }
+        try {
+            return SoundsFile.of(Path.of(path)).map(SoundsFile::namespace).orElse(null);
+        } catch (InvalidPathException e) {
+            return null;
+        }
     }
 
     @Override

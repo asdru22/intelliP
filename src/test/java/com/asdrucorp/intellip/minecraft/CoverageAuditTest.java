@@ -38,6 +38,10 @@ import com.asdrucorp.intellip.language.json.SchemaHistory;
 import com.asdrucorp.intellip.language.json.Shape;
 import com.asdrucorp.intellip.language.nbt.NbtSchemas;
 import com.asdrucorp.intellip.language.nbt.NbtType;
+import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
+import com.asdrucorp.intellip.language.symbol.SymbolKey;
+import com.asdrucorp.intellip.language.symbol.SymbolKind;
+import com.asdrucorp.intellip.language.symbol.SymbolUse;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -290,7 +294,7 @@ class CoverageAuditTest {
             dataFileSet = new HashSet<>(dataFiles);
             audited = new Languages(grammar, game.withSchema(schema).withVanillaAssets(assets)
                     .withTranslations(VersionLoader.translationKeys(version)))
-                    .withDataPackFiles(dataFiles).withResourcePackFiles(assetFiles);
+                    .withDataPackFiles(dataFiles).withResourcePackFiles(assetFiles).withSymbols(probeSymbols());
             support = audited.functions();
             registries.registries().values().forEach(entries -> entries.forEach(
                     entry -> registryEntries.add(RegistryData.normalize(entry))));
@@ -677,7 +681,9 @@ class CoverageAuditTest {
                     score.passed++;
                     stats[1]++;
                 } else {
-                    gap("command-completion", parser, here);
+                    // resource locations name many things: which one is told by the node's name
+                    gap("command-completion", parser.equals("minecraft:resource_location")
+                            ? parser + " <" + argument.getName() + ">" : parser, here);
                 }
                 links(argument, prefix, mine, stats, here);
                 inline(argument, prefix, here);
@@ -1257,6 +1263,29 @@ class CoverageAuditTest {
         }
 
         // -------------------------------------------------------------------------------------- 5: file kinds
+
+        /**
+         * One name of every kind a project defines in its functions or {@code sounds.json} (vanilla, the audit's project,
+         * defines none): an argument that reads such names must offer it, so a node the IDE does not connect to the
+         * project's names is a gap, not something "free-form" hides.
+         */
+        static ProjectSymbols probeSymbols() {
+            List<SymbolUse> uses = new ArrayList<>();
+            for (SymbolKind kind : SymbolKind.values()) {
+                String name = switch (kind) {
+                    case OBJECTIVE, TAG, TEAM, MACRO -> "audit_probe";
+                    case STORAGE_PATH -> "probe";
+                    default -> "audit:probe";
+                };
+                String scope = switch (kind) {
+                    case STORAGE_PATH -> "audit:probe";
+                    case MACRO -> "audit:probe";
+                    default -> "";
+                };
+                uses.add(new SymbolUse(new SymbolKey(kind, scope, name), 0, 0, true));
+            }
+            return ProjectSymbols.of(uses);
+        }
 
         // ------------------------------------------------------------------------------------------- 8: selectors
 

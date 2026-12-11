@@ -410,6 +410,7 @@ public final class EntityArgument extends TextArgument {
             case "sort" -> Readers.suggest(SORTS, values);
             case "gamemode" -> Readers.suggest(GAMEMODES, values);
             case "tag" -> Readers.suggest(symbols.names(SymbolKind.TAG), values);
+            case "team" -> Readers.suggest(symbols.names(SymbolKind.TEAM), values);
             case ADVANCEMENTS -> Readers.suggest(List.of("{"), values);
             case "scores" -> Readers.suggest(List.of("{"), values);
             case "nbt" -> Readers.suggest(List.of("{"), values);

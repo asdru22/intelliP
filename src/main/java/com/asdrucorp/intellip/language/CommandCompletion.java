@@ -4,8 +4,10 @@ import com.asdrucorp.intellip.language.argument.Readers;
 import com.asdrucorp.intellip.language.argument.ResourceArgument;
 import com.asdrucorp.intellip.language.json.JsonLanguageSupport;
 import com.asdrucorp.intellip.language.json.JsonResources;
+import com.asdrucorp.intellip.language.json.Shape;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
 import com.asdrucorp.intellip.language.symbol.SymbolCollector;
+import com.asdrucorp.intellip.language.symbol.SymbolKind;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.context.CommandContext;
@@ -26,6 +28,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Completion in function files with Brigadier's own algorithm: parse up to the caret, {@code findSuggestionContext}, ask
@@ -182,6 +186,16 @@ final class CommandCompletion {
         if (completion.undefinedOnly()) {
             return symbols.names(completion.kind()).stream()
                     .filter(name -> !symbols.isDefined(completion.kind(), name)).toList();
+        }
+        if (completion.kind() == SymbolKind.TIME_MARKER) {
+            // the game's own: the keys of vanilla timelines' time_markers, as the schema learned them
+            Set<String> names = new TreeSet<>(symbols.names(SymbolKind.TIME_MARKER));
+            Shape timeline = json.schema().root(SymbolCollector.TIMELINE);
+            Shape markers = timeline == null ? null : timeline.fields().get(SymbolCollector.TIME_MARKERS);
+            if (markers != null) {
+                names.addAll(markers.fields().keySet());
+            }
+            return names;
         }
         return symbols.names(completion.kind());
     }

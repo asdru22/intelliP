@@ -119,4 +119,21 @@ class SymbolIndexerTest {
         indexer.documentChanged(english, null);
         assertThat(last().translations()).containsExactly("item.demo.wand");
     }
+
+    @Test
+    void theKeysOfTheResourcePacksSoundsFilesAreSoundEvents() throws IOException {
+        Path resources = temp.resolve("resourcepack").toAbsolutePath().normalize();
+        Path namespace = Files.createDirectories(resources.resolve("assets/demo"));
+        Path sounds = Files.writeString(namespace.resolve("sounds.json"), "{\"ui.click\": {\"sounds\": []}}");
+        indexer.setResourcePacks(() -> List.of(resources));
+        indexer.projectScanned(List.of(pack), FILES);
+        assertThat(last().names(SymbolKind.SOUND)).containsExactly("demo:ui.click");
+        assertThat(indexer.index().definitions(SymbolKey.of(SymbolKind.SOUND, "demo:ui.click")))
+                .singleElement().satisfies(found -> assertThat(found.file()).isEqualTo(sounds));
+
+        indexer.documentChanged(sounds, "{\"ui.click\": {}, \"ui.open\": {}}");
+        assertThat(last().names(SymbolKind.SOUND)).containsExactly("demo:ui.click", "demo:ui.open");
+        indexer.documentChanged(sounds, null);
+        assertThat(last().names(SymbolKind.SOUND)).containsExactly("demo:ui.click");
+    }
 }

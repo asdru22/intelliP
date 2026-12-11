@@ -64,6 +64,15 @@ public final class ArgumentTypeFactory {
             "template", DataPackLayout.STRUCTURE,
             "function", DataPackLayout.FUNCTION);
 
+    /**
+     * Registries whose entries {@code minecraft:resource_location} arguments of that name are, where the game names no
+     * registry: {@code playsound <sound>} and {@code stopsound … <sound>} suggest the sound events the client knows
+     * ({@code SuggestionProviders.AVAILABLE_SOUNDS}, a suggestion provider {@code commands.json} does not record). Any id
+     * is accepted, as resource packs add sound events; the project's own come from its {@code sounds.json} files
+     * (symbols).
+     */
+    private static final Map<String, String> NAMED_REGISTRIES = Map.of("sound", "minecraft:sound_event");
+
     private final RegistryData registries;
     private final Map<String, GameArgumentInfo> game;
     private final BlockStates blocks;
@@ -145,7 +154,9 @@ public final class ArgumentTypeFactory {
                     ResourceArgument.id(false, registries.entries(registry), registryKind(registry));
             case "minecraft:resource_or_tag", "minecraft:resource_or_tag_key", "minecraft:resource_selector" ->
                     ResourceArgument.id(true, registries.entries(registry), registryKind(registry));
-            case "minecraft:resource_location" -> ResourceArgument.id(false, List.of(), LEGACY_NAMED_KINDS.get(name));
+            case "minecraft:resource_location" -> NAMED_REGISTRIES.containsKey(name)
+                    ? ResourceArgument.id(false, registries.entries(NAMED_REGISTRIES.get(name)), null)
+                    : ResourceArgument.id(false, List.of(), LEGACY_NAMED_KINDS.get(name));
             case "minecraft:loot_table" -> idOrInline(parser, info, "minecraft:loot_table");
             case "minecraft:loot_predicate" -> idOrInline(parser, info, "minecraft:predicate");
             case "minecraft:loot_modifier" -> idOrInline(parser, info, "minecraft:item_modifier");
