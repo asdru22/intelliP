@@ -41,6 +41,7 @@ public final class SettingsPanel extends JPanel implements SettingsView {
     private final SpinnerNumberModel indentModel = new SpinnerNumberModel(18, 0, 100, 1);
     private final JSpinner treeIndent = new JSpinner(indentModel);
     private final JCheckBox wordWrap = new JCheckBox("Soft-wrap long lines");
+    private final JCheckBox misodeMirror = new JCheckBox("Copy project packs into misode");
     private final JButton reset = new JButton("Restore Defaults");
     private final KeymapPanel keymap;
     private final ProjectSettingsPanel project;
@@ -62,6 +63,10 @@ public final class SettingsPanel extends JPanel implements SettingsView {
 
         @Override
         public void onWordWrapChanged(boolean wordWrap) {
+        }
+
+        @Override
+        public void onMisodeMirrorChanged(boolean misodeMirror) {
         }
 
         @Override
@@ -122,6 +127,11 @@ public final class SettingsPanel extends JPanel implements SettingsView {
                 listener.onWordWrapChanged(wordWrap.isSelected());
             }
         });
+        misodeMirror.addActionListener(_ -> {
+            if (!updating) {
+                listener.onMisodeMirrorChanged(misodeMirror.isSelected());
+            }
+        });
         reset.addActionListener(_ -> listener.onResetRequested());
 
         content.add(scrolled(generalPage()), Page.GENERAL.name());
@@ -163,6 +173,12 @@ public final class SettingsPanel extends JPanel implements SettingsView {
         JLabel wrapHint = SettingsForm.hint("Long lines wrap at the window's edge instead of scrolling sideways.");
         wrapHint.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 0));
         form.full(wrapHint, 2);
+        form.section("misode");
+        form.full(misodeMirror, 0);
+        JLabel mirrorHint = SettingsForm.hint(
+                "misode's checker and previews then know your own resources. Off removes the copies it holds.");
+        mirrorHint.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 0));
+        form.full(mirrorHint, 2);
         GridBagConstraints buttons = form.next();
         buttons.insets = new Insets(24, 0, 0, 0);
         form.add(reset, buttons);
@@ -200,6 +216,7 @@ public final class SettingsPanel extends JPanel implements SettingsView {
             theme.setSelectedItem(values.theme());
             treeIndent.setValue(values.treeIndent());
             wordWrap.setSelected(values.wordWrap());
+            misodeMirror.setSelected(values.misodeMirror());
         } finally {
             updating = false;
         }

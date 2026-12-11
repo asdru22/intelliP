@@ -61,6 +61,8 @@ intellip:
     config-url: https://raw.githubusercontent.com/misode/misode.github.io/master/src/config.json
     # Where the embedded browser engine is installed (about 150 MB, downloaded on first use). Blank = ~/.intellip/jcef
     browser-dir: ""
+    # Copy the open folder's packs into a misode project, so misode knows their resources. Off removes the copies.
+    mirror-project: true
   blockbench:
     # Offer a Text / Split / Blockbench switch for resource pack models (assets/<ns>/models/**.json). The model's
     # textures are read from the project's resource packs; textures painted in Blockbench are saved back to them.

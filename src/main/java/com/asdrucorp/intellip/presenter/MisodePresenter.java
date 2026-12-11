@@ -49,6 +49,8 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     private final Debouncer push;
     private final String baseUrl;
     private final boolean enabled;
+    /** Whether the project's packs are copied into misode; off leaves the page without a mirror root. */
+    private boolean mirrorProject;
 
     // Touched on the UI thread only.
     private MisodeView view;
@@ -77,11 +79,17 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     public MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror,
                            UiExecutor ui, StatusSink status, IntelliPProperties properties) {
         this(catalog, runtime, mirror, ui, status, Debouncer.delayed(Duration.ofMillis(300), "misode-sync"),
-                properties.misode().url(), properties.misode().enabled());
+                properties.misode().url(), properties.misode().enabled(), properties.misode().mirrorProject());
     }
 
     MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror, UiExecutor ui,
                     StatusSink status, Debouncer push, String baseUrl, boolean enabled) {
+        this(catalog, runtime, mirror, ui, status, push, baseUrl, enabled, true);
+    }
+
+    MisodePresenter(MisodeGeneratorSource catalog, BrowserRuntime runtime, PackMirror.Planner mirror, UiExecutor ui,
+                    StatusSink status, Debouncer push, String baseUrl, boolean enabled, boolean mirrorProject) {
+        this.mirrorProject = mirrorProject;
         this.catalog = catalog;
         this.mirror = mirror;
         this.ui = ui;
@@ -104,6 +112,21 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
                 generators = loaded;
                 refresh();
             }));
+        }
+    }
+
+    /**
+     * Whether the project's packs are copied into misode; the next page load applies it (the one on screen reloads).
+     * Must be called on the UI thread.
+     */
+    public void setMirrorProject(boolean mirrorProject) {
+        if (mirrorProject == this.mirrorProject) {
+            return;
+        }
+        this.mirrorProject = mirrorProject;
+        loadedUrl = null;
+        if (view != null && generator != null && mode != EditorMode.TEXT && engine.ready()) {
+            load();
         }
     }
 
@@ -198,7 +221,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     @Override
     public void onMirrorState(Map<String, String> stamps) {
         int generation = pages.current();
-        Path folder = projectFolder;
+        Path folder = mirrorFolder();
         if (folder == null) {
             mirrored = null;
             view.sendMirror(new PackMirror.Batch(List.of(), List.of()), null, true, false);
@@ -222,7 +245,7 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
     /** Mirrors what changed since the page was loaded, reloading it only for added or removed files. */
     private void resync() {
         int generation = pages.current();
-        Path folder = projectFolder;
+        Path folder = mirrorFolder();
         Map<String, String> current = mirrored;
         if (folder == null || current == null) {
             return;
@@ -306,8 +329,14 @@ public class MisodePresenter implements MisodeView.Listener, DocumentObserver {
         mirrored = null;
         pages.invalidate();
         view.showProgress("Loading misode…", -1);
-        view.setMirrorRoot(projectFolder == null ? null : PackMirror.rootUri(projectFolder));
+        Path folder = mirrorFolder();
+        view.setMirrorRoot(folder == null ? null : PackMirror.rootUri(folder));
         view.loadPage(url);
+    }
+
+    /** The folder whose packs are copied into misode, or null when there is none or mirroring is off. */
+    private Path mirrorFolder() {
+        return mirrorProject ? projectFolder : null;
     }
 
     /** The page of {@code gen}, at the active Minecraft version when misode knows it. */

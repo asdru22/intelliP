@@ -80,6 +80,12 @@ class SettingsPresenterTest {
 
         Keymap keymap;
         SidebarWidths sidebars;
+        boolean misodeMirror;
+
+        @Override
+        public void setMisodeMirror(boolean misodeMirror) {
+            this.misodeMirror = misodeMirror;
+        }
 
         @Override
         public void applyKeymap(Keymap keymap) {
@@ -144,6 +150,20 @@ class SettingsPresenterTest {
                 restartedHost);
         assertThat(restartedHost.sidebars).isEqualTo(new SidebarWidths(120,
                 SidebarWidths.MAX_SIDE));
+    }
+
+    @Test
+    void misodeMirrorDefaultsOnAndTheChoiceSurvivesARestart() {
+        attached();
+        assertThat(host.misodeMirror).isTrue();
+        view.listener.onMisodeMirrorChanged(false);
+        assertThat(host.misodeMirror).isFalse();
+        assertThat(view.values.misodeMirror()).isFalse();
+
+        FakeHost restartedHost = new FakeHost();
+        new SettingsPresenter(new SettingsStore(dir.resolve("settings.json")), defaults).attach(new FakeView(),
+                restartedHost);
+        assertThat(restartedHost.misodeMirror).isFalse();
     }
 
     @Test

@@ -33,6 +33,10 @@ public class SettingsPresenter implements SettingsView.Listener {
 
         void applyKeymap(Keymap keymap);
 
+        /** Whether misode gets a copy of the project's packs. */
+        default void setMisodeMirror(boolean misodeMirror) {
+        }
+
         /** Sizes the image editor's side columns. */
         default void setSidebars(SidebarWidths widths) {
         }
@@ -47,7 +51,7 @@ public class SettingsPresenter implements SettingsView.Listener {
     @Autowired
     public SettingsPresenter(SettingsStore store, IntelliPProperties properties) {
         this(store, new UserSettings(Theme.fromConfig(properties.ui().theme()).id(), properties.ui().treeIndent(),
-                properties.ui().wordWrap()));
+                properties.ui().wordWrap(), Keymap.DEFAULT, SidebarWidths.DEFAULT, properties.misode().mirrorProject()));
     }
 
     SettingsPresenter(SettingsStore store, UserSettings defaults) {
@@ -78,6 +82,7 @@ public class SettingsPresenter implements SettingsView.Listener {
         host.setTreeIndent(settings.treeIndent());
         host.setWordWrap(settings.wordWrap());
         host.applyKeymap(settings.keymap());
+        host.setMisodeMirror(settings.misodeMirror());
         host.setSidebars(settings.sidebars());
     }
 
@@ -131,10 +136,20 @@ public class SettingsPresenter implements SettingsView.Listener {
     }
 
     @Override
+    public void onMisodeMirrorChanged(boolean misodeMirror) {
+        if (misodeMirror != settings.misodeMirror()) {
+            update(settings.withMisodeMirror(misodeMirror));
+            host.setMisodeMirror(misodeMirror);
+        }
+        view.showValues(values());
+    }
+
+    @Override
     public void onResetRequested() {
         onThemeChanged(Theme.fromConfig(defaults.theme()));
         onTreeIndentChanged(defaults.treeIndent());
         onWordWrapChanged(defaults.wordWrap());
+        onMisodeMirrorChanged(defaults.misodeMirror());
     }
 
     @Override
@@ -193,6 +208,7 @@ public class SettingsPresenter implements SettingsView.Listener {
     }
 
     private SettingsView.Values values() {
-        return new SettingsView.Values(theme(), settings.treeIndent(), settings.wordWrap());
+        return new SettingsView.Values(theme(), settings.treeIndent(), settings.wordWrap(),
+                settings.misodeMirror());
     }
 }

@@ -148,6 +148,11 @@ public class MainPresenter implements MainView.Listener, ProjectTreePresenter.Ho
             }
 
             @Override
+            public void setMisodeMirror(boolean misodeMirror) {
+                misodePresenter.setMirrorProject(misodeMirror);
+            }
+
+            @Override
             public void setSidebars(SidebarWidths widths) {
                 imageTabs.setSidebars(widths);
             }

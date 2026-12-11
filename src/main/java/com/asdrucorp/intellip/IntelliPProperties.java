@@ -118,11 +118,13 @@ public record IntelliPProperties(@DefaultValue Minecraft minecraft, @DefaultValu
      * @param configUrl  misode's generator list ({@code src/config.json} of its repository)
      * @param browserDir where the embedded browser engine is installed (downloaded on first use) and keeps its
      *                   profile; blank means {@code ~/.intellip/jcef}
+     * @param mirrorProject copy the open folder's packs into a misode project; off removes the copies
      */
     public record Misode(@DefaultValue("true") boolean enabled,
                          @DefaultValue("https://misode.github.io") String url,
                          @DefaultValue("https://raw.githubusercontent.com/misode/misode.github.io/master/src/config.json") String configUrl,
-                         @DefaultValue("") String browserDir) {
+                         @DefaultValue("") String browserDir,
+                         @DefaultValue("true") boolean mirrorProject) {
 
         public Path resolvedBrowserDir() {
             return browserDir.isBlank()

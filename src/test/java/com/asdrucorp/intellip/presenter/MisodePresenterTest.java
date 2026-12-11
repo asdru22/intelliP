@@ -386,6 +386,23 @@ class MisodePresenterTest {
     }
 
     @Test
+    void withMirroringOffTheProjectIsNeverCopied() {
+        MisodeGenerators generators = MisodeGenerators.fromConfig(JsonParser.parseString(CONFIG).getAsJsonObject());
+        presenter = new MisodePresenter(() -> CompletableFuture.completedFuture(generators), runtime, planner,
+                Runnable::run, (message, busy) -> status.add(message), Runnable::run, "https://misode.example/", true,
+                false);
+        presenter.attach(view, document);
+        presenter.setProject(PROJECT);
+        open(LOOT, "{}");
+        presenter.onModeSelected(EditorMode.SPLIT);
+        runtime.future.complete(null);
+
+        assertThat(view.mirrorRoots).containsExactly((String) null);
+        view.listener.onMirrorState(Map.of());
+        assertThat(planner.calls).isEmpty();
+    }
+
+    @Test
     void eachPageLoadMirrorsTheProjectBeforeItIsReady() {
         presenter.setProject(PROJECT);
         open(LOOT, "{}");

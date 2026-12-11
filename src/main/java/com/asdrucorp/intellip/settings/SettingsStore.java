@@ -37,7 +37,8 @@ public final class SettingsStore {
                 integer(json, "treeIndent", defaults.treeIndent()),
                 bool(json, "wordWrap", defaults.wordWrap()),
                 keymap(json.get("keymap")),
-                sidebars(json.get("imageEditor"), defaults.sidebars()));
+                sidebars(json.get("imageEditor"), defaults.sidebars()),
+                bool(json, "misodeMirror", defaults.misodeMirror()));
     }
 
     public synchronized void save(UserSettings settings) {
@@ -45,6 +46,7 @@ public final class SettingsStore {
         json.addProperty("theme", settings.theme());
         json.addProperty("treeIndent", settings.treeIndent());
         json.addProperty("wordWrap", settings.wordWrap());
+        json.addProperty("misodeMirror", settings.misodeMirror());
         JsonObject keymap = new JsonObject();
         settings.keymap().overrides().forEach((action, shortcuts) -> {
             JsonArray keys = new JsonArray();

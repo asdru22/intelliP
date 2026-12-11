@@ -12,7 +12,11 @@ import java.util.List;
 public interface SettingsView {
 
     /** What the Settings tab shows. {@code treeIndent} is in pixels. */
-    record Values(Theme theme, int treeIndent, boolean wordWrap) {
+    record Values(Theme theme, int treeIndent, boolean wordWrap, boolean misodeMirror) {
+
+        public Values(Theme theme, int treeIndent, boolean wordWrap) {
+            this(theme, treeIndent, wordWrap, true);
+        }
     }
 
     /** The Settings tab's pages, listed at its left like JetBrains' settings. */
@@ -53,6 +57,8 @@ public interface SettingsView {
         void onTreeIndentChanged(int treeIndent);
 
         void onWordWrapChanged(boolean wordWrap);
+
+        void onMisodeMirrorChanged(boolean misodeMirror);
 
         /** The user asked to put every setting of the first page back to its default. */
         void onResetRequested();

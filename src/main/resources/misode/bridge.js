@@ -155,6 +155,59 @@
         return changed;
     }
 
+    const MINE = 'file:///root/projects/intellip-';
+
+    // Removes every intelliP project except the one at keepRoot (none when null) from misode's list and its files from
+    // IndexedDB, so folders opened earlier leave nothing behind. Resolves true when the list changed (misode reads it
+    // on start).
+    function cleanup(keepRoot) {
+        let changed = false;
+        try {
+            const projects = JSON.parse(localStorage.getItem(PROJECTS));
+            if (Array.isArray(projects)) {
+                const stale = projects.filter(function (p) {
+                    const uri = p.storage && p.storage.rootUri;
+                    return typeof uri === 'string' && uri.indexOf(MINE) === 0 && uri !== keepRoot;
+                });
+                if (stale.length) {
+                    localStorage.setItem(PROJECTS, JSON.stringify(projects.filter(function (p) {
+                        return stale.indexOf(p) < 0;
+                    })));
+                    if (stale.some(function (p) { return p.name === localStorage.getItem(OPEN_PROJECT); })) {
+                        localStorage.setItem(OPEN_PROJECT, DRAFTS.name);
+                    }
+                    changed = true;
+                }
+            }
+        } catch (e) {
+            return Promise.resolve(false);
+        }
+        return openDb().then(function (db) {
+            return new Promise(function (resolve) {
+                const transaction = db.transaction(STORE, 'readwrite');
+                const request = transaction.objectStore(STORE).openCursor(IDBKeyRange.bound(MINE, MINE + '￿'));
+                request.onsuccess = function () {
+                    const cursor = request.result;
+                    if (!cursor) {
+                        return;
+                    }
+                    if (!keepRoot || cursor.value.uri.indexOf(keepRoot) !== 0) {
+                        cursor.delete();
+                    }
+                    cursor.continue();
+                };
+                transaction.oncomplete = function () {
+                    resolve(changed);
+                };
+                transaction.onerror = function () {
+                    resolve(changed);
+                };
+            });
+        }, function () {
+            return changed;
+        });
+    }
+
     let applying = Promise.resolve();
 
     function applyMirror(message) {
@@ -188,17 +241,19 @@
             if (!message.last) {
                 return;
             }
-            let changed;
-            try {
-                changed = message.project ? registerProject(message.project) : false;
-            } catch (e) {
-                changed = false;
-            }
-            if (message.reload || changed) {
-                location.reload();
-                return;
-            }
-            mirrorDone = true;
+            return cleanup(message.project ? mirrorRoot : null).then(function (removed) {
+                let changed;
+                try {
+                    changed = message.project ? registerProject(message.project) : false;
+                } catch (e) {
+                    changed = false;
+                }
+                if (message.reload || changed || removed) {
+                    location.reload();
+                    return;
+                }
+                mirrorDone = true;
+            });
         });
     }
 
@@ -271,6 +326,13 @@
         setTimeout(function () {
             mirrorDone = true;
         }, 60000);
+    } else {
+        // No mirror (no folder, or mirroring switched off): drop what earlier folders left behind.
+        cleanup(null).then(function (removed) {
+            if (removed) {
+                location.reload();
+            }
+        });
     }
 
 })('%THEME%', '%MIRROR_ROOT%');

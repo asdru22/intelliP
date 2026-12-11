@@ -28,7 +28,7 @@ Each entry: cause found (or hypothesis), fix, and the Claude model that best fit
   - `ProjectTreePanel.FilesTransferHandler.canImport` returns false when `!support.isDrop()`, so every clipboard paste is refused (copy already puts the file list on the clipboard).
   - Fix: accept non-drop paste, target = selected folder (or selected file's folder), route to `onCopyRequested` (`ProjectFiles.copy` already picks a free name). Optional: Ctrl+X cut (move on paste), Copy/Paste menu items with `KeyAction`s.
 
-- [ ] **Packs do not unregister from misode; option to disable mirroring** `Sonnet`
+- [ ] **Packs do not unregister from misode; option to disable mirroring** `Sonnet` (cleanup, `intellip.misode.mirror-project` and Settings toggle done, tests pass; check in app)
   - `bridge.js` `registerProject` only adds: every opened folder leaves an `intellip-<hash>` project in `misode_projects` and its files in IndexedDB forever. A folder with no packs gives `PackMirror.plan` a null project, so the previous project stays open.
   - Fix: on each mirror drop every other `intellip-*` project from the list and delete its IndexedDB entries (cursor over its root URI). Add `intellip.misode.mirror-project` (default true) plus a Settings toggle; off = skip mirror and remove leftovers.
 
