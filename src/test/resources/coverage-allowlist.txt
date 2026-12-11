@@ -28,15 +28,12 @@ json-link: minecraft:worldgen/placed_feature placement[].predicate.tag | by-desi
 
 # ------------------------------------------------------- unconnected: kinds whose ids no position of packs offers
 # real gaps: the IDE should offer these
-unconnected: assets/waypoint_style [resource pack folder] | bug | 'waypoint modify <e> style set <style>' is a plain resource_location: commands complete and link data pack files only, no resource pack folder
-unconnected: assets/atlases [resource pack folder] | bug | a text component's object sprite 'atlas' (Identifier.CODEC) names an atlas file; nothing maps the field to assets/atlases
 # files named after something else's id, by convention: nothing writes their id
 unconnected: assets/blockstates [resource pack folder] | by-design | one file per block, named by the block's id
 unconnected: assets/items [resource pack folder] | by-design | one file per item, named by the item's id
 unconnected: assets/particles [resource pack folder] | by-design | one file per particle type, named by its id
 unconnected: assets/lang [resource pack folder] | by-design | one file per language code; keys link instead (translation table)
 unconnected: assets/texts [resource pack folder] | by-design | credits, splashes, end poem: read by the client by name
-unconnected: assets/post_effect [resource pack folder] | bug | 'posteffect add <targets> <posteffect>' names one: a plain resource_location, commands complete and link data pack files only
 # data pack kinds only the game's code (or block entity NBT) names
 unconnected: minecraft:trial_spawner [data kind*] | by-design | named in trial spawner NBT (normal_config / ominous_config), which links there; no JSON or command position
 unconnected: minecraft:chat_type [data kind*] | by-design | chosen by the game's code (/say, /msg, chat): never named in packs
@@ -86,8 +83,6 @@ command-completion: minecraft:int_range | free-form | any range
 command-completion: minecraft:float_range | free-form | any range
 command-completion: minecraft:resource_location <id> | by-design | 'bossbar add', 'stopwatch create': only names used but never created are offered (the audit's probe name is created); 'test create': any new test id
 command-completion: minecraft:resource_location <function> | by-design | 'schedule clear <function>': vanilla ships no functions
-command-completion: minecraft:resource_location <posteffect> | bug | 'posteffect add|remove': names assets/<ns>/post_effect files; commands complete and link data pack files only
-command-completion: minecraft:resource_location <style> | bug | 'waypoint modify … style set': names assets/<ns>/waypoint_style files; commands complete and link data pack files only
 command-completion: minecraft:nbt_tag | free-form | the value after a probe path the audit made up ('x'), which names nothing
 command-completion: minecraft:function | by-design | vanilla ships no functions; project functions are offered
 command-link: minecraft:function [no vanilla file offered] | by-design | vanilla ships no functions

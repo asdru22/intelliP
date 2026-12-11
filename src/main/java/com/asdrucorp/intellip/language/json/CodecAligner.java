@@ -4,6 +4,7 @@ import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.RegistryData;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -479,6 +480,24 @@ final class CodecAligner {
             }
             case null, default -> null;
         };
+    }
+
+    /**
+     * Resource pack folders of JSON files a plain id field named after them names ({@code "atlas": "minecraft:blocks"} of
+     * a text component's sprite → {@code assets/atlases}): the folder itself, or its singular. Data pack kinds of the
+     * same name win.
+     */
+    void nameAssetFolders(Collection<String> folders) {
+        for (String folder : folders) {
+            String kind = AssetKinds.PREFIX + folder;
+            kindsByName.putIfAbsent(folder, kind);
+            if (folder.endsWith("es")) {
+                kindsByName.putIfAbsent(folder.substring(0, folder.length() - 2), kind);
+            }
+            if (folder.endsWith("s")) {
+                kindsByName.putIfAbsent(folder.substring(0, folder.length() - 1), kind);
+            }
+        }
     }
 
     /**

@@ -73,6 +73,17 @@ public final class ArgumentTypeFactory {
      */
     private static final Map<String, String> NAMED_REGISTRIES = Map.of("sound", "minecraft:sound_event");
 
+    /**
+     * Resource pack folders whose files {@code minecraft:resource_location} arguments of that name are: the game names
+     * neither a registry nor a parser for them, as the client reads these files ({@code waypoint modify … style set
+     * <style>} names {@code assets/<ns>/waypoint_style/<style>.json}, {@code posteffect add <targets> <posteffect>}
+     * {@code assets/<ns>/post_effect/<posteffect>.json}). Any id is accepted: completed and linked from the project's
+     * resource packs, then the client jar.
+     */
+    private static final Map<String, String> ASSET_NAMED_KINDS = Map.of(
+            "style", "assets/waypoint_style",
+            "posteffect", "assets/post_effect");
+
     private final RegistryData registries;
     private final Map<String, GameArgumentInfo> game;
     private final BlockStates blocks;
@@ -156,7 +167,8 @@ public final class ArgumentTypeFactory {
                     ResourceArgument.id(true, registries.entries(registry), registryKind(registry));
             case "minecraft:resource_location" -> NAMED_REGISTRIES.containsKey(name)
                     ? ResourceArgument.id(false, registries.entries(NAMED_REGISTRIES.get(name)), null)
-                    : ResourceArgument.id(false, List.of(), LEGACY_NAMED_KINDS.get(name));
+                    : ResourceArgument.id(false, List.of(),
+                    ASSET_NAMED_KINDS.getOrDefault(name, LEGACY_NAMED_KINDS.get(name)));
             case "minecraft:loot_table" -> idOrInline(parser, info, "minecraft:loot_table");
             case "minecraft:loot_predicate" -> idOrInline(parser, info, "minecraft:predicate");
             case "minecraft:loot_modifier" -> idOrInline(parser, info, "minecraft:item_modifier");

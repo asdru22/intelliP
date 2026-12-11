@@ -293,6 +293,7 @@ public final class JsonSchemaBuilder {
             }
             CodecAligner aligner = new CodecAligner(codecRecords, kindRoots, allVariants(), registries, layout,
                     textCodec);
+            aligner.nameAssetFolders(jsonAssetFolders(assets));
             aligner.align(roots);
             aligner.addMissingRoots(roots);
             pruneArgumentRoots();
@@ -766,6 +767,17 @@ public final class JsonSchemaBuilder {
         return reference == null ? null
                 : new Reference(reference.id(), reference.registry(), reference.tags(), false, reference.extension(),
                         reference.tagIds());
+    }
+
+    /** The client jar's top asset folders holding JSON files ({@code atlases}, {@code models}, {@code font} …). */
+    private static List<String> jsonAssetFolders(DataPackContents assets) {
+        Set<String> folders = new TreeSet<>();
+        for (String folder : assets.folders()) {
+            if (folder.indexOf('/') < 0 && !assets.ids(folder, ".json").isEmpty()) {
+                folders.add(folder);
+            }
+        }
+        return List.copyOf(folders);
     }
 
     /** Matches the strings of a position against every registry and data pack kind. */

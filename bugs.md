@@ -50,9 +50,9 @@ Each entry: cause found (or hypothesis), fix, and the Claude model that best fit
   - Audit gives the project one name of every kind (`probeSymbols`), so a node not wired to the project's names is a gap; `resource_location` gaps are keyed by node name. Command argument nodes with completion: 62.4% → 73.7%.
   - Not done: jigsaw names in project/vanilla structure `.nbt` files are not definitions (only commands' uses complete).
 
-- [ ] **Resource pack ids in commands** `Sonnet`/`Opus` (triaged `bug` in `coverage-allowlist.txt`)
-  - `waypoint modify <e> style set <style>` (`assets/waypoint_style`) and `posteffect add|remove <targets> <posteffect>` (`assets/post_effect`): plain `resource_location`s. Commands only complete and link data pack files (`ParseSource` has no resource pack contents); needs asset kinds in commands, then map those nodes.
-  - Text component `object` sprite `atlas` (`mapper:text_component/minecraft:object`, `mapper:object_infos/minecraft:atlas`): bare string, should name `assets/atlases`.
+- [x] **Resource pack ids in commands** `Sonnet`/`Opus` (done, tests and audits pass; check in app)
+  - `waypoint modify <e> style set <style>` and `posteffect add|remove <targets> <posteffect>`: `ArgumentTypeFactory.ASSET_NAMED_KINDS` maps those `resource_location` nodes by name to `assets/waypoint_style` / `assets/post_effect`. `ParseSource.assets()` (project's resource packs + client jar) feeds completion; `CommandLinks.referenceLink` links asset kinds (`Root.ASSETS`, project first). Audit section 3 checks asset links too.
+  - Text component `object` sprite `atlas`: `CodecAligner.nameAssetFolders` lets a plain id field named after a JSON resource pack folder (or its singular: `atlas` → `atlases`) name it; data pack kinds win. `JsonSchemaCodec.FORMAT` 29 → 30.
 
 ## Need runtime confirmation
 

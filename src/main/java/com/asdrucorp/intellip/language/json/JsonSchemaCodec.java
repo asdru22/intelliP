@@ -34,7 +34,7 @@ import java.util.TreeSet;
 public final class JsonSchemaCodec {
 
     /** Bumped whenever learning changes, so caches of older builds are learned again. */
-    public static final int FORMAT = 29;
+    public static final int FORMAT = 30;
 
     private JsonSchemaCodec() {
     }

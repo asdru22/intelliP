@@ -9,6 +9,7 @@ import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.TokenKind;
 import com.asdrucorp.intellip.language.TokenSink;
 import com.asdrucorp.intellip.language.component.ComponentChecker;
+import com.asdrucorp.intellip.language.json.AssetKinds;
 import com.asdrucorp.intellip.language.json.CodecType;
 import com.asdrucorp.intellip.language.json.JsonSchema;
 import com.asdrucorp.intellip.language.nbt.NbtChecker;
@@ -631,8 +632,14 @@ public final class ResourceArgument extends TextArgument {
         if (resourceKind == null || !(source instanceof ParseSource parseSource)) {
             return candidates;
         }
-        DataResources resources = parseSource.resources();
         Set<String> all = new LinkedHashSet<>(candidates);
+        String assetFolder = AssetKinds.folder(resourceKind);
+        if (assetFolder != null) {
+            // a resource pack file: the project's and the client jar's
+            all.addAll(parseSource.assets().ids(assetFolder));
+            return all;
+        }
+        DataResources resources = parseSource.resources();
         all.addAll(resources.elements(resourceKind));
         if (allowTag) {
             for (String tag : resources.tags(resourceKind)) {

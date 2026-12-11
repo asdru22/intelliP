@@ -37,6 +37,7 @@ public final class ParseSource {
     private final ProjectSymbols symbols;
     private final InlineValues inline;
     private final List<String> translations;
+    private final DataPackContents assets;
 
     public ParseSource(DataResources resources) {
         this(resources, ProjectSymbols.EMPTY);
@@ -53,7 +54,17 @@ public final class ParseSource {
 
     /** @param translations the vanilla translation keys, offered next to the project's where a text names one */
     public ParseSource(DataResources resources, ProjectSymbols symbols, InlineValues inline, List<String> translations) {
+        this(resources, symbols, inline, translations, DataPackContents.EMPTY);
+    }
+
+    /**
+     * @param assets the resource pack files arguments naming one complete from ({@code posteffect add … <posteffect>}):
+     *               the project's resource packs and the client jar's {@code assets/}, paths relative to {@code assets/}
+     */
+    public ParseSource(DataResources resources, ProjectSymbols symbols, InlineValues inline, List<String> translations,
+                       DataPackContents assets) {
         this.translations = translations;
+        this.assets = assets;
         this.resources = resources;
         this.symbols = symbols;
         this.inline = inline;
@@ -65,6 +76,11 @@ public final class ParseSource {
 
     public DataResources resources() {
         return resources;
+    }
+
+    /** The resource pack files known: the project's and the client jar's, relative to {@code assets/}. */
+    public DataPackContents assets() {
+        return assets;
     }
 
     public ProjectSymbols symbols() {

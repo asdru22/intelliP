@@ -968,6 +968,11 @@ class CoverageAuditTest {
                 return;
             }
             String kind = resource.resourceKind();
+            String assetFolder = AssetKinds.folder(kind);
+            if (assetFolder != null) {
+                assetLinks(argument, prefix, items, stats, here, assetFolder);
+                return;
+            }
             boolean dataKind = kind.equals(DataPackLayout.FUNCTION)
                     || layout.kinds().stream().anyMatch(k -> k.id().equals(kind));
             if (!dataKind) {
@@ -992,6 +997,31 @@ class CoverageAuditTest {
                 score.passed++;
             } else {
                 gap("command-link", parser, here + " " + file.get());
+            }
+        }
+
+        /** Like {@link #links} for an argument naming a resource pack file ({@code posteffect add … <posteffect>}). */
+        void assetLinks(ArgumentCommandNode<ParseSource, ?> argument, String prefix, List<CompletionItem> items,
+                        int[] stats, String here, String folder) {
+            String parser = grammar.parserId(argument.getType());
+            Score score = score("3. Command data pack arguments that link");
+            Optional<String> id = items.stream().map(CompletionItem::insertText)
+                    .filter(insert -> insert.indexOf(':') > 0).findFirst();
+            if (id.isEmpty()) {
+                gap("command-link", parser + " [no vanilla file offered]", here);
+                return;
+            }
+            stats[2]++;
+            score.checked++;
+            int colon = id.get().indexOf(':');
+            String expected = "assets/" + id.get().substring(0, colon) + "/" + folder + "/"
+                    + id.get().substring(colon + 1) + ".json";
+            Optional<DocumentLink> link = support.linkAt(prefix + id.get(), prefix.length() + 1);
+            if (link.isPresent() && expected.equals(target(link.get()))) {
+                stats[3]++;
+                score.passed++;
+            } else {
+                gap("command-link", parser, here + " " + id.get());
             }
         }
 

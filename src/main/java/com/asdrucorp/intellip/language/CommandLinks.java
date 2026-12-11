@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language;
 import com.asdrucorp.intellip.language.LineAnalysis.InlineValue;
 import com.asdrucorp.intellip.language.LineAnalysis.Reference;
 import com.asdrucorp.intellip.language.argument.ComponentSection;
+import com.asdrucorp.intellip.language.json.AssetKinds;
 import com.asdrucorp.intellip.language.json.AssetNames;
 import com.asdrucorp.intellip.language.json.JsonLanguageSupport;
 import com.asdrucorp.intellip.language.json.JsonResources;
@@ -140,6 +141,14 @@ final class CommandLinks {
                 : line.substring(reference.start(), reference.end());
         int start = lineStart + reference.start();
         int end = lineStart + reference.end();
+        String assetFolder = AssetKinds.folder(reference.kind());
+        if (assetFolder != null) {
+            // a resource pack file: the project's, else the client jar's
+            String id = RegistryData.normalize(written);
+            Optional<String> own = assets.file(assetFolder, id);
+            return (own.isPresent() ? own : json.vanillaAssets().file(assetFolder, id))
+                    .map(file -> new DocumentLink(start, end, written, file, DocumentLink.Root.ASSETS));
+        }
         Optional<String> path = builtIn.layout().path(written, reference.kind());
         if (path.isPresent() && (project.contains(path.get()) || builtIn.contents().contains(path.get()))) {
             return Optional.of(new DocumentLink(start, end, written, path.get()));

@@ -56,7 +56,8 @@ final class CommandCompletion {
         this.home = home;
         this.json = context.json();
         this.symbols = context.symbols();
-        this.source = new ParseSource(context.resources(), symbols, this::completeInline, json.translationKeys());
+        this.source = new ParseSource(context.resources(), symbols, this::completeInline, json.translationKeys(),
+                context.assets().plus(json.vanillaAssets()));
     }
 
     /** {@link ParseSource.InlineValues}: a value of {@code kind} in SNBT, completed by the schema of its JSON files. */
