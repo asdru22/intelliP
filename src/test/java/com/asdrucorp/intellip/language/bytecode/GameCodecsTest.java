@@ -212,8 +212,15 @@ class GameCodecsTest {
 
     @Test
     void theCodecAFolderIsReadWithIsItsRoot() {
-        assertThat(codecs.folders()).containsOnlyKeys("items");
+        assertThat(codecs.folders()).containsOnlyKeys("items", "atlases");
         assertThat(codecs.folders().get("items")).isSameAs(record("net/minecraft/client/renderer/item/ClientItem"));
+    }
+
+    /** {@code new FileToIdConverter("atlases", ".json")} lists a folder like {@code FileToIdConverter.json("atlases")}. */
+    @Test
+    void aConverterBuiltWithItsConstructorListsAFolderToo() {
+        assertThat(codecs.folders().get("atlases"))
+                .isSameAs(record("net/minecraft/client/renderer/texture/atlas/SpriteSources"));
     }
 
     @Test

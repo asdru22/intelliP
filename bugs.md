@@ -28,13 +28,15 @@ Each entry: cause found (or hypothesis), fix, and the Claude model that best fit
   - `ProjectTreePanel.FilesTransferHandler.canImport` returns false when `!support.isDrop()`, so every clipboard paste is refused (copy already puts the file list on the clipboard).
   - Fix: accept non-drop paste, target = selected folder (or selected file's folder), route to `onCopyRequested` (`ProjectFiles.copy` already picks a free name). Optional: Ctrl+X cut (move on paste), Copy/Paste menu items with `KeyAction`s.
 
-- [ ] **Packs do not unregister from misode; option to disable mirroring** `Sonnet` (cleanup, `intellip.misode.mirror-project` and Settings toggle done, tests pass; check in app)
+- [x] **Packs do not unregister from misode; option to disable mirroring** `Sonnet` (cleanup, `intellip.misode.mirror-project` and Settings toggle done, tests pass; check in app)
   - `bridge.js` `registerProject` only adds: every opened folder leaves an `intellip-<hash>` project in `misode_projects` and its files in IndexedDB forever. A folder with no packs gives `PackMirror.plan` a null project, so the previous project stays open.
   - Fix: on each mirror drop every other `intellip-*` project from the list and delete its IndexedDB entries (cursor over its root URI). Add `intellip.misode.mirror-project` (default true) plus a Settings toggle; off = skip mirror and remove leftovers.
 
-- [ ] **Autocomplete/links missing in advancement rewards** `Opus`
-  - Cached 26.4 schema: `rewards.function` and `rewards.loot` carry references, but `rewards.recipes` items have vanilla strings and no reference. `GameCodecsTest` / `CodecSchemaTest` pass with stand-ins, so the reference is lost while aligning with the real jar (likely `CodecAligner` when the position already holds learned strings).
-  - Fix: add a check to `LearnedSchemaAuditTest` (every `CodecType.Ref` position has `reference()`), fix the alignment rule, add a rewards case to `CoverageAuditTest`. The audit will list the other "many resource locations".
+- [x] **Autocomplete/links missing in advancement rewards; coverage audit always "high" but never complete** `Opus` (done, audits pass)
+  - Not reproducible with current code: the cached 26.4 schema has `rewards.recipes[]` → `minecraft:recipe`, completion and links work (earlier reading of the cache was truncated).
+  - Real cause of "high coverage, still missing things": `CoverageAuditTest` could not see a lost reference. Values counted as covered when completion offered the learned vanilla string (circular: the schema learned it from that very file), and links skipped every id that is also a registry entry (recipe ids equal item ids, so `rewards.recipes` was never checked).
+  - Fix: ids of files or registry entries (`ns:path`) must be offered by a reference, not as a learned string (gap `[only as a learned string, no reference]`); ids that are files and registry entries at once are judged per position (checked where 25+ distinct ids all name files of one kind that does not mirror a registry, like `assets/items` or `blockstates`).
+  - It found a real gap at once: atlas `sources[].type` completed only the three types vanilla writes. `GameCodecs.folder` now also takes `new FileToIdConverter("atlases", ".json")` (stand-ins `SpriteSourceList`, `SpriteSources`), so `unstitch` and `filter` complete too. `JsonSchemaCodec.FORMAT` 28 → 29.
 
 - [ ] **Selectors: no error for `@s[!predicate=...]`, no completion for predicates** `Opus`
   - `EntityArgument` never validates option keys (game says "Unknown option"); only `type`, `sort`, `gamemode`, `tag`, `scores` complete; `predicate`, `advancements`, `team`, `nbt` get nothing and do not link. `OPTIONS` is a hand-written list, against the "grammar comes from the game" rule.

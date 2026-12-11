@@ -131,6 +131,12 @@ public final class GameCodecs {
                     && !call.args().isEmpty() && Value.string(call.args().getFirst()) != null) {
                 listers.put(field.substring(field.lastIndexOf('.') + 1), Value.string(call.args().getFirst()));
             }
+            // new FileToIdConverter("atlases", ".json"): the same lister, spelled out (SpriteSourceList)
+            if (value instanceof Value.New(String owner, List<Value> args) && owner.equals(FILE_TO_ID)
+                    && args.size() == 2 && Value.string(args.getFirst()) != null
+                    && ".json".equals(Value.string(args.get(1)))) {
+                listers.put(field.substring(field.lastIndexOf('.') + 1), Value.string(args.getFirst()));
+            }
         });
         if (listers.isEmpty()) {
             return;

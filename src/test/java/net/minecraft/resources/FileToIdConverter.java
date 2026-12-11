@@ -6,6 +6,12 @@ package net.minecraft.resources;
 
 public final class FileToIdConverter {
 
+    public FileToIdConverter() {
+    }
+
+    public FileToIdConverter(String folder, String extension) {
+    }
+
     public static FileToIdConverter json(String folder) {
         return new FileToIdConverter();
     }

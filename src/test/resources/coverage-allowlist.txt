@@ -62,6 +62,7 @@ json-link: assets/items model.cases[].when | by-design | case values depend on t
 json-link: minecraft:advancement requirements[][] | free-form | criterion names that happen to equal biome ids
 json-link: assets/items model.tints[].type | by-design | a tint type id that happens to equal a feature file
 json-link: assets/post_effect passes[]* | free-form | internal target names that happen to equal the file's name
+json-value: assets/post_effect passes[]* [only as a learned string, no reference] | free-form | internal target names (vanilla's own or the file's), named like the file only by chance: no file or registry to offer
 json-link: assets/equipment layers.*.texture | by-design | the IDE links the layer texture (textures/entity/equipment/<layer>/…); the audit only knows same-named files of other kinds
 json-link: assets/items model*.texture | by-design | the IDE links the special model texture (textures/entity/…); the audit only knows same-named files of other kinds
 json-link: assets/particles textures[] | by-design | the IDE links textures/particle/…; the audit only knows same-named files of other kinds

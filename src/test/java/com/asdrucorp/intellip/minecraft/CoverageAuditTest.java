@@ -107,6 +107,8 @@ class CoverageAuditTest {
     private static final String ALLOW_LIST = "/coverage-allowlist.txt";
     /** At most this many distinct tokens are completed per JSON position (kind + path); the rest are counted, not run. */
     static final int SAMPLE = 40;
+    /** Distinct ids a position needs before ids that are registry entries and files at once are judged as files. */
+    static final int MIN_AMBIGUOUS = 25;
 
     @Test
     void everyGapIsKnown() throws IOException {
@@ -215,6 +217,13 @@ class CoverageAuditTest {
         /** File id ({@code minecraft:stone}, {@code #minecraft:logs}, {@code minecraft:font/x.png}) → where it is. */
         final Map<String, Set<String>> fileIds = new HashMap<>();
         final Set<String> registryEntries = new HashSet<>();
+        /** File id → the kinds of the files it names ({@code minecraft:recipe}, {@code assets/items}). */
+        final Map<String, Set<String>> idKinds = new HashMap<>();
+        /**
+         * Kinds whose files mirror a registry, one per entry ({@code assets/items}, {@code assets/blockstates}): an id of
+         * such a file is first of all the registry entry.
+         */
+        final Set<String> mirrorKinds = new HashSet<>();
 
         Audit(Path version) {
             this.version = version;
@@ -226,6 +235,9 @@ class CoverageAuditTest {
             jsonCompletionAndLinks();
             commands();
             rebuildEverywhere();
+            for (Rebuild rebuild : List.of(jsonFiles, inlineValues, itemValues, texts)) {
+                finishLinks(rebuild);
+            }
             codecFields();
             textComponents();
             itemComponents();
@@ -275,8 +287,12 @@ class CoverageAuditTest {
             registries.registries().values().forEach(entries -> entries.forEach(
                     entry -> registryEntries.add(RegistryData.normalize(entry))));
             for (String file : dataFiles) {
-                layout.locate(file).ifPresent(found -> fileIds.computeIfAbsent((found.tag() ? "#" : "") + found.id(),
-                        k -> new TreeSet<>()).add("data/" + file));
+                layout.locate(file).ifPresent(found -> {
+                    String id = (found.tag() ? "#" : "") + found.id();
+                    fileIds.computeIfAbsent(id, k -> new TreeSet<>()).add("data/" + file);
+                    idKinds.computeIfAbsent(id, k -> new HashSet<>())
+                            .add((found.tag() ? "tags/" : "") + found.kind().id());
+                });
             }
             for (String file : assetFiles) {
                 String[] parts = file.split("/", 3);
@@ -286,11 +302,26 @@ class CoverageAuditTest {
                 String rest = parts[2];
                 fileIds.computeIfAbsent(parts[0] + ":" + rest, k -> new TreeSet<>()).add("assets/" + file);
                 int dot = rest.lastIndexOf('.');
-                if (dot > rest.lastIndexOf('/')) {
+                if (dot <= rest.lastIndexOf('/')) {
+                    idKinds.computeIfAbsent(parts[0] + ":" + rest, k -> new HashSet<>()).add("assets/" + parts[1]);
+                } else {
                     fileIds.computeIfAbsent(parts[0] + ":" + rest.substring(0, dot), k -> new TreeSet<>())
                             .add("assets/" + file);
+                    idKinds.computeIfAbsent(parts[0] + ":" + rest.substring(0, dot), k -> new HashSet<>())
+                            .add("assets/" + parts[1]);
                 }
             }
+            Map<String, long[]> perKind = new HashMap<>();
+            idKinds.forEach((id, kinds) -> kinds.forEach(kind -> {
+                long[] counts = perKind.computeIfAbsent(kind, k -> new long[2]);
+                counts[0]++;
+                counts[1] += registryEntries.contains(id) ? 1 : 0;
+            }));
+            perKind.forEach((kind, counts) -> {
+                if (counts[1] >= 0.85 * counts[0]) {
+                    mirrorKinds.add(kind);
+                }
+            });
         }
 
         // ---------------------------------------------------------------------------------------- 1 + 2: JSON
@@ -311,7 +342,15 @@ class CoverageAuditTest {
             final Map<String, Integer> sampled = new HashMap<>();
             final Set<String> noKeys = new HashSet<>();
             final Set<String> noValues = new HashSet<>();
+            final Set<String> literalOnly = new HashSet<>();
             final Map<String, Boolean> linkResults = new HashMap<>();
+            /**
+             * Per position: the ids that name a vanilla file but are registry entries too (a recipe is named like its
+             * item), judged once every value is seen (see {@link Audit#finishLinks}).
+             */
+            final Map<String, Ambiguous> ambiguous = new LinkedHashMap<>();
+            /** Positions where some id is a registry entry and names no file: they name registry entries, not files. */
+            final Set<String> registryPositions = new HashSet<>();
 
             Rebuild(String keys, String values, String links, String gapPrefix) {
                 this.keys = keys;
@@ -319,6 +358,16 @@ class CoverageAuditTest {
                 this.links = links;
                 this.gapPrefix = gapPrefix;
             }
+        }
+
+        /** The links of one position whose ids are files and registry entries at once: occurrences, links, misses. */
+        static final class Ambiguous {
+            long checked;
+            long passed;
+            /** The kinds every id seen here names a file of; null before the first. */
+            Set<String> kinds;
+            final Set<String> distinct = new HashSet<>();
+            final Map<String, String> missed = new LinkedHashMap<>();
         }
 
         /** Completion and links of the text the walk rebuilds, at offsets of that text. */
@@ -335,11 +384,11 @@ class CoverageAuditTest {
         void jsonCompletionAndLinks() throws IOException {
             VanillaDataPack.readJsonFiles(version, (path, content) -> jsonFile("data", path, read(content)));
             VanillaDataPack.readAssetJsonFiles(version, (path, content) -> jsonFile("assets", path, read(content)));
-            score("1. JSON keys rebuilt by completion").note = "distinct tokens per position completed: at most "
+            score("1. JSON keys rebuilt by completion").note = "distinct tokens per position completed (ids of files and registry entries must come from a reference, not a learned string): at most "
                     + SAMPLE + " (rest counted as skipped)";
             score("1. JSON string values rebuilt by completion").note = score("1. JSON keys rebuilt by completion").note;
             score("2. JSON links to vanilla files").note = "strings naming a vanilla file (`#ns:tag`, or an id with `:` or `/`"
-                    + " that only files have); ids that are also registry entries are skipped";
+                    + " that only files have); ids that are also registry entries count only where every id of the position names a file";
         }
 
         void jsonFile(String root, String path, String text) {
@@ -439,10 +488,14 @@ class CoverageAuditTest {
                     return;
                 }
                 CompletionResult result = file.complete(text, value.contentStart());
-                known = offers(result, value.value());
+                // An id of a file or registry entry offered only as a string vanilla wrote here proves nothing: the
+                // schema learned that string from this very file. It must come from what the position names.
+                known = namesSomething(value.value()) ? offersNamed(result, value.value()) : offers(result, value.value());
                 r.valueResults.put(cacheKey, known);
                 if (result.items().isEmpty()) {
                     r.noValues.add(cacheKey);
+                } else if (!known && offers(result, value.value())) {
+                    r.literalOnly.add(cacheKey);
                 }
             }
             score.checked++;
@@ -450,6 +503,7 @@ class CoverageAuditTest {
                 score.passed++;
             } else {
                 gap(r.gapPrefix + "-value", position + (r.noValues.contains(cacheKey) ? " [no suggestions]"
+                        : r.literalOnly.contains(cacheKey) ? " [only as a learned string, no reference]"
                         : " [not among suggestions]"), abbreviate(value.value()));
             }
         }
@@ -468,14 +522,13 @@ class CoverageAuditTest {
             String id = (tag ? "#" : "") + RegistryData.normalize(tag ? written.substring(1) : written);
             Set<String> files = fileIds.get(id);
             Score score = score(r.links);
-            if (files == null) {
-                return;
-            }
-            if (!tag && registryEntries.contains(id)) {
-                score.skipped++;
-                return;
-            }
             String position = kind + " " + at;
+            if (files == null) {
+                if (!tag && registryEntries.contains(id)) {
+                    r.registryPositions.add(position);
+                }
+                return;
+            }
             String cacheKey = position + "\u0000" + written;
             Boolean linked = r.linkResults.get(cacheKey);
             if (linked == null) {
@@ -483,12 +536,65 @@ class CoverageAuditTest {
                 linked = link.isPresent() && files.contains(target(link.get()));
                 r.linkResults.put(cacheKey, linked);
             }
+            if (!tag && registryEntries.contains(id)) {
+                Ambiguous pending = r.ambiguous.computeIfAbsent(position, k -> new Ambiguous());
+                Set<String> kinds = idKinds.getOrDefault(id, Set.of());
+                if (pending.kinds == null) {
+                    pending.kinds = new HashSet<>(kinds);
+                } else {
+                    pending.kinds.retainAll(kinds);
+                }
+                pending.checked++;
+                pending.distinct.add(id);
+                if (linked) {
+                    pending.passed++;
+                } else {
+                    pending.missed.putIfAbsent(written, files.iterator().next());
+                }
+                return;
+            }
             score.checked++;
             if (linked) {
                 score.passed++;
             } else {
                 gap(r.gapPrefix + "-link", position, written + " -> " + files.iterator().next());
             }
+        }
+
+        /**
+         * Ids that are registry entries and files at once ({@code minecraft:oak_planks}: an item and a recipe), judged by
+         * their position: where some other id names a registry entry but no file, or the only kind of file every id
+         * names mirrors a registry (an item's {@code items/} file), the position names registry entries and is skipped;
+         * where every id (at least {@value #MIN_AMBIGUOUS} distinct) names a file of one kind (advancement
+         * {@code rewards.recipes}), each must link.
+         */
+        void finishLinks(Rebuild r) {
+            Score score = score(r.links);
+            r.ambiguous.forEach((position, pending) -> {
+                Set<String> kinds = new HashSet<>(pending.kinds);
+                kinds.removeAll(mirrorKinds);
+                // a few ids tell nothing: blocks of a feature all have recipes, a type is named like a font (uniform)
+                if (r.registryPositions.contains(position) || kinds.isEmpty()
+                        || pending.distinct.size() < MIN_AMBIGUOUS) {
+                    score.skipped += pending.checked;
+                    return;
+                }
+                score.checked += pending.checked;
+                score.passed += pending.passed;
+                pending.missed.forEach((written, file) -> gap(r.gapPrefix + "-link", position, written + " -> " + file));
+            });
+            r.ambiguous.clear();
+        }
+
+        /** A value written as a full id ({@code ns:path}, {@code #ns:tag}) of a vanilla file or registry entry. */
+        boolean namesSomething(String written) {
+            boolean tag = written.startsWith("#");
+            String bare = tag ? written.substring(1) : written;
+            if (!bare.contains(":") || bare.contains(" ") || bare.length() > 200) {
+                return false;
+            }
+            String id = RegistryData.normalize(bare);
+            return fileIds.containsKey((tag ? "#" : "") + id) || !tag && registryEntries.contains(id);
         }
 
         static String target(DocumentLink link) {
@@ -1427,6 +1533,18 @@ class CoverageAuditTest {
     // ------------------------------------------------------------------------------------------------ helpers
 
     /** Whether {@code value} is among the proposals, with or without {@code minecraft:} and quotes. */
+    /** Like {@link #offers}, by an item that is no learned string ({@code value}): a registry, a kind, a folder … */
+    static boolean offersNamed(CompletionResult result, String value) {
+        String wanted = plain(value);
+        for (CompletionItem item : result.items()) {
+            if (!"value".equals(item.detail())
+                    && (plain(item.label()).equals(wanted) || plain(item.insertText()).equals(wanted))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static boolean offers(CompletionResult result, String value) {
         String wanted = plain(value);
         for (CompletionItem item : result.items()) {
