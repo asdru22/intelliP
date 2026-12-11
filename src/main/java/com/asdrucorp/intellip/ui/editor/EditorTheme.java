@@ -30,7 +30,7 @@ public final class EditorTheme {
 
     private static final Palette DARCULA = new Palette(
             new Color(0x2B2B2B), new Color(0xA9B7C6), new Color(0x323232), new Color(0x214283), new Color(0xBBBBBB),
-            new Color(0x313335), new Color(0x606366), new Color(0x3B514D),
+            new Color(0x313335), new Color(0x606366), new Color(0x5A7F78),
             new Color(0xCC7832), new Color(0xCC7832), new Color(0x20999D), new Color(0x6897BB), new Color(0xFFC66D),
             new Color(0x6A8759), new Color(0x9876AA), new Color(0xBBB529), new Color(0x629755), new Color(0x808080),
             new Color(0xED94FF), new Color(0xFF6B68));
@@ -45,7 +45,7 @@ public final class EditorTheme {
     /** The "Dark" theme of the new IntelliJ UI: cooler and bluer than Darcula. */
     private static final Palette INTELLIJ_DARK = new Palette(
             new Color(0x1E1F22), new Color(0xBCBEC4), new Color(0x26282E), new Color(0x214283), new Color(0xCED0D6),
-            new Color(0x1E1F22), new Color(0x4B5059), new Color(0x43454A),
+            new Color(0x1E1F22), new Color(0x4B5059), new Color(0x5C6070),
             new Color(0xCF8E6D), new Color(0xCF8E6D), new Color(0x16BAAC), new Color(0x2AACB8), new Color(0x56A8F5),
             new Color(0x6AAB73), new Color(0xC77DBB), new Color(0xB3AE60), new Color(0x5F826B), new Color(0x7A7E85),
             new Color(0xED94FF), new Color(0xF75464));
@@ -53,7 +53,7 @@ public final class EditorTheme {
     /** Accent Glass: near-black, teal accent, brighter token colors to stand out on the darker background. */
     private static final Palette ACCENT_GLASS = new Palette(
             new Color(0x141518), new Color(0xC4C7CE), new Color(0x1B1D20), new Color(0x1F4A40), new Color(0x3DD6B0),
-            new Color(0x141518), new Color(0x464B52), new Color(0x24423B),
+            new Color(0x141518), new Color(0x464B52), new Color(0x2F7A68),
             new Color(0xF0A070), new Color(0xF0A070), new Color(0x3DD6B0), new Color(0x6CB6FF), new Color(0x82AAFF),
             new Color(0x8BD49C), new Color(0xD291E4), new Color(0xD6C46A), new Color(0x6FA87A), new Color(0x5E636B),
             new Color(0xF28FFF), new Color(0xFF6B7A));
@@ -103,7 +103,7 @@ public final class EditorTheme {
         area.setSelectionColor(p.selection());
         area.setCaretColor(p.caret());
         area.setMatchedBracketBGColor(p.bracketMatch());
-        area.setMatchedBracketBorderColor(p.bracketMatch());
+        area.setMatchedBracketBorderColor(p.bracketMatch().darker());
         area.setSelectedTextColor(null);
         area.setUseSelectedTextColor(false);
 

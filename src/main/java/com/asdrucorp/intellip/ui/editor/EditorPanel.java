@@ -105,6 +105,7 @@ public final class EditorPanel extends JPanel implements EditorView {
         area.setHighlightCurrentLine(true);
         area.setBracketMatchingEnabled(true);
         area.setAnimateBracketMatching(false);
+        area.setPaintMatchedBracketPair(true);
         area.setMarkOccurrences(false);
         area.setTabSize(4);
         area.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 0));
@@ -169,6 +170,7 @@ public final class EditorPanel extends JPanel implements EditorView {
         area.setLinkGenerator((textArea, offset) -> languageSupport == null ? null
                 : languageSupport.linkAt(textArea.getText(), offset).map(this::linkResult).orElse(null));
         interceptTab();
+        edgeCaretMoves();
         installExtractFunction();
         installReformat();
         area.addCaretListener(_ -> listener.onCaretMoved(area.getCaretLineNumber() + 1,
@@ -321,6 +323,41 @@ public final class EditorPanel extends JPanel implements EditorView {
             @Override
             public void actionPerformed(ActionEvent e) {
                 action.run();
+            }
+        });
+    }
+
+    /**
+     * Up on the first line goes to the start of the document, Down on the last to its end, like JetBrains. The stock
+     * action leaves the caret where it is there; when it did not move, the caret goes to the edge instead (selecting
+     * up to it for the Shift variants). Works with soft wrap too, as "first line" is then the first visual row.
+     */
+    private void edgeCaretMoves() {
+        edgeMove("caret-up", false, false);
+        edgeMove("selection-up", true, false);
+        edgeMove("caret-down", false, true);
+        edgeMove("selection-down", true, true);
+    }
+
+    private void edgeMove(String name, boolean select, boolean down) {
+        Action original = area.getActionMap().get(name);
+        if (original == null) {
+            return;
+        }
+        area.getActionMap().put(name, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int before = area.getCaret().getDot();
+                original.actionPerformed(e);
+                if (area.getCaret().getDot() != before) {
+                    return;
+                }
+                int edge = down ? area.getDocument().getLength() : 0;
+                if (select) {
+                    area.getCaret().moveDot(edge);
+                } else {
+                    area.setCaretPosition(edge);
+                }
             }
         });
     }

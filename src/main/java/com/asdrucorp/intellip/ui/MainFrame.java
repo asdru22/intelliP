@@ -216,6 +216,8 @@ public final class MainFrame extends JFrame implements MainView {
         setIconImages(appIcons());
         console.setVisibilityHandlers(() -> setToolWindow(LOG_WINDOW, true), () -> setToolWindow(LOG_WINDOW, false));
         git.setVisibilityHandlers(() -> setToolWindow(GIT_WINDOW, true), () -> setToolWindow(GIT_WINDOW, false));
+        vanilla.setHideHandler(() -> setLowerWindow(VANILLA_WINDOW, false));
+        outline.setHideHandler(() -> setLowerWindow(STRUCTURE_WINDOW, false));
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override

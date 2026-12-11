@@ -188,6 +188,12 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
         collapse.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
         collapse.addActionListener(_ -> collapseAll());
         toolbar.add(collapse);
+        JButton hide = new JButton(ExplorerIcons.hide());
+        hide.setToolTipText("Hide");
+        hide.setFocusable(false);
+        hide.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        hide.addActionListener(_ -> hideHandler.run());
+        toolbar.add(hide);
         header.add(toolbar, BorderLayout.EAST);
         return header;
     }
@@ -353,6 +359,13 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
         } else {
             tree.expandPath(row);
         }
+    }
+
+    private Runnable hideHandler = () -> { };
+
+    /** What the Hide button does: the main window owns the slot this panel sits in. */
+    public void setHideHandler(Runnable hide) {
+        this.hideHandler = hide;
     }
 
     private void collapseAll() {

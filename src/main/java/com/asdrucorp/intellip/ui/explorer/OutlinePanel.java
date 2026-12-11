@@ -67,6 +67,7 @@ public final class OutlinePanel extends JPanel implements OutlineView {
     private final DefaultTreeModel model = new DefaultTreeModel(new DefaultMutableTreeNode());
     private final JTree tree = new JTree(model);
     private Listener listener;
+    private Runnable hideHandler = () -> { };
     /** The file the tree shows, so a new file starts collapsed and an edited one keeps what was expanded. */
     private String shownTitle;
     private boolean shown;
@@ -117,6 +118,12 @@ public final class OutlinePanel extends JPanel implements OutlineView {
         collapse.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
         collapse.addActionListener(_ -> collapseAll());
         toolbar.add(collapse);
+        JButton hide = new JButton(ExplorerIcons.hide());
+        hide.setToolTipText("Hide");
+        hide.setFocusable(false);
+        hide.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        hide.addActionListener(_ -> hideHandler.run());
+        toolbar.add(hide);
         header.add(toolbar, BorderLayout.EAST);
         return header;
     }
@@ -266,6 +273,11 @@ public final class OutlinePanel extends JPanel implements OutlineView {
         TreePath treePath = new TreePath(nodes.toArray());
         tree.setSelectionPath(treePath);
         tree.scrollPathToVisible(treePath);
+    }
+
+    /** What the Hide button does: the main window owns the slot this panel sits in. */
+    public void setHideHandler(Runnable hide) {
+        this.hideHandler = hide;
     }
 
     private void collapseAll() {

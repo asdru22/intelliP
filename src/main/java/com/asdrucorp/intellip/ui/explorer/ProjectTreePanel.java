@@ -1112,12 +1112,15 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
 
         @Override
         public boolean canImport(TransferSupport support) {
-            if (!support.isDrop() || !support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
+            if (!support.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {
                 return false;
             }
-            Path target = dropTarget(support);
+            Path target = support.isDrop() ? dropTarget(support) : pasteTarget();
             if (target == null) {
                 return false;
+            }
+            if (!support.isDrop()) {
+                return true;
             }
             List<Path> sources = dragging;
             if (sources != null) {
@@ -1137,7 +1140,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             if (!canImport(support)) {
                 return false;
             }
-            Path target = dropTarget(support);
+            Path target = support.isDrop() ? dropTarget(support) : pasteTarget();
             List<Path> sources;
             try {
                 @SuppressWarnings("unchecked")
@@ -1146,7 +1149,7 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             } catch (Exception e) {
                 return false;
             }
-            boolean move = dragging != null && support.getDropAction() == MOVE;
+            boolean move = support.isDrop() && dragging != null && support.getDropAction() == MOVE;
             // Let the drag finish before the presenter shows a confirmation dialog.
             SwingUtilities.invokeLater(() -> fire(move
                     ? l -> l.onMoveRequested(sources, target)
@@ -1154,7 +1157,17 @@ public final class ProjectTreePanel extends JPanel implements ProjectTreeView {
             return true;
         }
 
-        /** The folder a drop goes into: the folder under the pointer, the folder of the file under it, or the top level. */
+        /** The folder a paste goes into: the selected folder, the folder of the selected file, or the top level. */
+        private Path pasteTarget() {
+            TreePath lead = owner.tree.getLeadSelectionPath();
+            FileNode node = (FileNode) (lead == null ? owner.model.getRoot() : lead.getLastPathComponent());
+            while (node != null && (node.kind == Kind.PLACEHOLDER || node.kind == Kind.LOADING || !node.directory)) {
+                node = (FileNode) node.getParent();
+            }
+            return node == null ? null : node.path;
+        }
+
+        /** The folder a drop goes into:the folder under the pointer, the folder of the file under it, or the top level. */
         private Path dropTarget(TransferSupport support) {
             JTree.DropLocation location = (JTree.DropLocation) support.getDropLocation();
             TreePath row = location.getPath();

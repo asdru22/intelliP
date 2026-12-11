@@ -44,6 +44,7 @@ final class FindBar extends JPanel {
     private final JToggleButton matchCase = toggle("Cc", "Match case");
     private final JToggleButton wholeWord = toggle("W", "Words");
     private final JToggleButton regex = toggle(".*", "Regex");
+    private final JToggleButton expand = toggle("›", "Toggle Replace");
     private final JLabel status = new JLabel(" ");
     private final JPanel replaceRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
 
@@ -71,7 +72,13 @@ final class FindBar extends JPanel {
         JButton replaceAll = new JButton("Replace All");
         replaceAll.addActionListener(_ -> replaceEverything());
 
+        expand.setToolTipText("Toggle Replace");
+        expand.setFocusable(false);
+        expand.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        expand.addActionListener(_ -> showReplace(expand.isSelected()));
+
         JPanel findRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        findRow.add(expand);
         findRow.add(find);
         findRow.add(previous);
         findRow.add(next);
@@ -79,6 +86,7 @@ final class FindBar extends JPanel {
         findRow.add(wholeWord);
         findRow.add(regex);
         findRow.add(status);
+        replaceRow.add(Box.createHorizontalStrut(expand.getPreferredSize().width));
         replaceRow.add(replace);
         replaceRow.add(replaceOne);
         replaceRow.add(replaceAll);
@@ -114,12 +122,19 @@ final class FindBar extends JPanel {
         if (selected != null && !selected.isEmpty() && selected.indexOf('\n') < 0) {
             find.setText(selected);
         }
-        replaceRow.setVisible(withReplace);
+        showReplace(withReplace || replaceRow.isVisible());
         setVisible(true);
         revalidate();
         find.requestFocusInWindow();
         find.selectAll();
         queryChanged();
+    }
+
+    private void showReplace(boolean shown) {
+        replaceRow.setVisible(shown);
+        expand.setSelected(shown);
+        expand.setText(shown ? "⌄" : "›");
+        revalidate();
     }
 
     /** F3 / Shift+F3 from the editor: the next or previous match; opens the bar when nothing was searched yet. */

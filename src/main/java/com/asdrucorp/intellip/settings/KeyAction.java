@@ -35,7 +35,7 @@ public enum KeyAction {
     PREVIOUS_TAB(Scope.MAIN_MENU, "Select Previous Tab", "alt LEFT"),
 
     FIND(Scope.EDITOR, "Find", "ctrl F"),
-    REPLACE(Scope.EDITOR, "Replace", "ctrl R"),
+    REPLACE(Scope.EDITOR, "Replace", "ctrl R", "ctrl H"),
     FIND_NEXT(Scope.EDITOR, "Find Next", "F3"),
     FIND_PREVIOUS(Scope.EDITOR, "Find Previous", "shift F3"),
     EXTRACT_FUNCTION(Scope.EDITOR, "Extract Function…", "ctrl alt M"),

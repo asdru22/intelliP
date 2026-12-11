@@ -34,7 +34,7 @@ public class DesktopFileManager implements FileManager {
     public void reveal(Path path) throws IOException {
         Path target = path.toAbsolutePath().normalize();
         if (os.contains("win")) {
-            new ProcessBuilder("explorer.exe", "/select," + target).start();
+            new ProcessBuilder("explorer.exe", "/select,", target.toString()).start();
         } else if (os.contains("mac")) {
             new ProcessBuilder("open", "-R", target.toString()).start();
         } else {

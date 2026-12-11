@@ -62,6 +62,10 @@ final class ExplorerIcons {
         });
     }
 
+    static Icon hide() {
+        return VectorIcon.of(g -> g.draw(new Line2D.Float(3.5f, 8, 12.5f, 8)));
+    }
+
     static Icon collapseAll() {
         return VectorIcon.of(g -> {
             Path2D arrows = new Path2D.Float();
