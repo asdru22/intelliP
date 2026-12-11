@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language;
 
 import com.asdrucorp.intellip.language.argument.GameArgumentInfo;
+import com.asdrucorp.intellip.language.argument.SelectorOptions;
 import com.asdrucorp.intellip.language.component.ComponentInfo;
 import com.asdrucorp.intellip.language.json.JsonSchema;
 import com.asdrucorp.intellip.language.json.SchemaHistory;
@@ -24,15 +25,16 @@ import java.util.Map;
  * @param nbt           what each entity and block entity reads
  * @param history       what changed in the JSON schema since an older cached version
  * @param translations  the client jar's translation keys ({@code en_us.json})
+ * @param selectorOptions the options entity selectors take, and what their values name
  */
 public record GameKnowledge(RegistryData registries, DataResources resources, JsonSchema schema,
                             Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                             BlockStates blocks, ComponentInfo components, NbtSchemas nbt,
-                            SchemaHistory history, List<String> translations) {
+                            SchemaHistory history, List<String> translations, SelectorOptions selectorOptions) {
 
     public static final GameKnowledge EMPTY = new GameKnowledge(RegistryData.EMPTY, DataResources.EMPTY,
             JsonSchema.EMPTY, Map.of(), DataPackContents.EMPTY, BlockStates.EMPTY, ComponentInfo.EMPTY,
-            NbtSchemas.EMPTY, SchemaHistory.NONE, List.of());
+            NbtSchemas.EMPTY, SchemaHistory.NONE, List.of(), SelectorOptions.EMPTY);
 
     public GameKnowledge {
         arguments = Map.copyOf(arguments);
@@ -41,51 +43,56 @@ public record GameKnowledge(RegistryData registries, DataResources resources, Js
 
     public GameKnowledge withRegistries(RegistryData registries) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withResources(DataResources resources) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withSchema(JsonSchema schema) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withArguments(Map<String, GameArgumentInfo> arguments) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withVanillaAssets(DataPackContents vanillaAssets) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withBlocks(BlockStates blocks) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withComponents(ComponentInfo components) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withNbt(NbtSchemas nbt) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withHistory(SchemaHistory history) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
     }
 
     public GameKnowledge withTranslations(List<String> translations) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations);
+                history, translations, selectorOptions);
+    }
+
+    public GameKnowledge withSelectorOptions(SelectorOptions selectorOptions) {
+        return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
+                history, translations, selectorOptions);
     }
 }

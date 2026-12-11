@@ -23,6 +23,59 @@ dispatch-table: minecraft:block [no variant table] | by-design | Block.CODEC dis
 dispatch-table: minecraft:fluid [no variant table] | by-design | fluid state codec dispatch: game state, never written in packs
 json-link: minecraft:worldgen/placed_feature placement[].predicate.tag | by-design | a tag written without '#' (TagKey.codec) links to the block tag; the audit only knows the same-named block_sound_set file
 
+# ------------------------------------------------------------------------------------------------- selectors
+# (none: every option the game registers completes, and predicate/type/advancements values complete and link)
+
+# ------------------------------------------------------- unconnected: kinds whose ids no position of packs offers
+# real gaps: the IDE should offer these
+unconnected: assets/waypoint_style [resource pack folder] | bug | 'waypoint modify <e> style set <style>' is a plain resource_location: commands complete and link data pack files only, no resource pack folder
+unconnected: assets/atlases [resource pack folder] | bug | a text component's object sprite 'atlas' (Identifier.CODEC) names an atlas file; nothing maps the field to assets/atlases
+# files named after something else's id, by convention: nothing writes their id
+unconnected: assets/blockstates [resource pack folder] | by-design | one file per block, named by the block's id
+unconnected: assets/items [resource pack folder] | by-design | one file per item, named by the item's id
+unconnected: assets/particles [resource pack folder] | by-design | one file per particle type, named by its id
+unconnected: assets/lang [resource pack folder] | by-design | one file per language code; keys link instead (translation table)
+unconnected: assets/texts [resource pack folder] | by-design | credits, splashes, end poem: read by the client by name
+unconnected: assets/post_effect [resource pack folder] | by-design | post effects are picked by the game's code (spectating, outlines), never by pack files
+# data pack kinds only the game's code (or block entity NBT) names
+unconnected: minecraft:trial_spawner [data kind*] | by-design | named in trial spawner NBT (normal_config / ominous_config), which links there; no JSON or command position
+unconnected: minecraft:chat_type [data kind*] | by-design | chosen by the game's code (/say, /msg, chat): never named in packs
+unconnected: minecraft:enchantment_provider [data kind*] | by-design | VanillaEnchantmentProviders: picked by the game's code for mob and raid equipment
+unconnected: minecraft:sulfur_cube_archetype [data kind*] | by-design | picked by the game's code for the entity variant
+unconnected: minecraft:trade_set [data kind*] | by-design | villager professions name their trade sets in code
+unconnected: minecraft:worldgen/flat_level_generator_preset [data kind*] | by-design | listed in the world creation screen only
+unconnected: minecraft:worldgen/world_preset [data kind*] | by-design | listed in the world creation screen only
+# tags the game reads by name in its code, never through a pack position
+unconnected: #minecraft:game_event [tags] | by-design | vibration tags, read by the game's code
+unconnected: #minecraft:painting_variant [tags] | by-design | 'placeable', read by the game's code
+unconnected: #minecraft:block_sound_set [tags] | by-design | read by the game's code
+unconnected: #minecraft:worldgen/feature [tags] | by-design | read by the game's code (features that may not replace blocks)
+unconnected: #minecraft:worldgen/flat_level_generator_preset [tags] | by-design | world creation screen
+unconnected: #minecraft:worldgen/world_preset [tags] | by-design | world creation screen
+unconnected: #* [tags, none in vanilla] | by-design | the game loads a tag folder for every registry, but no codec position or command reads tags of these: a pack can define them, nothing uses them
+# registries entries of which are keys of maps (audited as keys by LearnedSchemaAuditTest), or words inside other words
+unconnected: minecraft:entity_sub_predicate_type [registry] | by-design | keys of an entity predicate's map, not values
+unconnected: minecraft:enchantment_effect_component_type [registry] | by-design | keys of an enchantment's effects map, not values
+unconnected: minecraft:custom_stat [registry] | by-design | written inside objective criteria (minecraft.custom:minecraft.jump), which complete from the game
+unconnected: minecraft:game_rule [registry] | by-design | commands.json spells each game rule as a literal
+# registries of the game's own machinery: never written in packs
+unconnected: minecraft:attribute_type [registry] | by-design | internal
+unconnected: minecraft:command_suggestion_type [registry] | by-design | internal
+unconnected: minecraft:creative_mode_tab [registry] | by-design | internal
+unconnected: minecraft:debug_subscription [registry] | by-design | internal
+unconnected: minecraft:incoming_rpc_methods [registry] | by-design | internal
+unconnected: minecraft:outgoing_rpc_methods [registry] | by-design | internal
+unconnected: minecraft:memory_module_type [registry] | by-design | internal (mob brains)
+unconnected: minecraft:sensor_type [registry] | by-design | internal (mob brains)
+unconnected: minecraft:menu [registry] | by-design | internal
+unconnected: minecraft:number_format_type [registry] | by-design | number formats are command literals ('numberformat styled')
+unconnected: minecraft:position_source_type [registry] | by-design | vibration listener NBT only
+unconnected: minecraft:recipe_book_category [registry] | by-design | internal
+unconnected: minecraft:recipe_display [registry] | by-design | internal
+unconnected: minecraft:recipe_type [registry] | by-design | internal: recipes name their serializer
+unconnected: minecraft:ticket_type [registry] | by-design | internal
+unconnected: minecraft:worldgen/structure_piece [registry] | by-design | structure piece NBT of saved worlds only
+
 # ----------------------------------------------------------------------------------------------------- commands
 command-completion: brigadier:* | free-form | numbers and strings: any value goes, the game suggests nothing either
 command-completion: minecraft:time | free-form | a number with a unit

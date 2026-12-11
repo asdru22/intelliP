@@ -317,6 +317,11 @@ public final class ResourceArgument extends TextArgument {
     }
 
     /** The data pack resource kind this argument refers to, or null. */
+    /** Whether a tag ({@code #ns:tag}) of the kind is taken too. */
+    public boolean allowsTags() {
+        return allowTag;
+    }
+
     public String resourceKind() {
         return resourceKind;
     }

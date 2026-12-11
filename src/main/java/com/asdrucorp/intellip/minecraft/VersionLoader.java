@@ -13,6 +13,7 @@ import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
 import com.asdrucorp.intellip.language.argument.GameArgumentInfo;
 import com.asdrucorp.intellip.language.bytecode.ClassIndex;
 import com.asdrucorp.intellip.language.bytecode.GameArguments;
+import com.asdrucorp.intellip.language.argument.SelectorOptions;
 import com.asdrucorp.intellip.language.bytecode.GameCodecs;
 import com.asdrucorp.intellip.language.bytecode.GameComponents;
 import com.asdrucorp.intellip.language.bytecode.GameNbt;
@@ -86,7 +87,17 @@ public final class VersionLoader {
         JsonSchema schema = jsonSchema(versionDir, registries, resources, classes, vanillaAssets, components);
         return new GameKnowledge(registries, resources, schema, gameArguments(classes, version), vanillaAssets,
                 blockStates(reports), components, entityNbt(versionDir, classes), schemaHistory(versionDir, schema),
-                translationKeys(versionDir));
+                translationKeys(versionDir), selectorOptions(classes, version));
+    }
+
+    /** The options entity selectors take, from the game's code; the defaults when it cannot be read. */
+    static SelectorOptions selectorOptions(ClassIndex classes, String version) {
+        try {
+            return GameArguments.selectorOptions(classes);
+        } catch (RuntimeException e) {
+            log.warn("Cannot read the selector options of {}", version, e);
+            return SelectorOptions.EMPTY;
+        }
     }
 
     /** The languages of {@code commands} (a {@code commands.json} tree) with what {@code game} knows. */

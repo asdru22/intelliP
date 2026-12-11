@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language.bytecode;
 
 import com.asdrucorp.intellip.language.argument.GameArgumentInfo;
+import com.asdrucorp.intellip.language.argument.SelectorOptions;
 
 import java.lang.classfile.MethodModel;
 import java.util.ArrayList;
@@ -59,6 +60,72 @@ public final class GameArguments {
             }
         });
         return infos;
+    }
+
+    static final String SELECTOR_OPTIONS = "net/minecraft/commands/arguments/selector/options/EntitySelectorOptions";
+
+    /**
+     * The options entity selectors take: {@code register("name", modifier, predicate, description)} in
+     * {@code EntitySelectorOptions}, each with the registry its modifier reads a key of
+     * ({@code ResourceKey.create(Registries.PREDICATE, …)}, {@code TagKey.create(Registries.ENTITY_TYPE, …)}).
+     * {@link SelectorOptions#EMPTY} when the class is not there.
+     */
+    public static SelectorOptions selectorOptions(ClassIndex classes) {
+        GameCode code = new GameCode(classes);
+        List<String> names = new ArrayList<>();
+        Map<String, String> kinds = new LinkedHashMap<>();
+        for (MethodModel method : classes.methods(SELECTOR_OPTIONS)) {
+            for (Value value : classes.facts(SELECTOR_OPTIONS, method).calls()) {
+                if (!(value instanceof Value.Call call) || !call.owner().equals(SELECTOR_OPTIONS)
+                        || !call.name().equals("register") || call.args().isEmpty()) {
+                    continue;
+                }
+                String name = Value.string(call.args().getFirst());
+                if (name == null || names.contains(name)) {
+                    continue;
+                }
+                names.add(name);
+                if (call.args().size() > 1 && call.args().get(1) instanceof Value.Lambda lambda) {
+                    try {
+                        String registry = registryIn(code, classes.facts(lambda.owner(), lambda.name(),
+                                lambda.descriptor()).calls(), 0);
+                        if (registry != null) {
+                            kinds.put(name, registry);
+                        }
+                    } catch (RuntimeException e) {
+                        // odd code: the option keeps its default kind
+                    }
+                }
+            }
+        }
+        return names.isEmpty() ? SelectorOptions.EMPTY : SelectorOptions.of(names, kinds, true);
+    }
+
+    /** The first registry key ({@code Registries.X}) handed to a call among {@code values}, or null. */
+    private static String registryIn(GameCode code, List<Value> values, int depth) {
+        if (depth > 4) {
+            return null;
+        }
+        for (Value value : values) {
+            if (value instanceof Value.Static(String owner, String _, String descriptor)
+                    && owner.endsWith("/Registries") && descriptor.contains("ResourceKey")) {
+                String registry = code.registryOf(value);
+                if (registry != null) {
+                    return registry;
+                }
+            }
+            if (value instanceof Value.Call call) {
+                List<Value> inner = new ArrayList<>(call.args());
+                if (call.receiver() != null) {
+                    inner.add(call.receiver());
+                }
+                String found = registryIn(code, inner, depth + 1);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     /**

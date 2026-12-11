@@ -21,6 +21,7 @@ import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
 import com.asdrucorp.intellip.language.argument.GameArgumentInfo;
 import com.asdrucorp.intellip.language.argument.GreedyTokenArgument;
 import com.asdrucorp.intellip.language.argument.ResourceArgument;
+import com.asdrucorp.intellip.language.argument.SelectorOptions;
 import com.asdrucorp.intellip.language.bytecode.ClassIndex;
 import com.asdrucorp.intellip.language.bytecode.GameArguments;
 import com.asdrucorp.intellip.language.bytecode.GameCodecs;
@@ -208,6 +209,9 @@ class CoverageAuditTest {
         ComponentInfo components;
         NbtSchemas nbt;
         GameCodecs.Result codecs;
+        SelectorOptions selectors;
+        /** Kind, tag kind ({@code #kind}), asset folder ({@code assets/x}) or registry, with the entry points offering its ids. */
+        final List<String[]> kindRows = new ArrayList<>();
         Map<String, GameArgumentInfo> arguments;
         JsonSchema schema;
         CommandGrammar grammar;
@@ -243,6 +247,8 @@ class CoverageAuditTest {
             itemComponents();
             nbtKeys();
             fileKinds();
+            selectorOptions();
+            crossReferences();
             unknowns();
         }
 
@@ -273,8 +279,10 @@ class CoverageAuditTest {
             codecs = GameCodecs.read(classes);
             schema = VersionLoader.learnJsonSchema(version, registries, resources, classes, assets, components);
             BlockStates blocks = VersionLoader.blockStates(reports);
+            selectors = GameArguments.selectorOptions(classes);
             GameKnowledge game = GameKnowledge.EMPTY.withRegistries(registries).withResources(resources)
-                    .withArguments(arguments).withBlocks(blocks).withComponents(components).withNbt(nbt);
+                    .withArguments(arguments).withBlocks(blocks).withComponents(components).withNbt(nbt)
+                    .withSelectorOptions(selectors);
             grammar = new CommandTreeLoader(new ArgumentTypeFactory(game))
                     .load(json(reports.resolve("commands.json")), "audit " + name);
             dataFiles = VanillaDataPack.files(version);
@@ -1250,6 +1258,209 @@ class CoverageAuditTest {
 
         // -------------------------------------------------------------------------------------- 5: file kinds
 
+        // ------------------------------------------------------------------------------------------- 8: selectors
+
+        /**
+         * Entity selector options: every option the game registers completes after {@code @e[}; an option whose value
+         * names a kind ({@code predicate}, {@code type}, {@code advancements}) completes ids of it and links its files.
+         */
+        void selectorOptions() {
+            Score names = score("8. Selector options in completion");
+            Score values = score("8. Selector option values in completion");
+            Score links = score("8. Selector option values that link");
+            names.note = selectors.read() ? "options the game's `EntitySelectorOptions.register` calls name"
+                    : "not read from the game: the IDE's defaults";
+            values.note = "ids of the option's kind (vanilla files, else registry entries) and its tags, at most "
+                    + SAMPLE + " each";
+            if (!selectors.read()) {
+                gap("selector-option", "[not read from the game's code]", null);
+            }
+            CompletionResult keys = support.complete("kill @e[", "kill @e[".length());
+            for (String name : selectors.names()) {
+                names.checked++;
+                if (offers(keys, name + "=")) {
+                    names.passed++;
+                } else {
+                    gap("selector-option", name + " [not offered]", null);
+                }
+                String kind = selectors.kind(name);
+                if (kind == null) {
+                    continue;
+                }
+                boolean advancements = name.equals("advancements");
+                String prefix = advancements ? "kill @a[advancements={" : "kill @e[" + name + "=";
+                CompletionResult result = support.complete(prefix, prefix.length());
+                List<String> ids = new ArrayList<>(resources.elements(kind));
+                boolean files = !ids.isEmpty();
+                if (ids.isEmpty()) {
+                    ids.addAll(registries.entries(kind));
+                }
+                if (ids.isEmpty()) {
+                    gap("selector-value", name + " [no vanilla ids of " + kind + "]", null);
+                }
+                resources.tags(kind).stream().limit(SAMPLE).forEach(tag -> selectorValue(name, prefix, result,
+                        "#" + tag, true, advancements, values, links));
+                for (String id : ids.stream().limit(SAMPLE).toList()) {
+                    selectorValue(name, prefix, result, id, files, advancements, values, links);
+                }
+            }
+        }
+
+        void selectorValue(String name, String prefix, CompletionResult result, String id, boolean file,
+                           boolean advancements, Score values, Score links) {
+            values.checked++;
+            if (offers(result, id)) {
+                values.passed++;
+            } else {
+                gap("selector-value", name + " [not offered]", id);
+            }
+            if (!file) {
+                return;
+            }
+            String line = prefix + id + (advancements ? "=true}]" : "]");
+            links.checked++;
+            Optional<DocumentLink> link = support.linkAt(line, prefix.length() + (id.startsWith("#") ? 2 : 1));
+            String key = id.startsWith("#") ? "#" + RegistryData.normalize(id.substring(1)) : RegistryData.normalize(id);
+            if (link.isPresent() && fileIds.getOrDefault(key, Set.of()).contains(target(link.get()))) {
+                links.passed++;
+            } else {
+                gap("selector-link", name, id);
+            }
+        }
+
+        // -------------------------------------------------------------------------- 9: where each kind is offered
+
+        /**
+         * Every data pack kind, tag kind, resource pack folder and registry of the version, with the places the IDE
+         * offers its ids: JSON positions (by file kind), command arguments (by parser) and selector options. One the IDE
+         * offers nowhere is a gap: a part of packs the IDE does not connect to anything.
+         */
+        void crossReferences() {
+            Map<String, Set<String>> json = new HashMap<>();
+            Map<String, Set<String>> commands = new HashMap<>();
+            Map<String, Set<String>> selectorKinds = new HashMap<>();
+            Set<Shape> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            schema.roots().forEach((kind, root) -> references(root, kind, json, seen));
+            schema.tables().forEach((table, types) -> types.forEach((id, shape) ->
+                    references(shape, table, json, seen)));
+            argumentKinds(grammar.dispatcher().getRoot(), commands, Collections.newSetFromMap(new IdentityHashMap<>()));
+            for (String name : selectors.names()) {
+                String kind = selectors.kind(name);
+                if (kind != null) {
+                    selectorKinds.computeIfAbsent(kind, k -> new TreeSet<>()).add(name + "=");
+                    selectorKinds.computeIfAbsent("#" + kind, k -> new TreeSet<>()).add(name + "=");
+                }
+            }
+            Map<String, String> expected = new TreeMap<>();
+            Map<String, Long> fileCounts = new HashMap<>();
+            for (DataPackLayout.Kind kind : layout.kinds()) {
+                if (kind.folder() != null) {
+                    expected.put(kind.id(), "data kind");
+                    fileCounts.put(kind.id(), (long) resources.elements(kind.id()).size());
+                }
+                if (kind.tagFolder() != null) {
+                    expected.put("#" + kind.id(), "tags");
+                    fileCounts.put("#" + kind.id(), (long) resources.tags(kind.id()).size());
+                }
+            }
+            for (String registry : registries.registries().keySet()) {
+                expected.putIfAbsent(registry, "registry");
+                fileCounts.putIfAbsent(registry, (long) registries.entries(registry).size());
+            }
+            Map<String, Long> assetCounts = new TreeMap<>();
+            for (String file : assetFiles) {
+                String[] parts = file.split("/", 3);
+                if (parts.length == 3) {
+                    assetCounts.merge(AssetKinds.PREFIX + parts[1], 1L, Long::sum);
+                }
+            }
+            assetCounts.forEach((folder, count) -> {
+                expected.put(folder, "resource pack folder");
+                fileCounts.put(folder, count);
+            });
+            Score score = score("9. Kinds, tags, folders and registries whose ids are offered somewhere");
+            score.note = "data pack kinds and their tags, resource pack folders, registries.json registries: some JSON"
+                    + " position, command argument or selector option offers their ids";
+            expected.forEach((target, what) -> {
+                Set<String> inJson = json.getOrDefault(target, Set.of());
+                Set<String> inCommands = commands.getOrDefault(target, Set.of());
+                Set<String> inSelectors = selectorKinds.getOrDefault(target, Set.of());
+                long count = fileCounts.getOrDefault(target, 0L);
+                kindRows.add(new String[]{target, what, String.valueOf(count), listed(inJson), listed(inCommands),
+                        listed(inSelectors)});
+                score.checked++;
+                if (!inJson.isEmpty() || !inCommands.isEmpty() || !inSelectors.isEmpty()) {
+                    score.passed++;
+                } else {
+                    gap("unconnected", target + " [" + what + (count == 0 ? ", none in vanilla" : "") + "]", null);
+                }
+            });
+        }
+
+        static String listed(Set<String> places) {
+            if (places.isEmpty()) {
+                return "–";
+            }
+            String shown = places.stream().limit(3).map(p -> "`" + p + "`").collect(Collectors.joining(", "));
+            return places.size() + ": " + shown + (places.size() > 3 ? " …" : "");
+        }
+
+        /** The kinds the references of {@code shape} and below name, by the file kind or table they are found in. */
+        static void references(Shape shape, String where, Map<String, Set<String>> found, Set<Shape> seen) {
+            if (!seen.add(shape)) {
+                return;
+            }
+            var reference = shape.reference();
+            if (reference != null) {
+                String id = reference.id();
+                String folder = AssetKinds.folder(id);
+                if (folder != null) {
+                    String bare = AssetKinds.bare(folder);
+                    id = AssetKinds.PREFIX + bare.split("/")[0];
+                }
+                if (reference.tagIds()) {
+                    found.computeIfAbsent("#" + id, k -> new TreeSet<>()).add(where);
+                } else {
+                    found.computeIfAbsent(id, k -> new TreeSet<>()).add(where);
+                    if (reference.tags()) {
+                        found.computeIfAbsent("#" + id, k -> new TreeSet<>()).add(where);
+                    }
+                }
+            }
+            if (shape.dispatchRegistry() != null) {
+                found.computeIfAbsent(shape.dispatchRegistry(), k -> new TreeSet<>()).add(where);
+            }
+            shape.fields().values().forEach(field -> references(field, where, found, seen));
+            shape.variants().values().forEach(variant -> references(variant, where, found, seen));
+            if (shape.items() != null) {
+                references(shape.items(), where, found, seen);
+            }
+            if (shape.any() != null) {
+                references(shape.any(), where, found, seen);
+            }
+        }
+
+        /** The kinds resource arguments of the command tree take, by parser. */
+        void argumentKinds(CommandNode<ParseSource> node, Map<String, Set<String>> found, Set<CommandNode<ParseSource>> seen) {
+            if (!seen.add(node)) {
+                return;
+            }
+            if (node instanceof ArgumentCommandNode<ParseSource, ?> argument
+                    && argument.getType() instanceof ResourceArgument resource && resource.resourceKind() != null) {
+                String parser = grammar.parserId(argument.getType());
+                found.computeIfAbsent(resource.resourceKind(), k -> new TreeSet<>()).add(parser);
+                if (resource.allowsTags()) {
+                    found.computeIfAbsent("#" + resource.resourceKind(), k -> new TreeSet<>()).add(parser);
+                }
+            }
+            for (CommandNode<ParseSource> child : node.getChildren()) {
+                argumentKinds(child, found, seen);
+            }
+            if (node.getRedirect() != null) {
+                argumentKinds(node.getRedirect(), found, seen);
+            }
+        }
+
         void fileKinds() {
             Map<String, long[]> counts = new TreeMap<>();
             Map<String, String> languages = new HashMap<>();
@@ -1493,6 +1704,20 @@ class CoverageAuditTest {
                     """);
             fileRows.forEach(row -> out.append("| `").append(row[0]).append("` | ").append(row[1]).append(" | ")
                     .append(row[2]).append(" |\n"));
+            out.append("""
+
+                    ### Where the ids of each kind are offered
+
+                    Data pack kinds, their tags (`#kind`), resource pack folders and registries, with the JSON file \
+                    kinds (or variant tables) whose positions offer their ids, the command parsers that take them and \
+                    the selector options. A row with nothing is a part of packs the IDE connects to nothing.
+
+                    | Kind | What | Vanilla files / entries | JSON | Commands | Selectors |
+                    |---|---|---:|---|---|---|
+                    """);
+            kindRows.forEach(row -> out.append("| `").append(row[0]).append("` | ").append(row[1]).append(" | ")
+                    .append(row[2]).append(" | ").append(row[3]).append(" | ").append(row[4]).append(" | ")
+                    .append(row[5]).append(" |\n"));
 
             out.append("""
 

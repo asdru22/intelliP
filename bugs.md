@@ -38,9 +38,15 @@ Each entry: cause found (or hypothesis), fix, and the Claude model that best fit
   - Fix: ids of files or registry entries (`ns:path`) must be offered by a reference, not as a learned string (gap `[only as a learned string, no reference]`); ids that are files and registry entries at once are judged per position (checked where 25+ distinct ids all name files of one kind that does not mirror a registry, like `assets/items` or `blockstates`).
   - It found a real gap at once: atlas `sources[].type` completed only the three types vanilla writes. `GameCodecs.folder` now also takes `new FileToIdConverter("atlases", ".json")` (stand-ins `SpriteSourceList`, `SpriteSources`), so `unstitch` and `filter` complete too. `JsonSchemaCodec.FORMAT` 28 → 29.
 
-- [ ] **Selectors: no error for `@s[!predicate=...]`, no completion for predicates** `Opus`
-  - `EntityArgument` never validates option keys (game says "Unknown option"); only `type`, `sort`, `gamemode`, `tag`, `scores` complete; `predicate`, `advancements`, `team`, `nbt` get nothing and do not link. `OPTIONS` is a hand-written list, against the "grammar comes from the game" rule.
-  - Fix: read option names from `EntitySelectorOptions` registrations (`register("name", …)`) via `GameArguments` (stand-in class under `src/test/java/net/minecraft/**`), current list as fallback. Error on unknown key or `!` before key. Complete and link `predicate=` (kind `minecraft:predicate`), `advancements={id=true}`, `team=`; check `nbt=` with `NbtChecker` using the selector's `type=`.
+- [x] **Selectors: no error for `@s[!predicate=...]`, no completion for predicates** `Opus` (done, tests and audit pass; check in app)
+  - Option names now come from the game: `GameArguments.selectorOptions` reads `EntitySelectorOptions.register("name", modifier, …)` and the registry each modifier reads a key of (`Registries.PREDICATE`, `Registries.ENTITY_TYPE`); `SelectorOptions` in `GameKnowledge` (defaults when unreadable; `advancements` names no registry in code, default kind).
+  - Unknown option (with "did you mean"), `!` before the key and a key without `=` are errors (unknown only when read from the game). `predicate=` completes and links predicates (and their tags), `type=` adds entity type tags (link), `advancements={` completes advancement ids then `true`/`false`/`{`, ids link.
+  - Still open: `nbt=` is not checked with `NbtChecker` against the selector's `type=`; `team=` completes nothing (teams are not tracked, see below).
+
+- [ ] **Gaps the new cross-reference audit found** `Sonnet`/`Opus` (triaged `bug` in `coverage-allowlist.txt`; table "Where the ids of each kind are offered" in `target/coverage-report.md`)
+  - `waypoint modify <e> style set <style>`: `resource_location` with no kind. Commands only complete and link data pack files (`ParseSource` has no resource pack contents); needs asset kinds in commands, then map node `style` under `waypoint` to `assets/waypoint_style`.
+  - Text component `object` sprite `atlas` (`mapper:text_component/minecraft:object`, `mapper:object_infos/minecraft:atlas`): bare string, should name `assets/atlases`.
+  - Names the project defines but the IDE does not track like objectives/storages (allowlist calls them free-form): bossbar ids, stopwatch ids, attribute modifier ids (`attribute … modifier add <id>`), random sequences (`random … <sequence>`, also loot tables' `random_sequence`), teams (`team add`, selector `team=`), jigsaw target names (`place jigsaw <pool> <target>`). Each = new `SymbolKind`, definition and use in `SymbolCollector`, completion where the grammar reads it.
 
 ## Need runtime confirmation
 

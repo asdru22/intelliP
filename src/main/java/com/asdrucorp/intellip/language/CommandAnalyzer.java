@@ -6,6 +6,7 @@ import com.asdrucorp.intellip.language.LineAnalysis.Reference;
 import com.asdrucorp.intellip.language.argument.ArgumentContext;
 import com.asdrucorp.intellip.language.argument.HighlightingArgumentType;
 import com.asdrucorp.intellip.language.argument.Readers;
+import com.asdrucorp.intellip.language.argument.EntityArgument;
 import com.asdrucorp.intellip.language.argument.ResourceArgument;
 import com.asdrucorp.intellip.language.argument.SnbtArgument;
 import com.asdrucorp.intellip.language.argument.TokenSpanException;
@@ -223,6 +224,10 @@ final class CommandAnalyzer {
                         snbt.warnings(line, start, end, before).forEach(warning -> warnings.add(
                                 new Problem(warning.start(), warning.end(), warning.message())));
                         snbt.references(line, start, end, before).forEach(found -> references.add(
+                                new Reference(found.start(), found.end(), found.kind(), found.value())));
+                    }
+                    if (argument.getType() instanceof EntityArgument entity) {
+                        entity.references(line, start, end).forEach(found -> references.add(
                                 new Reference(found.start(), found.end(), found.kind(), found.value())));
                     }
                     if (argument.getType() instanceof ResourceArgument item) {

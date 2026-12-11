@@ -12,6 +12,10 @@ public final class ResourceKey<T> {
         return new ResourceKey<>();
     }
 
+    public static <T> ResourceKey<T> create(ResourceKey<?> registry, Object id) {
+        return new ResourceKey<>();
+    }
+
     public static <T> Codec<ResourceKey<T>> codec(ResourceKey<T> registry) {
         return new Codec<>() { };
     }

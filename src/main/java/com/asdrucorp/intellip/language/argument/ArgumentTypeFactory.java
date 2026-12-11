@@ -70,6 +70,7 @@ public final class ArgumentTypeFactory {
     private final ComponentChecker components;
     private final ComponentInfo componentInfo;
     private final NbtChecker nbt;
+    private final SelectorOptions selectorOptions;
 
     /**
      * @param game what the IDE learned from the version: its registries, what the game's code says about each parser
@@ -83,6 +84,7 @@ public final class ArgumentTypeFactory {
         this.components = new ComponentChecker(game.components());
         this.componentInfo = game.components();
         this.nbt = game.nbt().isEmpty() ? null : new NbtChecker(game.nbt(), this.components);
+        this.selectorOptions = game.selectorOptions();
     }
 
     public boolean isKnown(ArgumentType<?> type) {
@@ -124,11 +126,12 @@ public final class ArgumentTypeFactory {
             case "minecraft:entity" -> EntityArgument.entity(
                     "single".equals(stringProp(props, "amount", "")) || boolProp(props, "single_result", false),
                     "players".equals(stringProp(props, "type", "")) || boolProp(props, "players_only", false),
-                    registries.entries("minecraft:entity_type"));
-            case "minecraft:game_profile" -> EntityArgument.gameProfile(registries.entries("minecraft:entity_type"));
+                    registries.entries("minecraft:entity_type"), selectorOptions);
+            case "minecraft:game_profile" -> EntityArgument.gameProfile(registries.entries("minecraft:entity_type"),
+                    selectorOptions);
             case "minecraft:score_holder" -> EntityArgument.scoreHolder(
                     "single".equals(stringProp(props, "amount", "")) || !boolProp(props, "multiple", true),
-                    registries.entries("minecraft:entity_type"));
+                    registries.entries("minecraft:entity_type"), selectorOptions);
 
             // Coordinates
             case "minecraft:block_pos" -> new CoordinatesArgument(3, true, true);

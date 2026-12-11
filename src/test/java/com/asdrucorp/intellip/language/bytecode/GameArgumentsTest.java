@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.language.bytecode;
 
 import com.asdrucorp.intellip.language.argument.GameArgumentInfo;
+import com.asdrucorp.intellip.language.argument.SelectorOptions;
 import org.junit.jupiter.api.Test;
 
 import java.util.Map;
@@ -76,5 +77,19 @@ class GameArgumentsTest {
     @Test
     void anEmptyJarDescribesNothing() {
         assertThat(GameArguments.read(new ClassIndex(Map.of()))).isEmpty();
+    }
+
+    /** {@code register("name", modifier, …)}: the option names, and the registry a modifier reads a key of. */
+    @Test
+    void selectorOptionsAndTheirKindsAreRead() {
+        SelectorOptions options =
+                GameArguments.selectorOptions(GameFixtures.classes());
+
+        assertThat(options.read()).isTrue();
+        assertThat(options.names()).containsExactly("advancements", "limit", "predicate");
+        assertThat(options.kind("predicate")).isEqualTo("minecraft:predicate");
+        // no registry in its code: the default kind
+        assertThat(options.kind("advancements")).isEqualTo("minecraft:advancement");
+        assertThat(options.kind("limit")).isNull();
     }
 }
