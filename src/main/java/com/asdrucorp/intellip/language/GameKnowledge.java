@@ -26,15 +26,17 @@ import java.util.Map;
  * @param history       what changed in the JSON schema since an older cached version
  * @param translations  the client jar's translation keys ({@code en_us.json})
  * @param selectorOptions the options entity selectors take, and what their values name
+ * @param itemDefaults  the default components of every vanilla item ({@code reports/minecraft/components/item})
  */
 public record GameKnowledge(RegistryData registries, DataResources resources, JsonSchema schema,
                             Map<String, GameArgumentInfo> arguments, DataPackContents vanillaAssets,
                             BlockStates blocks, ComponentInfo components, NbtSchemas nbt,
-                            SchemaHistory history, List<String> translations, SelectorOptions selectorOptions) {
+                            SchemaHistory history, List<String> translations, SelectorOptions selectorOptions,
+                            ItemDefaults itemDefaults) {
 
     public static final GameKnowledge EMPTY = new GameKnowledge(RegistryData.EMPTY, DataResources.EMPTY,
             JsonSchema.EMPTY, Map.of(), DataPackContents.EMPTY, BlockStates.EMPTY, ComponentInfo.EMPTY,
-            NbtSchemas.EMPTY, SchemaHistory.NONE, List.of(), SelectorOptions.EMPTY);
+            NbtSchemas.EMPTY, SchemaHistory.NONE, List.of(), SelectorOptions.EMPTY, ItemDefaults.EMPTY);
 
     public GameKnowledge {
         arguments = Map.copyOf(arguments);
@@ -43,56 +45,61 @@ public record GameKnowledge(RegistryData registries, DataResources resources, Js
 
     public GameKnowledge withRegistries(RegistryData registries) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withResources(DataResources resources) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withSchema(JsonSchema schema) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withArguments(Map<String, GameArgumentInfo> arguments) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withVanillaAssets(DataPackContents vanillaAssets) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withBlocks(BlockStates blocks) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withComponents(ComponentInfo components) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withNbt(NbtSchemas nbt) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withHistory(SchemaHistory history) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withTranslations(List<String> translations) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
     }
 
     public GameKnowledge withSelectorOptions(SelectorOptions selectorOptions) {
         return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
-                history, translations, selectorOptions);
+                history, translations, selectorOptions, itemDefaults);
+    }
+
+    public GameKnowledge withItemDefaults(ItemDefaults itemDefaults) {
+        return new GameKnowledge(registries, resources, schema, arguments, vanillaAssets, blocks, components, nbt,
+                history, translations, selectorOptions, itemDefaults);
     }
 }

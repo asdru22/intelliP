@@ -187,7 +187,7 @@ public class NewItemPresenter implements NewItemView.Listener {
             return new Plan(null, null, modifiers.problem());
         }
         ItemBoilerplate item = ItemBoilerplate.of(form.id().trim(), base, form.translation().trim(),
-                modifiers.functions());
+                modifiers.functions()).withBaseComponents(workspace.game().defaultComponents(base).orElse(null));
         ItemBoilerplate.Files files = item.files(data.get(), assetsFor(item.namespace()),
                 workspace.game().dataPackLayout());
         for (Path file : files.created()) {

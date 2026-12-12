@@ -3,6 +3,7 @@ package com.asdrucorp.intellip.language.json;
 import com.asdrucorp.intellip.language.BlockStates;
 import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.GameKnowledge;
+import com.asdrucorp.intellip.language.ItemDefaults;
 import com.asdrucorp.intellip.language.RegistryData;
 
 import java.util.HashSet;
@@ -27,6 +28,7 @@ public final class JsonResources {
     private final BlockStates blocks;
     private final SchemaHistory history;
     private final List<String> translationKeys;
+    private final ItemDefaults itemDefaults;
     private final ConcurrentMap<String, Set<String>> entrySets = new ConcurrentHashMap<>();
 
     /**
@@ -41,6 +43,12 @@ public final class JsonResources {
         this.blocks = game.blocks();
         this.history = game.history();
         this.translationKeys = game.translations();
+        this.itemDefaults = game.itemDefaults();
+    }
+
+    /** The default components of each vanilla item; {@link ItemDefaults#EMPTY} without the data generator's report. */
+    public ItemDefaults itemDefaults() {
+        return itemDefaults;
     }
 
     /** The vanilla translation keys, sorted; empty without the client jar. */

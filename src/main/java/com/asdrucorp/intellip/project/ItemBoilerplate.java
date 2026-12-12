@@ -1,6 +1,7 @@
 package com.asdrucorp.intellip.project;
 
 import com.asdrucorp.intellip.language.DataPackLayout;
+import com.asdrucorp.intellip.language.GameData;
 import com.asdrucorp.intellip.language.LootTableFormat;
 import com.asdrucorp.intellip.store.Json;
 import com.google.gson.JsonArray;
@@ -31,12 +32,19 @@ import java.util.regex.Pattern;
  * @param modifiers loot functions the entry applies last, as written: an item modifier's id
  *                  ({@code "brt:item/add_tooltip_lore"}, 26.x) or any function object
  *                  ({@code {"function": "minecraft:reference", "name": "brt:add_tooltip_lore"}}, before 26.x)
+ * @param baseComponents the base item's default components ({@code minecraft:max_damage} …), written out in the loot
+ *                  table so they can be changed there; empty when the version's report is not known
  */
 public record ItemBoilerplate(String namespace, String path, String baseItem, String name,
-                              List<JsonElement> modifiers) {
+                              List<JsonElement> modifiers, JsonObject baseComponents) {
+
+    /** Set by the loot table's own functions, never copied from the base item. */
+    private static final String ITEM_MODEL = "minecraft:item_model";
+    private static final String ITEM_NAME = "minecraft:item_name";
 
     public ItemBoilerplate {
         modifiers = List.copyOf(modifiers);
+        baseComponents = baseComponents == null ? new JsonObject() : baseComponents.deepCopy();
     }
 
     /** Where loot tables of items go below the namespace's loot table folder. */
@@ -94,7 +102,12 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
     public static ItemBoilerplate of(String id, String baseItem, String name, List<JsonElement> modifiers) {
         int colon = id.indexOf(':');
         return new ItemBoilerplate(id.substring(0, colon), id.substring(colon + 1), normalize(baseItem), name,
-                modifiers);
+                modifiers, new JsonObject());
+    }
+
+    /** This item with the base item's default components ({@link GameData#defaultComponents}) written out. */
+    public ItemBoilerplate withBaseComponents(JsonObject components) {
+        return new ItemBoilerplate(namespace, path, baseItem, name, modifiers, components);
     }
 
     /** What a modifiers field holds: the loot functions it lists, or why it is not JSON (then null). */
@@ -188,8 +201,8 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
     }
 
     /**
-     * The loot table: one entry of the base item, with the item's custom data, item model and name, written with the
-     * keys of {@code format} (the version's: {@code modifier} / {@code type} in 26.x, {@code functions} /
+     * The loot table: one entry of the base item, with the item's custom data, the base item's default components (its
+     * own model and name left out), the item's model and name, written with the keys of {@code format} (the version's: {@code modifier} / {@code type} in 26.x, {@code functions} /
      * {@code function} before).
      */
     public String lootTable(LootTableFormat format) {
@@ -199,7 +212,17 @@ public record ItemBoilerplate(String namespace, String path, String baseItem, St
         customData.addProperty("tag", "{" + namespace + ":{id:" + Json.PRETTY.toJson(path) + "}}");
 
         JsonObject components = new JsonObject();
-        components.addProperty("minecraft:item_model", id());
+        // the defaults in the report's order, the item's own model where the base item's was
+        baseComponents.entrySet().forEach(component -> {
+            if (component.getKey().equals(ITEM_MODEL)) {
+                components.addProperty(ITEM_MODEL, id());
+            } else if (!component.getKey().equals(ITEM_NAME)) {
+                components.add(component.getKey(), component.getValue().deepCopy());
+            }
+        });
+        if (!components.has(ITEM_MODEL)) {
+            components.addProperty(ITEM_MODEL, id());
+        }
         JsonObject setComponents = new JsonObject();
         setComponents.addProperty(type, "minecraft:set_components");
         setComponents.add("components", components);

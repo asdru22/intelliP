@@ -121,6 +121,23 @@ class VanillaFilesTest {
     }
 
     @Test
+    void listsAndExtractsTheItemComponentReports() throws IOException {
+        Path reports = Files.createDirectories(VersionLoader.itemComponentReports(versionDir));
+        Files.writeString(reports.resolve("stick.json"), "{\"components\":{\"minecraft:max_stack_size\":64}}");
+        Files.writeString(reports.resolve("diamond.json"), "{\"components\":{}}");
+        VanillaFiles files = version();
+
+        assertThat(files.children("")).extracting(VanillaFiles.Entry::name)
+                .containsExactly("assets", "data", "item_components");
+        assertThat(files.children("item_components")).extracting(VanillaFiles.Entry::path)
+                .containsExactly("item_components/diamond.json", "item_components/stick.json");
+        Path stick = files.extract("item_components/stick.json");
+        assertThat(stick).isEqualTo(versionDir.resolve("vanilla/item_components/stick.json"));
+        assertThat(Files.readString(stick)).contains("max_stack_size");
+        assertThatThrownBy(() -> files.extract("item_components/missing.json")).isInstanceOf(IOException.class);
+    }
+
+    @Test
     void refusesPathsThatAreNoVanillaFile() throws IOException {
         VanillaFiles files = version();
 

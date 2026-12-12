@@ -7,6 +7,7 @@ import com.asdrucorp.intellip.language.DataPackContents;
 import com.asdrucorp.intellip.language.DataPackLayout;
 import com.asdrucorp.intellip.language.DataResources;
 import com.asdrucorp.intellip.language.GameKnowledge;
+import com.asdrucorp.intellip.language.ItemDefaults;
 import com.asdrucorp.intellip.language.Languages;
 import com.asdrucorp.intellip.language.RegistryData;
 import com.asdrucorp.intellip.language.argument.ArgumentTypeFactory;
@@ -87,7 +88,8 @@ public final class VersionLoader {
         JsonSchema schema = jsonSchema(versionDir, registries, resources, classes, vanillaAssets, components);
         return new GameKnowledge(registries, resources, schema, gameArguments(classes, version), vanillaAssets,
                 blockStates(reports), components, entityNbt(versionDir, classes), schemaHistory(versionDir, schema),
-                translationKeys(versionDir), selectorOptions(classes, version));
+                translationKeys(versionDir), selectorOptions(classes, version),
+                ItemDefaults.fromReports(itemComponentReports(versionDir)));
     }
 
     /** The options entity selectors take, from the game's code; the defaults when it cannot be read. */
@@ -336,7 +338,7 @@ public final class VersionLoader {
                 log.debug("Skipping unreadable vanilla file {}", path, e);
             }
         });
-        addItemComponents(versionDir.resolve("generated/reports/minecraft/components/item"), builder);
+        addItemComponents(itemComponentReports(versionDir), builder);
         VanillaDataPack.readAssetJsonFiles(versionDir, (path, content) -> {
             try {
                 builder.addAsset(path, JsonParser.parseReader(new InputStreamReader(content, StandardCharsets.UTF_8)));
@@ -451,6 +453,11 @@ public final class VersionLoader {
         }
         return PackFormats.fromVersionJson(JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8))
                 .getAsJsonObject()).singularDataFolders();
+    }
+
+    /** Where the data generator writes the default components of each item, one {@code <item>.json} per item. */
+    public static Path itemComponentReports(Path versionDir) {
+        return versionDir.resolve("generated/reports/minecraft/components/item");
     }
 
     static JsonObject readJson(Path file) throws IOException {

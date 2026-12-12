@@ -9,6 +9,7 @@ import com.asdrucorp.intellip.pixelart.Pixels;
 import com.asdrucorp.intellip.pixelart.PngCodec;
 import com.asdrucorp.intellip.project.ItemBoilerplate;
 import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -152,6 +153,17 @@ class NewItemPresenterTest {
             }
 
             @Override
+            public Optional<JsonObject> defaultComponents(String item) {
+                if (!item.equals("minecraft:stick")) {
+                    return Optional.empty();
+                }
+                JsonObject components = new JsonObject();
+                components.addProperty("minecraft:max_stack_size", 64);
+                components.addProperty("minecraft:item_model", "minecraft:stick");
+                return Optional.of(components);
+            }
+
+            @Override
             public LootTableFormat lootTableFormat() {
                 // versions that still register minecraft:reference are the ones before 26.x
                 return referenceFunction ? LootTableFormat.LEGACY : LootTableFormat.CURRENT;
@@ -220,6 +232,15 @@ class NewItemPresenterTest {
                 .doesNotContain("\"functions\"");
         assertThat(defaults).hasSize(2);
         assertThat(defaults.get(1).getAsJsonObject().get("name").getAsString()).isEqualTo("brt:glow");
+    }
+
+    @Test
+    void writesTheBaseItemsDefaultComponents() throws IOException {
+        view.type("brt:wand", "stick", "Wand", "");
+        view.listener.onCreateRequested();
+        assertThat(Files.readString(data.resolve("brt/loot_table/items/wand.json")))
+                .contains("\"minecraft:max_stack_size\": 64", "\"minecraft:item_model\": \"brt:wand\"")
+                .doesNotContain("\"minecraft:stick\"\n", "\"minecraft:item_model\": \"minecraft:stick\"");
     }
 
     @Test

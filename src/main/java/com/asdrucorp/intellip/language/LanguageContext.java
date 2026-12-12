@@ -2,6 +2,7 @@ package com.asdrucorp.intellip.language;
 
 import com.asdrucorp.intellip.language.json.JsonResources;
 import com.asdrucorp.intellip.language.symbol.ProjectSymbols;
+import com.google.gson.JsonObject;
 
 import java.util.Collection;
 import java.util.List;
@@ -147,6 +148,11 @@ public final class LanguageContext implements GameData {
     @Override
     public DataPackLayout dataPackLayout() {
         return builtIn.layout();
+    }
+
+    @Override
+    public Optional<JsonObject> defaultComponents(String item) {
+        return json.itemDefaults().components(item);
     }
 
     @Override

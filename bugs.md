@@ -2,31 +2,6 @@
 
 Each entry: cause found (or hypothesis), fix, and the Claude model that best fits the task. Suggested order is at the bottom.
 
-## Confirmed causes
-
-- [x] **JSON bracket highlighting still missing** `Haiku` (done: `McFunctionTokenMaker.getBracketPairs()`; check in app)
-  - The previous fix (`setPaintMatchedBracketPair`, stronger `bracketMatch`) could never work. In RSyntaxTextArea 4.x, `RSyntaxUtilities.getMatchingBracketPosition` starts with `doc.getBracketPairs()`, which asks the token maker. `TokenMaker.getBracketPairs()` defaults to `""`. Only `AbstractJFlexCTokenMaker` returns `"{}[]()"`. `McFunctionTokenMaker extends TokenMakerBase` and does not override it, so bracket matching returns at once for every language.
-  - Fix: override `getBracketPairs()` in `McFunctionTokenMaker` (`"{}[]()"`; brackets are already single-char `SEPARATOR` tokens in `JsonLexer` and SNBT). Check in the app, JSON and SNBT in functions.
-
-- [x] **New Item writes an old loot table format** `Sonnet` (done: `language/LootTableFormat` from the schema, `GameData.lootTableFormat()`; tests pass)
-  - `ItemBoilerplate.lootTable` hard-codes the field names: entry key `"functions"`, function key `"type"`. Vanilla 26.3 and 26.4 loot tables use `"modifier"` for the entry's list (and `"type"` inside it). Before 26.x it is `"functions"` + `"function"`. So the output is wrong in every version: old list key in 26.x, new type key in 1.21.x.
-  - This breaks the "game decides, no hand-written tables" rule. Fix: take both names from the version's learned schema (the loot table's `pools[].entries[]` item variant: which key holds the list; that position's `Shape.dispatchKey` for the type key). Pass them to `ItemBoilerplate` (pure) from `NewItemPresenter`. Test with two schema stubs (old and new names).
-
-- [x] **Advancement `rewards.function` to a missing function: no error, no Create** `Sonnet` (done: `DataPackLayout.creatablePath`, used by `JsonLinks` and `CommandLinks` for every function/JSON kind, not only functions; tests pass)
-  - Checked against the real 26.4 schema: the link works for an existing function. For a missing one `JsonLinks.linkAt` returns empty: `resources.layout().path(...).filter(this::linksData)` drops it. JSON has no equivalent of the `creatable` branch in `CommandLinks.referenceLink` (which returns `DocumentLink(..., exists = false)` so `MainPresenter.offerToCreate` runs).
-  - Fix: same branch in `JsonLinks` for a function kind, not `minecraft:`, not a tag. The diagnostic belongs to the next entry.
-
-- [x] **Missing functions are not errors** (functions and JSON) `Sonnet` (done: `LanguageContext.isMissingDataFile`, error in functions, warning in JSON, tabs re-analyzed on scan; tests pass, check in app)
-  - Working as designed, so the design must change. CLAUDE.md says "Parsing and diagnostics never depend on them" and "Data pack references never warned about". `function demo:nope` gives `diag=[]` (checked with real 26.4).
-  - The game refuses to load a function that calls a missing function, so in `.mcfunction` it is an error. In JSON (advancement rewards, `CacheableFunction`) the game only logs at run time: warning.
-  - Fix: same pattern as the objective weak warning. In `McFunctionLanguageSupport.diagnose` check `analysis.references()` of kind `function` (and function tags) against project + vanilla contents. In `JsonDiagnostics` check reference positions of the function kind. Only once the project is indexed; skip `minecraft:` ids and macro lines. Make sure `setDataPackFiles` re-analyzes open tabs (creating the file must clear the error). Update the two CLAUDE.md lines.
-  - Do it together with the previous entry: one session, one shared "is this data pack id present" helper.
-
-- [x] **misode keeps the keyboard** `Opus` (done: `onSetFocus` cancels `FOCUS_SOURCE_NAVIGATION`, press inside the page sets `browserFocused`; tests pass, check in app)
-  - `BrowserPane` only handles `onGotFocus` / `onTakeFocus`. It never overrides `CefFocusHandler.onSetFocus`. Every file switch navigates misode to another generator and the mirror may `location.reload()`. With a windowed (non-OSR) browser, Chromium takes the native Win32 focus on navigation. AWT still thinks the editor owns the focus, so typing goes to misode until the user clicks into misode and out again.
-  - Second weak point: the hand-back depends on `browserFocused`, set only by `onGotFocus`. If that callback does not come, `returnFocusOnClick` returns early and the editor's own `requestFocus` is a no-op (AWT already thinks it has focus).
-  - Fix: override `onSetFocus` and return `true` (cancel) for `FocusSource.FOCUS_SOURCE_NAVIGATION`. Also set `browserFocused` on any press inside the page bounds (the same position check already used), not only on `onGotFocus`. Blockbench shares this code and its click bug points at the same position check: fix both together, check both in the app (HiDPI included).
-
 ## Need runtime confirmation
 
 - [ ] **Ctrl+click on slot sources does not work** `Opus` (needs the exact line from the user)

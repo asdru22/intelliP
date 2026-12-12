@@ -1,6 +1,9 @@
 package com.asdrucorp.intellip.language;
 
+import com.google.gson.JsonObject;
+
 import java.util.List;
+import java.util.Optional;
 
 /**
  * What one Minecraft version says, apart from editing files: its name, its registries, its translation keys and where its
@@ -32,6 +35,14 @@ public interface GameData {
     /** Where data packs of this Minecraft version keep each kind of resource. */
     default DataPackLayout dataPackLayout() {
         return DataPackLayout.DEFAULT;
+    }
+
+    /**
+     * The components the vanilla item {@code item} ({@code minecraft:diamond_sword}) has by default, keyed
+     * {@code minecraft:max_damage} …, as the data generator writes them; empty when unknown. A copy: the caller may change it.
+     */
+    default Optional<JsonObject> defaultComponents(String item) {
+        return Optional.empty();
     }
 
     /** How this version's loot tables name an entry's functions ({@code modifier} / {@code type} in 26.x). */

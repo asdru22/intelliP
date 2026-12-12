@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * The vanilla packs of one Minecraft version, to browse: the server jar's {@code data/} and the client jar's
@@ -23,7 +24,8 @@ import java.util.Set;
  * listings {@code vanilla-data.txt} and {@code vanilla-assets.txt} already cached), about 20,000 of them, indexed by
  * folder so a tree can load one folder at a time. A file is read out of its jar only when it is opened
  * ({@link #extract}), into {@code <version dir>/vanilla/}, where its path keeps the pack layout, so the editor knows
- * which kind of file it is. Immutable.
+ * which kind of file it is. Besides the two packs, {@code item_components/<item>.json} holds the default components of
+ * every item, as the data generator reports them ({@code generated/reports/minecraft/components/item}). Immutable.
  */
 public final class VanillaFiles {
 
@@ -33,6 +35,9 @@ public final class VanillaFiles {
 
     /** No version loaded, or one without its jars: an empty tree. */
     public static final VanillaFiles NONE = new VanillaFiles(null, null, List.of());
+
+    /** The top folder of the item component reports: one {@code <item>.json} per item. */
+    public static final String ITEM_COMPONENTS = "item_components/";
 
     /** The folder below the version's cache folder that opened files are read into. */
     static final String EXTRACTED = "vanilla";
@@ -68,6 +73,12 @@ public final class VanillaFiles {
             VanillaDataPack.assetFiles(versionDir).forEach(path -> all.add("assets/" + path));
         } catch (IOException | RuntimeException e) {
             // no client jar: no assets/
+        }
+        try (Stream<Path> reports = Files.list(VersionLoader.itemComponentReports(versionDir))) {
+            reports.map(file -> file.getFileName().toString()).filter(name -> name.endsWith(".json"))
+                    .forEach(name -> all.add(ITEM_COMPONENTS + name));
+        } catch (IOException | RuntimeException e) {
+            // no report (older version, or the data generator did not run): no item_components/
         }
         return new VanillaFiles(versionDir, version, all);
     }
@@ -165,7 +176,10 @@ public final class VanillaFiles {
         if (Files.isRegularFile(target)) {
             return target;
         }
-        byte[] bytes = VanillaDataPack.entry(versionDir, path);
+        byte[] bytes = path.startsWith(ITEM_COMPONENTS)
+                ? Files.readAllBytes(VersionLoader.itemComponentReports(versionDir)
+                        .resolve(path.substring(ITEM_COMPONENTS.length())))
+                : VanillaDataPack.entry(versionDir, path);
         AtomicFiles.write(target, bytes);
         return target;
     }

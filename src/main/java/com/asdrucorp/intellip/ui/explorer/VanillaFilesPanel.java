@@ -330,7 +330,7 @@ public final class VanillaFilesPanel extends JPanel implements VanillaView {
             open.addActionListener(_ -> fire(l -> l.onOpenRequested(path)));
             menu.add(open);
         }
-        if (path.indexOf('/') > 0) {
+        if ((path.startsWith("data/") || path.startsWith("assets/")) && path.indexOf('/') > 0) {
             if (menu.getComponentCount() > 0) {
                 menu.addSeparator();
             }

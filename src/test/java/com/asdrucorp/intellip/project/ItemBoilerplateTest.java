@@ -53,6 +53,26 @@ class ItemBoilerplateTest {
     }
 
     @Test
+    void lootTableWritesOutTheBaseItemsDefaultComponents() {
+        JsonObject defaults = JsonParser.parseString("""
+                {"minecraft:max_damage": 1561, "minecraft:item_model": "minecraft:diamond_sword",
+                 "minecraft:item_name": {"translate": "item.minecraft.diamond_sword"}, "minecraft:rarity": "common"}
+                """).getAsJsonObject();
+        ItemBoilerplate sword = ItemBoilerplate.of("brt:sword", "diamond_sword", "Sword", List.of())
+                .withBaseComponents(defaults);
+        defaults.addProperty("minecraft:max_stack_size", 1);
+
+        JsonObject components = JsonParser.parseString(sword.lootTable(LootTableFormat.CURRENT)).getAsJsonObject()
+                .getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject()
+                .getAsJsonArray("modifier").get(1).getAsJsonObject().getAsJsonObject("components");
+        // in the report's order, own model in place of the base item's, name left to set_name, later changes not seen
+        assertThat(components.keySet()).containsExactly("minecraft:max_damage", "minecraft:item_model",
+                "minecraft:rarity");
+        assertThat(components.get("minecraft:item_model").getAsString()).isEqualTo("brt:sword");
+        assertThat(components.get("minecraft:max_damage").getAsInt()).isEqualTo(1561);
+    }
+
+    @Test
     void lootTableUsesTheVersionsKeys() {
         JsonObject entry = JsonParser.parseString(item.lootTable(LootTableFormat.LEGACY)).getAsJsonObject()
                 .getAsJsonArray("pools").get(0).getAsJsonObject().getAsJsonArray("entries").get(0).getAsJsonObject();
